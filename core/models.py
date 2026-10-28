@@ -1,3 +1,482 @@
+from decimal import Decimal
+from typing import Optional
+from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
-# Create your models here.
+from core.constants import (
+    CategoriaEstudante,
+    StatusElegibilidade,
+    TipoRefeicao,
+    TipoComponenteCardapio,
+    TipoTrocaRefeicao,
+    TipoTransacao,
+    MotivoDecisaoAcesso,
+)
+from core.validators import validar_matricula_estrita
+
+
+class Estudante(models.Model):
+    """
+    Representa o estudante cadastrado no sistema Bandex.
+    A matrícula é rigorosamente tratada como string para garantir que '1' != '00000000001'.
+    """
+    matricula = models.CharField(
+        max_length=11,
+        unique=True,
+        db_index=True,
+        validators=[validar_matricula_estrita],
+        help_text="Matrícula com 1 a 11 dígitos numéricos exatos, preservando zeros à esquerda.",
+    )
+    nome_completo = models.CharField(max_length=200, db_index=True)
+    pronome = models.CharField(
+        max_length=40,
+        default="Ele/Dele",
+        blank=True,
+        help_text="Ex: Ele/Dele, Ela/Dela, Elu/Delu",
+    )
+    foto = models.ImageField(
+        upload_to="estudantes/fotos/",
+        null=True,
+        blank=True,
+        help_text="Foto capturada pela webcam ou enviada na Central de Créditos.",
+    )
+    categoria = models.CharField(
+        max_length=20,
+        choices=CategoriaEstudante.choices,
+        default=CategoriaEstudante.GERAL,
+        db_index=True,
+    )
+    status_elegibilidade = models.CharField(
+        max_length=20,
+        choices=StatusElegibilidade.choices,
+        default=StatusElegibilidade.ATIVO,
+        db_index=True,
+        help_text="Determina se o estudante está ativo ou trancado/formado/suspenso.",
+    )
+    motivo_inelegibilidade = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="Detalhamento complementar se status não for ATIVO.",
+    )
+    saldo = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        help_text="Saldo financeiro disponível no cartão do estudante.",
+    )
+    permite_dois_almocos_por_janta = models.BooleanField(
+        default=False,
+        help_text="Autorização para retirar 2 almoços no mesmo dia em troca do jantar.",
+    )
+    permite_duas_jantas_por_almoco = models.BooleanField(
+        default=False,
+        help_text="Autorização para retirar 2 jantares no mesmo dia em troca do almoço de amanhã.",
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Estudante"
+        verbose_name_plural = "Estudantes"
+        ordering = ["nome_completo"]
+
+    def __str__(self) -> str:
+        return f"{self.nome_completo} ({self.matricula}) - {self.get_categoria_display()}"
+
+    def save(self, *args, **kwargs) -> None:
+        # Bolsistas e Alojados sempre têm autorização para trocas de 2 refeições
+        if self.categoria in (CategoriaEstudante.BOLSISTA, CategoriaEstudante.ALOJADO):
+            self.permite_dois_almocos_por_janta = True
+            self.permite_duas_jantas_por_almoco = True
+        super().save(*args, **kwargs)
+
+    @property
+    def is_isento(self) -> bool:
+        """Retorna True se for Bolsista ou Alojado (isentos de pagamento)."""
+        return self.categoria in (CategoriaEstudante.BOLSISTA, CategoriaEstudante.ALOJADO)
+
+    @property
+    def is_elegivel(self) -> bool:
+        """Retorna True apenas se a matrícula estiver com status ATIVO."""
+        return self.status_elegibilidade == StatusElegibilidade.ATIVO
+
+
+class PontoDeEntrada(models.Model):
+    """
+    Representa cada ponto de entrada/catraca física do bandejão.
+    """
+    codigo = models.SlugField(
+        max_length=30,
+        unique=True,
+        help_text="Identificador único (ex: catraca-01, entrada-lateral).",
+    )
+    nome = models.CharField(max_length=100, help_text="Nome descritivo (ex: Catraca 01 - Principal).")
+    ativo = models.BooleanField(default=True)
+    ultimo_evento_id = models.BigIntegerField(default=0)
+    ultimo_evento_payload = models.JSONField(default=dict, blank=True)
+    ultimo_evento_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Ponto de Entrada"
+        verbose_name_plural = "Pontos de Entrada"
+        ordering = ["codigo"]
+
+    def __str__(self) -> str:
+        return f"{self.nome} ({self.codigo})"
+
+
+class ConfiguracaoOperacional(models.Model):
+    """
+    Singleton que controla a abertura, fechamento e bloqueio emergencial dos turnos.
+    """
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    cafe_aberto = models.BooleanField(default=False)
+    almoco_aberto = models.BooleanField(default=False)
+    jantar_aberto = models.BooleanField(default=False)
+    bloqueio_emergencia = models.BooleanField(
+        default=False,
+        help_text="Se True, bloqueia todas as catracas imediatamente independente dos turnos.",
+    )
+    atualizado_em = models.DateTimeField(auto_now=True)
+    atualizado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+    )
+
+    class Meta:
+        verbose_name = "Configuração Operacional de Turnos"
+        verbose_name_plural = "Configurações Operacionais de Turnos"
+
+    def __str__(self) -> str:
+        ativo = self.get_refeicao_ativa()
+        return f"Turno Ativo: {ativo or 'FECHADO'} (Bloqueio Emergência: {self.bloqueio_emergencia})"
+
+    def get_refeicao_ativa(self) -> Optional[str]:
+        if self.bloqueio_emergencia:
+            return None
+        if self.cafe_aberto:
+            return TipoRefeicao.CAFE
+        if self.almoco_aberto:
+            return TipoRefeicao.ALMOCO
+        if self.jantar_aberto:
+            return TipoRefeicao.JANTAR
+        return None
+
+
+class ComponenteCardapio(models.Model):
+    """
+    Banco de itens culinários com histórico de utilização e valor energético.
+    Permite reaproveitar componentes para facilitar a montagem de cardápios futuros.
+    """
+    nome = models.CharField(max_length=120)
+    tipo = models.CharField(
+        max_length=30,
+        choices=TipoComponenteCardapio.choices,
+        db_index=True,
+    )
+    valor_energetico_kcal = models.DecimalField(
+        max_digits=7,
+        decimal_places=2,
+        help_text="Calorias (kcal) por porção padrão servida.",
+    )
+    vezes_utilizado = models.PositiveIntegerField(default=0)
+    ultima_utilizacao = models.DateField(null=True, blank=True)
+    ativo = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "Componente de Cardápio"
+        verbose_name_plural = "Componentes de Cardápio"
+        ordering = ["tipo", "nome"]
+        constraints = [
+            models.UniqueConstraint(fields=["nome", "tipo"], name="unique_componente_por_tipo")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.nome} [{self.get_tipo_display()}] - {self.valor_energetico_kcal} kcal"
+
+
+class CardapioRefeicao(models.Model):
+    """
+    Cardápio servido em uma data e turno específicos.
+    O cálculo energético faz a média entre proteína principal e opção vegana,
+    pois o estudante consome apenas uma das opções.
+    """
+    data_refeicao = models.DateField(db_index=True)
+    tipo_refeicao = models.CharField(max_length=20, choices=TipoRefeicao.choices, db_index=True)
+    proteina_principal = models.ForeignKey(
+        ComponenteCardapio,
+        on_delete=models.PROTECT,
+        related_name="cardapios_como_proteina",
+        limit_choices_to={"tipo": TipoComponenteCardapio.PROTEINA},
+    )
+    opcao_vegana = models.ForeignKey(
+        ComponenteCardapio,
+        on_delete=models.PROTECT,
+        related_name="cardapios_como_vegano",
+        limit_choices_to={"tipo": TipoComponenteCardapio.VEGANO},
+    )
+    guarnicao = models.ForeignKey(
+        ComponenteCardapio,
+        on_delete=models.PROTECT,
+        related_name="cardapios_como_guarnicao",
+        limit_choices_to={"tipo": TipoComponenteCardapio.GUARNICAO},
+    )
+    bebida = models.ForeignKey(
+        ComponenteCardapio,
+        on_delete=models.PROTECT,
+        related_name="cardapios_como_bebida",
+        limit_choices_to={"tipo": TipoComponenteCardapio.BEBIDA},
+    )
+    fruta = models.ForeignKey(
+        ComponenteCardapio,
+        on_delete=models.PROTECT,
+        related_name="cardapios_como_fruta",
+        limit_choices_to={"tipo": TipoComponenteCardapio.FRUTA},
+    )
+    acompanhamentos = models.ManyToManyField(
+        ComponenteCardapio,
+        related_name="cardapios_acompanhamentos",
+        blank=True,
+    )
+    saladas = models.ManyToManyField(
+        ComponenteCardapio,
+        related_name="cardapios_saladas",
+        blank=True,
+    )
+    calorias_totais = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        help_text="Cálculo calórico: Média(Proteína + Vegano) + Guarnição + Acomp(n) + Saladas(n) + Bebida + Fruta",
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Cardápio de Refeição"
+        verbose_name_plural = "Cardápios de Refeições"
+        ordering = ["-data_refeicao", "tipo_refeicao"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["data_refeicao", "tipo_refeicao"],
+                name="unique_cardapio_data_turno",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"Cardápio {self.get_tipo_refeicao_display()} de {self.data_refeicao} ({self.calorias_totais} kcal)"
+
+    def calcular_calorias_totais(self) -> Decimal:
+        """
+        Fórmula: Média(Proteína + Vegano) + Guarnição + Sum(Acompanhamentos) + Sum(Saladas) + Bebida + Fruta
+        """
+        media_proteica = (
+            self.proteina_principal.valor_energetico_kcal + self.opcao_vegana.valor_energetico_kcal
+        ) / Decimal("2")
+
+        soma_fixos = (
+            self.guarnicao.valor_energetico_kcal
+            + self.bebida.valor_energetico_kcal
+            + self.fruta.valor_energetico_kcal
+        )
+
+        soma_acompanhamentos = sum(
+            (item.valor_energetico_kcal for item in self.acompanhamentos.all()), Decimal("0.00")
+        )
+        soma_saladas = sum(
+            (item.valor_energetico_kcal for item in self.saladas.all()), Decimal("0.00")
+        )
+
+        total = media_proteica + soma_fixos + soma_acompanhamentos + soma_saladas
+        return round(total, 2)
+
+    def gerar_snapshot_json(self) -> dict:
+        """Gera snapshot em dicionário imutável dos itens e calorias servidas."""
+        return {
+            "cardapio_id": self.pk,
+            "data_refeicao": str(self.data_refeicao),
+            "tipo_refeicao": self.tipo_refeicao,
+            "calorias_totais": str(self.calorias_totais),
+            "proteina_principal": {
+                "nome": self.proteina_principal.nome,
+                "kcal": str(self.proteina_principal.valor_energetico_kcal),
+            },
+            "opcao_vegana": {
+                "nome": self.opcao_vegana.nome,
+                "kcal": str(self.opcao_vegana.valor_energetico_kcal),
+            },
+            "guarnicao": {
+                "nome": self.guarnicao.nome,
+                "kcal": str(self.guarnicao.valor_energetico_kcal),
+            },
+            "acompanhamentos": [
+                {"nome": item.nome, "kcal": str(item.valor_energetico_kcal)}
+                for item in self.acompanhamentos.all()
+            ],
+            "saladas": [
+                {"nome": item.nome, "kcal": str(item.valor_energetico_kcal)}
+                for item in self.saladas.all()
+            ],
+            "bebida": {
+                "nome": self.bebida.nome,
+                "kcal": str(self.bebida.valor_energetico_kcal),
+            },
+            "fruta": {
+                "nome": self.fruta.nome,
+                "kcal": str(self.fruta.valor_energetico_kcal),
+            },
+        }
+
+
+class LogAcessoBandejao(models.Model):
+    """
+    O 'Log Gigante' de auditoria e consumo.
+    Registra todas as leituras de catraca (liberadas e bloqueadas).
+    Se o acesso for liberado e houver cardápio, vincula e contabiliza as calorias.
+    Se negado, não vincula cardápio nem soma calorias.
+    """
+    data_hora = models.DateTimeField(default=timezone.now, db_index=True)
+    data_referencia = models.DateField(db_index=True)
+    matricula_lida = models.CharField(max_length=30, db_index=True)
+    estudante = models.ForeignKey(
+        Estudante,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="logs_acesso",
+    )
+    nome_estudante_snapshot = models.CharField(max_length=200, blank=True, default="")
+    categoria_estudante_snapshot = models.CharField(max_length=20, blank=True, default="")
+    ponto_entrada = models.ForeignKey(
+        PontoDeEntrada,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="logs",
+    )
+    operador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    tipo_refeicao = models.CharField(max_length=20, db_index=True)
+    acesso_liberado = models.BooleanField(db_index=True)
+    codigo_decisao = models.CharField(
+        max_length=60,
+        choices=MotivoDecisaoAcesso.choices,
+        db_index=True,
+    )
+    mensagem_decisao = models.CharField(max_length=255)
+    numero_entrada_no_turno = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="0 se negado, 1 para refeição normal, 2 para refeição de troca.",
+    )
+    foi_refeicao_troca = models.BooleanField(default=False, db_index=True)
+    tipo_troca = models.CharField(
+        max_length=40,
+        choices=TipoTrocaRefeicao.choices,
+        default=TipoTrocaRefeicao.NENHUMA,
+    )
+    valor_debitado = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("0.00"),
+    )
+    saldo_anterior_snapshot = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    saldo_posterior_snapshot = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    cardapio = models.ForeignKey(
+        CardapioRefeicao,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="logs_consumo",
+    )
+    calorias_consumidas = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        help_text="0.00 se negado ou se não havia cardápio cadastrado.",
+    )
+    cardapio_snapshot = models.JSONField(
+        null=True,
+        blank=True,
+        help_text="Snapshot detalhado da refeição consumida SOMENTE quando acesso for liberado.",
+    )
+
+    class Meta:
+        verbose_name = "Log de Acesso ao Bandejão"
+        verbose_name_plural = "Logs de Acessos ao Bandejão"
+        ordering = ["-data_hora"]
+        indexes = [
+            models.Index(
+                fields=["estudante", "data_referencia", "tipo_refeicao", "acesso_liberado"],
+                name="idx_log_est_data_ref_lib",
+            ),
+            models.Index(
+                fields=["data_referencia", "tipo_refeicao", "acesso_liberado"],
+                name="idx_log_data_turno_lib",
+            ),
+            models.Index(fields=["-data_hora"], name="idx_log_data_hora_desc"),
+        ]
+
+    def __str__(self) -> str:
+        status = "LIBERADO" if self.acesso_liberado else "BLOQUEADO"
+        return f"[{self.data_hora:%d/%m/%Y %H:%M:%S}] {self.matricula_lida} - {status} ({self.codigo_decisao})"
+
+
+class TransacaoFinanceira(models.Model):
+    """
+    Registra toda e qualquer movimentação financeira (Recargas e Débitos de Refeição).
+    Para recargas na Central, o código_documento é estritamente obrigatório.
+    """
+    estudante = models.ForeignKey(
+        Estudante,
+        on_delete=models.PROTECT,
+        related_name="transacoes",
+    )
+    tipo = models.CharField(max_length=20, choices=TipoTransacao.choices)
+    valor = models.DecimalField(max_digits=10, decimal_places=2)
+    saldo_anterior = models.DecimalField(max_digits=10, decimal_places=2)
+    saldo_posterior = models.DecimalField(max_digits=10, decimal_places=2)
+    codigo_documento = models.CharField(
+        max_length=120,
+        db_index=True,
+        blank=True,
+        help_text="Código do comprovante/documento inserido na recarga.",
+    )
+    operador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
+    log_acesso_origem = models.OneToOneField(
+        LogAcessoBandejao,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="transacao_financeira",
+    )
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "Transação Financeira"
+        verbose_name_plural = "Transações Financeiras"
+        ordering = ["-criado_em"]
+
+    def __str__(self) -> str:
+        return f"{self.get_tipo_display()}: R$ {self.valor} para {self.estudante.matricula} em {self.criado_em:%d/%m/%Y %H:%M}"
