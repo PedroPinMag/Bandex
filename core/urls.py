@@ -41,6 +41,9 @@ urlpatterns = [
     path("api/v1/administracao/live-metrics/", views.LiveMetricsAPIView.as_view(), name="api_live_metrics"),
     path("api/v1/administracao/componentes/busca/", views.ComponenteBuscaAPIView.as_view(), name="api_componentes_busca"),
     path("api/v1/administracao/componentes/rapido/", views.ComponenteRapidoAPIView.as_view(), name="api_componentes_rapido"),
+    path("api/v1/administracao/modelos-cardapio/", views.RefeicaoPreProgramadaListAPIView.as_view(), name="api_modelos_list"),
+    path("api/v1/administracao/modelos-cardapio/novo/", views.RefeicaoPreProgramadaSalvarAPIView.as_view(), name="api_modelo_salvar"),
+    path("api/v1/administracao/modelos-cardapio/<int:pk>/excluir/", views.RefeicaoPreProgramadaExcluirAPIView.as_view(), name="api_modelo_excluir"),
 
     # Gestão de Funcionários & Pontos (Admin)
     path("administracao/funcionarios/", views.FuncionarioListView.as_view(), name="admin_funcionarios"),

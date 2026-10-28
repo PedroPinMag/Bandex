@@ -19,6 +19,7 @@ from core.models import (
     CardapioRefeicao,
     LogAcessoBandejao,
     PerfilFuncionario,
+    RefeicaoPreProgramada,
 )
 from core.services.menu_service import MenuService
 from core.services.gate_service import GateAccessService
@@ -217,3 +218,116 @@ class MenuKcalTestCase(TestCase):
 
         res_bloq = GateAccessService.processar_leitura_catraca("778", self.ponto.codigo)
         self.assertFalse(res_bloq["acesso_liberado"])
+
+    def test_cardapio_cadastrar_nao_tem_data_sugerida(self):
+        """
+        Garante que, a pedido estrito do usuário, NENHUMA data é pré-sugerida
+        ao abrir a tela de nova refeição (data_refeicao deve vir vazia).
+        """
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("core:admin_cardapio_novo"))
+        self.assertEqual(resp.status_code, 200)
+        cardapio_data = json.loads(resp.context["cardapio_data_json"])
+        self.assertEqual(cardapio_data["data_refeicao"], "")
+        self.assertIn("modelos_preprogramados_json", resp.context)
+
+    def test_cardapio_cadastrar_rejeita_data_vazia(self):
+        """
+        Garante que o backend rejeita com status 400 se alguém tentar salvar
+        uma refeição sem selecionar explicitamente a data.
+        """
+        self.client.force_login(self.admin)
+        payload = {
+            "data_refeicao": "",  # VAZIO!
+            "tipo_refeicao": TipoRefeicao.ALMOCO,
+            "proteina_principal_id": self.proteina.pk,
+            "opcao_vegana_id": self.vegano.pk,
+            "guarnicao_id": self.guarnicao.pk,
+            "acompanhamentos_ids": [self.acomp1.pk],
+            "saladas_ids": [],
+            "bebidas_ids": [],
+            "sobremesas_ids": [],
+        }
+        resp = self.client.post(
+            reverse("core:admin_cardapio_novo"),
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("obrigatória", resp.json()["error"])
+
+    def test_refeicao_preprogramada_salvar_listar_e_usar(self):
+        """
+        Testa o ciclo de vida completo de refeições pré-programadas:
+        1. Criação de modelo via API.
+        2. Listagem de modelos disponíveis.
+        3. Aplicação do modelo em uma data específica sem data sugerida.
+        4. Exclusão/desativação do modelo.
+        """
+        self.client.force_login(self.admin)
+
+        # 1. Salvar modelo pré-programado
+        payload_modelo = {
+            "nome": "Feijoada Universitária Especial",
+            "descricao": "Feijoada tradicional com couve, arroz e laranja.",
+            "tipo_refeicao_padrao": TipoRefeicao.ALMOCO,
+            "proteina_principal_id": self.proteina.pk,
+            "proteina_secundaria_id": self.proteina_sec.pk,
+            "opcao_vegana_id": self.vegano.pk,
+            "guarnicao_id": self.guarnicao.pk,
+            "acompanhamentos_ids": [self.acomp1.pk, self.acomp2.pk],
+            "saladas_ids": [self.salada1.pk],
+            "bebidas_ids": [self.bebida.pk],
+            "sobremesas_ids": [self.fruta.pk],
+        }
+        resp = self.client.post(
+            reverse("core:api_modelo_salvar"),
+            data=json.dumps(payload_modelo),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        res_data = resp.json()
+        self.assertTrue(res_data["sucesso"])
+        modelo_id = res_data["modelo"]["id"]
+        self.assertEqual(res_data["modelo"]["nome"], "Feijoada Universitária Especial")
+
+        # 2. Listar modelos
+        resp_list = self.client.get(reverse("core:api_modelos_list"))
+        self.assertEqual(resp_list.status_code, 200)
+        modelos = resp_list.json()["modelos"]
+        self.assertTrue(any(m["nome"] == "Feijoada Universitária Especial" for m in modelos))
+
+        # 3. Criar refeição a partir dos dados do modelo para uma data específica
+        modelo_obj = RefeicaoPreProgramada.objects.get(pk=modelo_id)
+        data_escolhida = "2026-11-20"
+        payload_cardapio = {
+            "data_refeicao": data_escolhida,
+            "tipo_refeicao": modelo_obj.tipo_refeicao_padrao,
+            "proteina_principal_id": modelo_obj.proteina_principal.pk,
+            "proteina_secundaria_id": modelo_obj.proteina_secundaria.pk,
+            "opcao_vegana_id": modelo_obj.opcao_vegana.pk,
+            "guarnicao_id": modelo_obj.guarnicao.pk,
+            "acompanhamentos_ids": [a.pk for a in modelo_obj.acompanhamentos.all()],
+            "saladas_ids": [s.pk for s in modelo_obj.saladas.all()],
+            "bebidas_ids": [b.pk for b in modelo_obj.bebidas.all()],
+            "sobremesas_ids": [f.pk for f in modelo_obj.sobremesas.all()],
+        }
+        resp_cardapio = self.client.post(
+            reverse("core:admin_cardapio_novo"),
+            data=json.dumps(payload_cardapio),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_cardapio.status_code, 200)
+        self.assertTrue(resp_cardapio.json()["sucesso"])
+
+        cardapio_criado = CardapioRefeicao.objects.get(data_refeicao=data_escolhida, tipo_refeicao=TipoRefeicao.ALMOCO)
+        self.assertEqual(cardapio_criado.proteina_principal, self.proteina)
+        self.assertEqual(cardapio_criado.proteina_secundaria, self.proteina_sec)
+        self.assertEqual(cardapio_criado.acompanhamentos.count(), 2)
+
+        # 4. Desativar modelo
+        resp_del = self.client.post(reverse("core:api_modelo_excluir", kwargs={"pk": modelo_id}))
+        self.assertEqual(resp_del.status_code, 200)
+        self.assertTrue(resp_del.json()["sucesso"])
+        modelo_obj.refresh_from_db()
+        self.assertFalse(modelo_obj.ativo)

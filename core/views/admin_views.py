@@ -28,6 +28,7 @@ from core.models import (
     LogAcessoBandejao,
     PerfilFuncionario,
     PontoDeEntrada,
+    RefeicaoPreProgramada,
 )
 from core.permissions import PermissaoAdminMixin
 from core.services.analytics_service import AnalyticsService
@@ -132,12 +133,16 @@ class CardapioListCreateView(PermissaoAdminMixin, View):
 
         total_cardapios = CardapioRefeicao.objects.count()
         total_componentes = ComponenteCardapio.objects.filter(ativo=True).count()
+        total_modelos = RefeicaoPreProgramada.objects.filter(ativo=True).count()
+        modelos_preprogramados = RefeicaoPreProgramada.objects.filter(ativo=True).order_by("nome")
 
         return render(request, self.template_name, {
             "cardapios": cardapios,
             "hoje": hoje,
             "total_cardapios": total_cardapios,
             "total_componentes": total_componentes,
+            "total_modelos": total_modelos,
+            "modelos_preprogramados": modelos_preprogramados,
         })
 
 
@@ -171,10 +176,21 @@ class CardapioCadastrarView(PermissaoAdminMixin, View):
             for c in componentes
         ]
 
+        # Modelos de refeição pré-programados
+        modelos_preprogramados = [
+            m.to_dict() for m in RefeicaoPreProgramada.objects.filter(ativo=True).prefetch_related(
+                "acompanhamentos", "saladas", "bebidas", "sobremesas"
+            ).select_related(
+                "proteina_principal", "proteina_secundaria", "opcao_vegana", "guarnicao"
+            )
+        ]
+
         # Dados iniciais para edição ou novo
+        # ATENÇÃO: Se for novo cadastro, 'data_refeicao' É ESTRITAMENTE VAZIA (""),
+        # NUNCA sugerida automaticamente a pedido do usuário.
         cardapio_data = {
             "id": cardapio_edit.pk if cardapio_edit else None,
-            "data_refeicao": str(cardapio_edit.data_refeicao) if cardapio_edit else str(hoje),
+            "data_refeicao": str(cardapio_edit.data_refeicao) if cardapio_edit else "",
             "tipo_refeicao": cardapio_edit.tipo_refeicao if cardapio_edit else "ALMOCO",
             "proteina_principal": {
                 "id": cardapio_edit.proteina_principal.pk,
@@ -224,6 +240,7 @@ class CardapioCadastrarView(PermissaoAdminMixin, View):
             "cardapio_edit": cardapio_edit,
             "cardapio_data_json": json.dumps(cardapio_data),
             "componentes_json": json.dumps(componentes_json),
+            "modelos_preprogramados_json": json.dumps(modelos_preprogramados),
         })
 
     def post(self, request, pk=None, *args, **kwargs):
@@ -233,11 +250,13 @@ class CardapioCadastrarView(PermissaoAdminMixin, View):
             else:
                 data = request.POST
 
-            data_refeicao_str = data.get("data_refeicao")
-            tipo_refeicao = data.get("tipo_refeicao")
+            data_refeicao_str = str(data.get("data_refeicao", "")).strip()
+            tipo_refeicao = str(data.get("tipo_refeicao", "")).strip()
 
-            if not data_refeicao_str or not tipo_refeicao:
-                return JsonResponse({"error": "Data da refeição e turno são obrigatórios."}, status=400)
+            if not data_refeicao_str:
+                return JsonResponse({"error": "A data da refeição é estritamente obrigatória. Por favor, selecione uma data no calendário."}, status=400)
+            if not tipo_refeicao:
+                return JsonResponse({"error": "O turno da refeição é obrigatório."}, status=400)
 
             data_refeicao = datetime.strptime(data_refeicao_str, "%Y-%m-%d").date()
 
@@ -366,6 +385,101 @@ class ComponenteRapidoAPIView(PermissaoAdminMixin, View):
             })
         except Exception as e:
             return JsonResponse({"error": f"Erro ao criar item culinário: {str(e)}"}, status=500)
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class RefeicaoPreProgramadaListAPIView(PermissaoAdminMixin, View):
+    """
+    Retorna lista de modelos de refeições pré-programadas em formato JSON.
+    """
+    def get(self, request, *args, **kwargs):
+        modelos = [
+            m.to_dict() for m in RefeicaoPreProgramada.objects.filter(ativo=True).prefetch_related(
+                "acompanhamentos", "saladas", "bebidas", "sobremesas"
+            ).select_related(
+                "proteina_principal", "proteina_secundaria", "opcao_vegana", "guarnicao"
+            )
+        ]
+        return JsonResponse({"modelos": modelos})
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class RefeicaoPreProgramadaSalvarAPIView(PermissaoAdminMixin, View):
+    """
+    Salva a composição atual como uma nova refeição pré-programada (modelo).
+    """
+    def post(self, request, *args, **kwargs):
+        try:
+            if request.content_type == "application/json":
+                data = json.loads(request.body.decode("utf-8"))
+            else:
+                data = request.POST
+
+            nome = str(data.get("nome", "")).strip()
+            if not nome:
+                return JsonResponse({"error": "O nome do modelo de refeição é obrigatório."}, status=400)
+
+            prot_id = data.get("proteina_principal_id")
+            veg_id = data.get("opcao_vegana_id")
+            guarn_id = data.get("guarnicao_id")
+
+            if not prot_id or not veg_id or not guarn_id:
+                return JsonResponse({"error": "Para salvar um modelo, informe pelo menos a Proteína Principal, Opção Vegana e Guarnição."}, status=400)
+
+            proteina_principal = get_object_or_404(ComponenteCardapio, pk=prot_id)
+            opcao_vegana = get_object_or_404(ComponenteCardapio, pk=veg_id)
+            guarnicao = get_object_or_404(ComponenteCardapio, pk=guarn_id)
+
+            proteina_secundaria = None
+            prot_sec_id = data.get("proteina_secundaria_id")
+            if prot_sec_id:
+                proteina_secundaria = ComponenteCardapio.objects.filter(pk=prot_sec_id).first()
+
+            modelo, created = RefeicaoPreProgramada.objects.update_or_create(
+                nome=nome,
+                defaults={
+                    "descricao": str(data.get("descricao", "")).strip(),
+                    "tipo_refeicao_padrao": data.get("tipo_refeicao_padrao") or TipoRefeicao.ALMOCO,
+                    "proteina_principal": proteina_principal,
+                    "proteina_secundaria": proteina_secundaria,
+                    "opcao_vegana": opcao_vegana,
+                    "guarnicao": guarnicao,
+                    "ativo": True,
+                }
+            )
+
+            if "acompanhamentos_ids" in data:
+                modelo.acompanhamentos.set(data["acompanhamentos_ids"])
+            if "saladas_ids" in data:
+                modelo.saladas.set(data["saladas_ids"])
+            if "bebidas_ids" in data:
+                modelo.bebidas.set(data["bebidas_ids"])
+            if "sobremesas_ids" in data:
+                modelo.sobremesas.set(data["sobremesas_ids"])
+
+            return JsonResponse({
+                "sucesso": True,
+                "criado": created,
+                "mensagem": f"Refeição pré-programada '{modelo.nome}' salva com sucesso!",
+                "modelo": modelo.to_dict(),
+            })
+        except Exception as e:
+            return JsonResponse({"error": f"Erro ao salvar refeição pré-programada: {str(e)}"}, status=500)
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class RefeicaoPreProgramadaExcluirAPIView(PermissaoAdminMixin, View):
+    """
+    Desativa um modelo pré-programado.
+    """
+    def post(self, request, pk, *args, **kwargs):
+        try:
+            modelo = get_object_or_404(RefeicaoPreProgramada, pk=pk)
+            modelo.ativo = False
+            modelo.save(update_fields=["ativo"])
+            return JsonResponse({"sucesso": True, "mensagem": f"Refeição pré-programada '{modelo.nome}' desativada."})
+        except Exception as e:
+            return JsonResponse({"error": f"Erro ao desativar modelo: {str(e)}"}, status=500)
 
 
 @method_decorator(csrf_exempt, name="dispatch")

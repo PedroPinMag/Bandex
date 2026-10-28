@@ -7,6 +7,7 @@
 {% block content %}
 <div class="max-w-6xl mx-auto px-4 py-8" x-data="cardapioApp()">
     {% csrf_token %}
+
     <!-- Cabeçalho -->
     <div class="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -14,7 +15,7 @@
                 {% if cardapio_edit %}Editar Refeição{% else %}Cadastrar Nova Refeição{% endif %}
             </h1>
             <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">
-                Selecione ou digite cada integrante do cardápio com busca instantânea e cálculo de calorias ao vivo.
+                Monte o cardápio do zero com busca dinâmica ou carregue uma <strong>Refeição Pré-Programada</strong> pronta.
             </p>
         </div>
         <div class="flex items-center gap-3">
@@ -67,25 +68,129 @@
         </div>
     </div>
 
+    <!-- SEÇÃO: REFEIÇÕES PRÉ-PROGRAMADAS (MODELOS PRONTOS) -->
+    <div class="mb-8 bg-gradient-to-br from-indigo-50/60 to-blue-50/60 dark:from-slate-900 dark:to-indigo-950/30 border-2 border-indigo-200 dark:border-indigo-900/60 rounded-3xl p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white font-black text-2xl flex items-center justify-center shadow-md">
+                    ⚡
+                </div>
+                <div>
+                    <h2 class="text-lg font-black text-slate-900 dark:text-white">
+                        Refeições Pré-Programadas
+                    </h2>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">
+                        Carregue todas as partes da refeição em um clique. A data <strong>não é pré-selecionada</strong> para você escolher o dia certo.
+                    </p>
+                </div>
+            </div>
+            <button
+                type="button"
+                @click="mostrarModelos = !mostrarModelos"
+                class="px-4 py-2 bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-bold rounded-xl text-xs hover:bg-indigo-50 transition-colors self-start sm:self-auto"
+            >
+                <span x-show="!mostrarModelos">Ver Modelos Disponíveis (<span x-text="modelosPreprogramados.length"></span>) ▼</span>
+                <span x-show="mostrarModelos">Ocultar Modelos ▲</span>
+            </button>
+        </div>
+
+        <!-- Alerta de modelo carregado com sucesso -->
+        <div x-show="alertaModeloCarregado" class="mb-5 p-4 bg-emerald-500 text-white font-bold rounded-2xl text-sm flex items-center justify-between shadow-md" style="display: none;">
+            <div class="flex items-center gap-2">
+                <span class="text-lg">✅</span>
+                <span x-text="alertaModeloCarregado"></span>
+            </div>
+            <button type="button" @click="alertaModeloCarregado = ''" class="text-white hover:text-emerald-100 font-black">✕</button>
+        </div>
+
+        <!-- Grid de Modelos Pré-Programados -->
+        <div x-show="mostrarModelos" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+            <template x-for="modelo in modelosPreprogramados" :key="modelo.id">
+                <div class="p-5 bg-white dark:bg-slate-900 border border-indigo-100 dark:border-slate-800 rounded-2xl shadow-sm hover:border-indigo-400 transition-all flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div>
+                                <h3 class="font-black text-slate-900 dark:text-white text-base" x-text="modelo.nome"></h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2" x-text="modelo.descricao || 'Sem descrição'"></p>
+                            </div>
+                            <div class="flex flex-col items-end gap-1 shrink-0">
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300" x-text="modelo.tipo_refeicao_display || modelo.tipo_refeicao_padrao"></span>
+                                <span class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400" x-text="`${modelo.calorias_totais} kcal`"></span>
+                            </div>
+                        </div>
+
+                        <!-- Resumo dos Pratos -->
+                        <div class="my-3 space-y-1 text-[11px] text-slate-600 dark:text-slate-300 border-t border-b border-slate-100 dark:border-slate-800 py-2">
+                            <div><strong class="text-slate-800 dark:text-slate-200">Proteína:</strong> <span x-text="modelo.proteina_principal ? modelo.proteina_principal.nome : '-'"></span></div>
+                            <template x-if="modelo.proteina_secundaria">
+                                <div><strong class="text-slate-800 dark:text-slate-200">2ª Proteína:</strong> <span x-text="modelo.proteina_secundaria.nome"></span></div>
+                            </template>
+                            <div><strong class="text-slate-800 dark:text-slate-200">Vegano:</strong> <span x-text="modelo.opcao_vegana ? modelo.opcao_vegana.nome : '-'"></span></div>
+                            <div><strong class="text-slate-800 dark:text-slate-200">Guarnição:</strong> <span x-text="modelo.guarnicao ? modelo.guarnicao.nome : '-'"></span></div>
+                            <div>
+                                <strong class="text-slate-800 dark:text-slate-200">Acomps:</strong>
+                                <span x-text="modelo.acompanhamentos.map(a => a.nome).join(', ') || '-'"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Botão de Ação -->
+                    <div class="pt-2 flex items-center justify-between gap-2">
+                        <button
+                            type="button"
+                            @click="carregarModelo(modelo)"
+                            class="flex-1 h-12 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-black text-xs rounded-xl shadow transition-all flex items-center justify-center gap-2"
+                        >
+                            <span>⚡ Carregar este Modelo</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="excluirModelo(modelo.id)"
+                            title="Desativar este modelo"
+                            class="w-12 h-12 bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 hover:text-rose-600 text-slate-400 rounded-xl font-bold flex items-center justify-center text-xs transition-colors"
+                        >
+                            🗑️
+                        </button>
+                    </div>
+                </div>
+            </template>
+            <template x-if="modelosPreprogramados.length === 0">
+                <div class="col-span-2 p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-indigo-300 dark:border-indigo-800 text-slate-500 text-xs font-bold">
+                    Nenhuma refeição pré-programada cadastrada ainda. Monte uma refeição abaixo e clique em "Salvar como Refeição Pré-Programada" para reaproveitá-la futuramente!
+                </div>
+            </template>
+        </div>
+    </div>
+
     <!-- FORMULÁRIO PRINCIPAL DA REFEIÇÃO -->
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-sm space-y-10">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-sm space-y-10" id="form-container">
         
-        <!-- PARTE 1: DATA E TURNO -->
+        <!-- PARTE 1: DATA E TURNO (SEM DATA SUGERIDA AUTOMATICAMENTE) -->
         <div>
             <h2 class="text-sm font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-4">
                 1. Data e Turno da Refeição
             </h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- DATA (OBRIGATÓRIA E NUNCA SUGERIDA) -->
                 <div>
                     <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-2">
-                        Data da Refeição
+                        Data da Refeição <span class="text-rose-500">* (Obrigatório)</span>
                     </label>
                     <input
                         type="date"
+                        id="input-data-refeicao"
                         x-model="form.data_refeicao"
-                        class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-base font-bold focus:border-emerald-600 focus:outline-none"
+                        required
+                        :class="!form.data_refeicao ? 'border-amber-400 dark:border-amber-500/80 bg-amber-50/40 dark:bg-amber-950/20' : 'border-slate-300 dark:border-slate-700'"
+                        class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 rounded-2xl text-slate-900 dark:text-white text-base font-bold focus:border-emerald-600 focus:outline-none transition-all"
                     >
+                    <div x-show="!form.data_refeicao" class="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-400">
+                        <span>⚠️</span>
+                        <span>Selecione a data da refeição no calendário acima (não pré-selecionada).</span>
+                    </div>
                 </div>
+
+                <!-- TURNO / TIPO REFEIÇÃO -->
                 <div>
                     <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-2">
                         Turno / Refeição
@@ -152,7 +257,6 @@
                                 placeholder="Digite para buscar proteína..."
                                 class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-sm focus:border-emerald-600 focus:outline-none"
                             >
-                            <!-- Dropdown de Correspondências -->
                             <div x-show="dropdownAberto === 'proteina_principal'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                                 <template x-for="item in listaResultados['proteina_principal'] || []" :key="item.id">
                                     <div @click="selecionarItem('proteina_principal', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
@@ -160,10 +264,9 @@
                                         <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
                                     </div>
                                 </template>
-                                <!-- Opção Azul de Adicionar Personalizado -->
                                 <div @click="abrirModalPersonalizado('proteina_principal', 'PROTEINA', busca.proteina_principal)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
                                     <span>➕</span>
-                                    <span x-text="busca.proteina_principal ? `Adicionar personalizado: \"${busca.proteina_principal}\"` : 'Adicionar novo personalizado...'"></span>
+                                    <span x-text="busca.proteina_principal ? `Adicionar personalizado: &quot;${busca.proteina_principal}&quot;` : 'Adicionar novo personalizado...'"></span>
                                 </div>
                             </div>
                         </div>
@@ -203,7 +306,7 @@
                                 </template>
                                 <div @click="abrirModalPersonalizado('proteina_secundaria', 'PROTEINA', busca.proteina_secundaria)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
                                     <span>➕</span>
-                                    <span x-text="busca.proteina_secundaria ? `Adicionar personalizado: \"${busca.proteina_secundaria}\"` : 'Adicionar novo personalizado...'"></span>
+                                    <span x-text="busca.proteina_secundaria ? `Adicionar personalizado: &quot;${busca.proteina_secundaria}&quot;` : 'Adicionar novo personalizado...'"></span>
                                 </div>
                             </div>
                         </div>
@@ -243,7 +346,7 @@
                                 </template>
                                 <div @click="abrirModalPersonalizado('opcao_vegana', 'VEGANO', busca.opcao_vegana)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
                                     <span>➕</span>
-                                    <span x-text="busca.opcao_vegana ? `Adicionar personalizado: \"${busca.opcao_vegana}\"` : 'Adicionar novo personalizado...'"></span>
+                                    <span x-text="busca.opcao_vegana ? `Adicionar personalizado: &quot;${busca.opcao_vegana}&quot;` : 'Adicionar novo personalizado...'"></span>
                                 </div>
                             </div>
                         </div>
@@ -276,7 +379,7 @@
                             x-model="busca.guarnicao"
                             @input="buscarComponentes('guarnicao', 'GUARNICAO')"
                             @focus="abrirDropdown('guarnicao', 'GUARNICAO')"
-                            placeholder="Digite a guarnição (ex: Farofa, Batata, Purê)..."
+                            placeholder="Digite a guarnição (ex: Farofa, Purê, Batata)..."
                             class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-sm focus:border-emerald-600 focus:outline-none"
                         >
                         <div x-show="dropdownAberto === 'guarnicao'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
@@ -288,7 +391,7 @@
                             </template>
                             <div @click="abrirModalPersonalizado('guarnicao', 'GUARNICAO', busca.guarnicao)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
                                 <span>➕</span>
-                                <span x-text="busca.guarnicao ? `Adicionar personalizado: \"${busca.guarnicao}\"` : 'Adicionar novo personalizado...'"></span>
+                                <span x-text="busca.guarnicao ? `Adicionar personalizado: &quot;${busca.guarnicao}&quot;` : 'Adicionar novo personalizado...'"></span>
                             </div>
                         </div>
                     </div>
@@ -343,7 +446,7 @@
                             </template>
                             <div @click="abrirModalPersonalizado('acompanhamentos', 'ACOMPANHAMENTO', busca.acompanhamentos)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
                                 <span>➕</span>
-                                <span x-text="busca.acompanhamentos ? `Adicionar personalizado: \"${busca.acompanhamentos}\"` : 'Adicionar novo personalizado...'"></span>
+                                <span x-text="busca.acompanhamentos ? `Adicionar personalizado: &quot;${busca.acompanhamentos}&quot;` : 'Adicionar novo personalizado...'"></span>
                             </div>
                         </div>
                     </div>
@@ -388,7 +491,7 @@
                             </template>
                             <div @click="abrirModalPersonalizado('saladas', 'SALADA', busca.saladas)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
                                 <span>➕</span>
-                                <span x-text="busca.saladas ? `Adicionar personalizado: \"${busca.saladas}\"` : 'Adicionar novo personalizado...'"></span>
+                                <span x-text="busca.saladas ? `Adicionar personalizado: &quot;${busca.saladas}&quot;` : 'Adicionar novo personalizado...'"></span>
                             </div>
                         </div>
                     </div>
@@ -441,7 +544,7 @@
                             </template>
                             <div @click="abrirModalPersonalizado('bebidas', 'BEBIDA', busca.bebidas)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
                                 <span>➕</span>
-                                <span x-text="busca.bebidas ? `Adicionar personalizado: \"${busca.bebidas}\"` : 'Adicionar novo personalizado...'"></span>
+                                <span x-text="busca.bebidas ? `Adicionar personalizado: &quot;${busca.bebidas}&quot;` : 'Adicionar novo personalizado...'"></span>
                             </div>
                         </div>
                     </div>
@@ -484,7 +587,7 @@
                             </template>
                             <div @click="abrirModalPersonalizado('sobremesas', 'FRUTA', busca.sobremesas)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
                                 <span>➕</span>
-                                <span x-text="busca.sobremesas ? `Adicionar personalizado: \"${busca.sobremesas}\"` : 'Adicionar novo personalizado...'"></span>
+                                <span x-text="busca.sobremesas ? `Adicionar personalizado: &quot;${busca.sobremesas}&quot;` : 'Adicionar novo personalizado...'"></span>
                             </div>
                         </div>
                     </div>
@@ -496,23 +599,36 @@
         <div x-show="erroMensagem" class="p-4 bg-rose-50 dark:bg-rose-950/60 border-2 border-rose-400 rounded-2xl text-rose-800 dark:text-rose-300 text-sm font-bold" x-text="erroMensagem"></div>
 
         <!-- BOTÕES FINAIS DE AÇÃO -->
-        <div class="pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-end items-center gap-4">
-            <a href="{% url 'core:admin_cardapios' %}" class="w-full sm:w-auto h-14 px-8 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-2xl text-sm transition-colors flex items-center justify-center">
-                Cancelar
-            </a>
+        <div class="pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row justify-between items-center gap-4">
+            <!-- Botão Salvar como Modelo Pré-Programado -->
             <button
                 type="button"
-                @click="salvarCardapio"
-                :disabled="salvando"
-                class="w-full sm:w-auto h-16 px-12 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-50 text-white font-black text-lg rounded-2xl transition-all shadow-lg flex items-center justify-center gap-2"
+                @click="abrirModalSalvarModelo"
+                class="w-full lg:w-auto h-14 px-6 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 border-2 border-indigo-300 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-bold rounded-2xl text-xs transition-colors flex items-center justify-center gap-2"
             >
-                <span x-show="!salvando">SALVAR REFEIÇÃO NO CARDÁPIO</span>
-                <span x-show="salvando">Processando...</span>
+                <span>⭐</span>
+                <span>Salvar Composição como Refeição Pré-Programada</span>
             </button>
+
+            <!-- Ações Principais -->
+            <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
+                <a href="{% url 'core:admin_cardapios' %}" class="w-full sm:w-auto h-14 px-8 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-2xl text-sm transition-colors flex items-center justify-center">
+                    Cancelar
+                </a>
+                <button
+                    type="button"
+                    @click="salvarCardapio"
+                    :disabled="salvando"
+                    class="w-full sm:w-auto h-16 px-10 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-50 text-white font-black text-base rounded-2xl transition-all shadow-lg flex items-center justify-center gap-2"
+                >
+                    <span x-show="!salvando">SALVAR REFEIÇÃO NO CARDÁPIO</span>
+                    <span x-show="salvando">Processando...</span>
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- POP-UP MODAL PARA ADICIONAR ITEM PERSONALIZADO -->
+    <!-- POP-UP MODAL 1: ADICIONAR ITEM PERSONALIZADO -->
     <div x-show="modalAberto" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" style="display: none;">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl">
             <div class="flex justify-between items-center mb-6">
@@ -575,6 +691,92 @@
             </form>
         </div>
     </div>
+
+    <!-- POP-UP MODAL 2: SALVAR COMO REFEIÇÃO PRÉ-PROGRAMADA -->
+    <div x-show="modalSalvarModeloAberto" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" style="display: none;">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl">
+            <div class="flex justify-between items-center mb-6">
+                <div>
+                    <h3 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                        <span>⭐</span> Salvar Refeição Pré-Programada
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        Esta combinação atual será guardada como modelo reutilizável.
+                    </p>
+                </div>
+                <button type="button" @click="modalSalvarModeloAberto = false" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center">
+                    ✕
+                </button>
+            </div>
+
+            <form @submit.prevent="salvarModeloPreprogramado" class="space-y-4">
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 mb-1.5">
+                        Nome da Refeição Pré-Programada *
+                    </label>
+                    <input
+                        type="text"
+                        x-model="novoModelo.nome"
+                        required
+                        placeholder="Ex: Almoço Especial de Sexta, Feijoada Completa..."
+                        class="w-full h-12 px-4 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm font-semibold"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 mb-1.5">
+                        Descrição / Observações (Opcional)
+                    </label>
+                    <textarea
+                        x-model="novoModelo.descricao"
+                        rows="2"
+                        placeholder="Ex: Servido em feriados ou ocasiões especiais..."
+                        class="w-full p-3 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs font-medium"
+                    ></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 mb-1.5">
+                        Turno Padrão Sugerido
+                    </label>
+                    <select
+                        x-model="novoModelo.tipo_refeicao_padrao"
+                        class="w-full h-12 px-4 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm font-semibold"
+                    >
+                        <option value="ALMOCO">Almoço</option>
+                        <option value="JANTAR">Jantar</option>
+                        <option value="CAFE">Café</option>
+                    </select>
+                </div>
+
+                <!-- Resumo dos itens que serão incluídos -->
+                <div class="p-4 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+                    <span class="font-bold text-slate-700 dark:text-slate-300 block mb-1">Itens incluídos neste modelo:</span>
+                    <div class="text-slate-600 dark:text-slate-400">
+                        • Proteína: <strong x-text="form.proteina_principal ? form.proteina_principal.nome : 'Nenhuma selecionada!'"></strong>
+                    </div>
+                    <div class="text-slate-600 dark:text-slate-400">
+                        • Vegano: <strong x-text="form.opcao_vegana ? form.opcao_vegana.nome : 'Nenhum selecionado!'"></strong>
+                    </div>
+                    <div class="text-slate-600 dark:text-slate-400">
+                        • Guarnição: <strong x-text="form.guarnicao ? form.guarnicao.nome : 'Nenhuma selecionada!'"></strong>
+                    </div>
+                    <div class="text-slate-600 dark:text-slate-400">
+                        • Calorias Totais Calculadas: <strong class="text-emerald-600" x-text="`${totalKcal} kcal`"></strong>
+                    </div>
+                </div>
+
+                <div class="pt-4 flex justify-end gap-2">
+                    <button type="button" @click="modalSalvarModeloAberto = false" class="px-5 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-xs">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-xl text-xs transition-colors shadow-md">
+                        Salvar Modelo
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
@@ -591,12 +793,15 @@ function getCsrfToken() {
 function cardapioApp() {
     const dadosIniciais = {{ cardapio_data_json|safe }};
     const todosComponentes = {{ componentes_json|safe }};
+    const modelosIniciais = {{ modelos_preprogramados_json|default:"[]"|safe }};
 
     return {
+        // Dados do formulário
         form: {
             id: dadosIniciais.id,
-            data_refeicao: dadosIniciais.data_refeicao,
-            tipo_refeicao: dadosIniciais.tipo_refeicao,
+            // ATENÇÃO: Nenhuma data sugerida por padrão em novo cadastro
+            data_refeicao: dadosIniciais.data_refeicao || '',
+            tipo_refeicao: dadosIniciais.tipo_refeicao || 'ALMOCO',
             proteina_principal: dadosIniciais.proteina_principal,
             proteina_secundaria: dadosIniciais.proteina_secundaria,
             opcao_vegana: dadosIniciais.opcao_vegana,
@@ -607,6 +812,12 @@ function cardapioApp() {
             sobremesas: dadosIniciais.sobremesas || [],
         },
 
+        // Modelos pré-programados
+        modelosPreprogramados: modelosIniciais,
+        mostrarModelos: true,
+        alertaModeloCarregado: '',
+
+        // Estados de busca
         busca: {
             proteina_principal: '',
             proteina_secundaria: '',
@@ -623,7 +834,7 @@ function cardapioApp() {
         salvando: false,
         erroMensagem: '',
 
-        // Modal de adição personalizada
+        // Modal 1: Adicionar item culinário
         modalAberto: false,
         campoDestinoModal: null,
         novoItem: {
@@ -632,7 +843,15 @@ function cardapioApp() {
             kcal: '',
         },
 
-        // Cálculos calóricos em tempo real
+        // Modal 2: Salvar modelo pré-programado
+        modalSalvarModeloAberto: false,
+        novoModelo: {
+            nome: '',
+            descricao: '',
+            tipo_refeicao_padrao: 'ALMOCO',
+        },
+
+        // Métodos de cálculo calórico ao vivo
         get mediaProteica() {
             let items = [];
             if (this.form.proteina_principal) items.push(parseFloat(this.form.proteina_principal.kcal));
@@ -669,6 +888,111 @@ function cardapioApp() {
             return total.toFixed(2);
         },
 
+        // --- CARREGAR REFEIÇÃO PRÉ-PROGRAMADA ---
+        carregarModelo(modelo) {
+            // Copia os dados do modelo para o formulário
+            this.form.proteina_principal = modelo.proteina_principal ? { ...modelo.proteina_principal } : null;
+            this.form.proteina_secundaria = modelo.proteina_secundaria ? { ...modelo.proteina_secundaria } : null;
+            this.form.opcao_vegana = modelo.opcao_vegana ? { ...modelo.opcao_vegana } : null;
+            this.form.guarnicao = modelo.guarnicao ? { ...modelo.guarnicao } : null;
+            this.form.acompanhamentos = (modelo.acompanhamentos || []).map(a => ({ ...a }));
+            this.form.saladas = (modelo.saladas || []).map(s => ({ ...s }));
+            this.form.bebidas = (modelo.bebidas || []).map(b => ({ ...b }));
+            this.form.sobremesas = (modelo.sobremesas || []).map(f => ({ ...f }));
+
+            // Ajusta o turno sugerido
+            if (modelo.tipo_refeicao_padrao) {
+                this.form.tipo_refeicao = modelo.tipo_refeicao_padrao;
+            }
+
+            // ATENÇÃO: NUNCA define a data automaticamente! Mantém o que estiver ou em branco!
+            this.alertaModeloCarregado = `Refeição "${modelo.nome}" carregada com sucesso! Selecione agora a data desejada no calendário.`;
+
+            // Rolagem suave até a seleção da data
+            const inputData = document.getElementById('input-data-refeicao');
+            if (inputData) {
+                inputData.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                inputData.focus();
+            }
+        },
+
+        // --- SALVAR COMO NOVO MODELO PRÉ-PROGRAMADO ---
+        abrirModalSalvarModelo() {
+            if (!this.form.proteina_principal || !this.form.opcao_vegana || !this.form.guarnicao) {
+                alert('Para salvar como modelo pré-programado, selecione pelo menos a Proteína Principal, Opção Vegana e Guarnição.');
+                return;
+            }
+            this.novoModelo.nome = '';
+            this.novoModelo.descricao = '';
+            this.novoModelo.tipo_refeicao_padrao = this.form.tipo_refeicao || 'ALMOCO';
+            this.modalSalvarModeloAberto = true;
+        },
+
+        async salvarModeloPreprogramado() {
+            if (!this.novoModelo.nome.trim()) {
+                alert('Digite um nome para a refeição pré-programada.');
+                return;
+            }
+
+            const payload = {
+                nome: this.novoModelo.nome.trim(),
+                descricao: this.novoModelo.descricao.trim(),
+                tipo_refeicao_padrao: this.novoModelo.tipo_refeicao_padrao,
+                proteina_principal_id: this.form.proteina_principal.id,
+                proteina_secundaria_id: this.form.proteina_secundaria ? this.form.proteina_secundaria.id : null,
+                opcao_vegana_id: this.form.opcao_vegana.id,
+                guarnicao_id: this.form.guarnicao.id,
+                acompanhamentos_ids: this.form.acompanhamentos.map(a => a.id),
+                saladas_ids: this.form.saladas.map(s => s.id),
+                bebidas_ids: this.form.bebidas.map(b => b.id),
+                sobremesas_ids: this.form.sobremesas.map(f => f.id),
+            };
+
+            try {
+                const resp = await fetch('/api/v1/administracao/modelos-cardapio/novo/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCsrfToken(),
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const res = await resp.json();
+                if (resp.ok && res.sucesso) {
+                    this.modelosPreprogramados.push(res.modelo);
+                    this.modalSalvarModeloAberto = false;
+                    this.mostrarModelos = true;
+                    this.alertaModeloCarregado = `Novo modelo "${res.modelo.nome}" salvo com sucesso e pronto para uso!`;
+                } else {
+                    alert(res.error || 'Erro ao salvar modelo pré-programado.');
+                }
+            } catch (e) {
+                alert('Erro de conexão: ' + e.message);
+            }
+        },
+
+        async excluirModelo(id) {
+            if (!confirm('Deseja desativar esta refeição pré-programada?')) return;
+            try {
+                const resp = await fetch(`/api/v1/administracao/modelos-cardapio/${id}/excluir/`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCsrfToken(),
+                    },
+                });
+                const res = await resp.json();
+                if (resp.ok && res.sucesso) {
+                    this.modelosPreprogramados = this.modelosPreprogramados.filter(m => m.id !== id);
+                } else {
+                    alert(res.error || 'Erro ao desativar modelo.');
+                }
+            } catch (e) {
+                alert('Erro de conexão: ' + e.message);
+            }
+        },
+
+        // --- MÉTODOS DE AUTOCOMPLETE & DROPDOWNS ---
         abrirDropdown(campo, tipo) {
             this.dropdownAberto = campo;
             this.filtrarLocal(campo, tipo, this.busca[campo] || '');
@@ -708,6 +1032,7 @@ function cardapioApp() {
             this.form[campo].splice(idx, 1);
         },
 
+        // --- MODAL DE ADICIONAR ITEM PERSONALIZADO ---
         abrirModalPersonalizado(campo, tipo, textoDigitado) {
             this.campoDestinoModal = campo;
             this.novoItem = {
@@ -740,7 +1065,6 @@ function cardapioApp() {
                     const item = data.componente;
                     todosComponentes.push(item);
 
-                    // Adiciona diretamente ao campo que abriu o modal
                     if (Array.isArray(this.form[this.campoDestinoModal])) {
                         this.form[this.campoDestinoModal].push(item);
                     } else {
@@ -756,8 +1080,20 @@ function cardapioApp() {
             }
         },
 
+        // --- SALVAR A REFEIÇÃO NO CARDÁPIO ---
         async salvarCardapio() {
             this.erroMensagem = '';
+
+            // VALIDAÇÃO ESTRITA: A data NUNCA pode estar vazia!
+            if (!this.form.data_refeicao || !this.form.data_refeicao.trim()) {
+                this.erroMensagem = 'A data da refeição é estritamente obrigatória. Por favor, defina a data no campo "Data da Refeição".';
+                const inputData = document.getElementById('input-data-refeicao');
+                if (inputData) {
+                    inputData.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    inputData.focus();
+                }
+                return;
+            }
 
             if (!this.form.proteina_principal) {
                 this.erroMensagem = 'Selecione a Proteína Principal.';

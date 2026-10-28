@@ -407,6 +407,147 @@ class CardapioRefeicao(models.Model):
         return snapshot
 
 
+
+
+class RefeicaoPreProgramada(models.Model):
+    """
+    Refeição pré-programada (modelo/template) com composição de pratos pronta.
+    Permite copiar e aplicar instantaneamente para qualquer data e turno sem redigitar.
+    """
+    nome = models.CharField(max_length=150, unique=True, help_text="Nome da refeição pré-programada (ex: Feijoada Tradicional).")
+    descricao = models.TextField(blank=True, default="", help_text="Observações ou detalhes do modelo.")
+    tipo_refeicao_padrao = models.CharField(
+        max_length=20,
+        choices=TipoRefeicao.choices,
+        default=TipoRefeicao.ALMOCO,
+        help_text="Turno padrão sugerido (Almoço, Jantar ou Café).",
+    )
+    proteina_principal = models.ForeignKey(
+        ComponenteCardapio,
+        on_delete=models.PROTECT,
+        related_name="modelos_como_proteina",
+        limit_choices_to={"tipo": TipoComponenteCardapio.PROTEINA},
+    )
+    proteina_secundaria = models.ForeignKey(
+        ComponenteCardapio,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="modelos_como_proteina_secundaria",
+        limit_choices_to={"tipo": TipoComponenteCardapio.PROTEINA},
+        help_text="Opcional: segunda proteína de origem animal.",
+    )
+    opcao_vegana = models.ForeignKey(
+        ComponenteCardapio,
+        on_delete=models.PROTECT,
+        related_name="modelos_como_vegano",
+        limit_choices_to={"tipo": TipoComponenteCardapio.VEGANO},
+    )
+    guarnicao = models.ForeignKey(
+        ComponenteCardapio,
+        on_delete=models.PROTECT,
+        related_name="modelos_como_guarnicao",
+        limit_choices_to={"tipo": TipoComponenteCardapio.GUARNICAO},
+    )
+    acompanhamentos = models.ManyToManyField(
+        ComponenteCardapio,
+        related_name="modelos_acompanhamentos",
+        blank=True,
+    )
+    saladas = models.ManyToManyField(
+        ComponenteCardapio,
+        related_name="modelos_saladas",
+        blank=True,
+    )
+    bebidas = models.ManyToManyField(
+        ComponenteCardapio,
+        related_name="modelos_bebidas",
+        blank=True,
+    )
+    sobremesas = models.ManyToManyField(
+        ComponenteCardapio,
+        related_name="modelos_sobremesas",
+        blank=True,
+    )
+    ativo = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Refeição Pré-Programada"
+        verbose_name_plural = "Refeições Pré-Programadas"
+        ordering = ["nome"]
+
+    def __str__(self) -> str:
+        return self.nome
+
+    def calcular_calorias_totais(self) -> Decimal:
+        proteinas = [self.proteina_principal.valor_energetico_kcal, self.opcao_vegana.valor_energetico_kcal]
+        if self.proteina_secundaria:
+            proteinas.append(self.proteina_secundaria.valor_energetico_kcal)
+        media_proteica = sum(proteinas) / Decimal(str(len(proteinas)))
+
+        guarnicao_kcal = self.guarnicao.valor_energetico_kcal if self.guarnicao else Decimal("0.00")
+
+        soma_acomp = Decimal("0.00")
+        soma_saladas = Decimal("0.00")
+        soma_bebidas = Decimal("0.00")
+        soma_sobremesas = Decimal("0.00")
+        if self.pk:
+            soma_acomp = sum((item.valor_energetico_kcal for item in self.acompanhamentos.all()), Decimal("0.00"))
+            soma_saladas = sum((item.valor_energetico_kcal for item in self.saladas.all()), Decimal("0.00"))
+            soma_bebidas = sum((item.valor_energetico_kcal for item in self.bebidas.all()), Decimal("0.00"))
+            soma_sobremesas = sum((item.valor_energetico_kcal for item in self.sobremesas.all()), Decimal("0.00"))
+
+        return round(media_proteica + guarnicao_kcal + soma_acomp + soma_saladas + soma_bebidas + soma_sobremesas, 2)
+
+    def to_dict(self) -> dict:
+        return {
+            "id": self.pk,
+            "nome": self.nome,
+            "descricao": self.descricao,
+            "tipo_refeicao_padrao": self.tipo_refeicao_padrao,
+            "tipo_refeicao_display": self.get_tipo_refeicao_padrao_display(),
+            "calorias_totais": float(self.calcular_calorias_totais()),
+            "proteina_principal": {
+                "id": self.proteina_principal.pk,
+                "nome": self.proteina_principal.nome,
+                "kcal": float(self.proteina_principal.valor_energetico_kcal),
+            } if self.proteina_principal else None,
+            "proteina_secundaria": {
+                "id": self.proteina_secundaria.pk,
+                "nome": self.proteina_secundaria.nome,
+                "kcal": float(self.proteina_secundaria.valor_energetico_kcal),
+            } if self.proteina_secundaria else None,
+            "opcao_vegana": {
+                "id": self.opcao_vegana.pk,
+                "nome": self.opcao_vegana.nome,
+                "kcal": float(self.opcao_vegana.valor_energetico_kcal),
+            } if self.opcao_vegana else None,
+            "guarnicao": {
+                "id": self.guarnicao.pk,
+                "nome": self.guarnicao.nome,
+                "kcal": float(self.guarnicao.valor_energetico_kcal),
+            } if self.guarnicao else None,
+            "acompanhamentos": [
+                {"id": a.pk, "nome": a.nome, "kcal": float(a.valor_energetico_kcal)}
+                for a in self.acompanhamentos.all()
+            ],
+            "saladas": [
+                {"id": s.pk, "nome": s.nome, "kcal": float(s.valor_energetico_kcal)}
+                for s in self.saladas.all()
+            ],
+            "bebidas": [
+                {"id": b.pk, "nome": b.nome, "kcal": float(b.valor_energetico_kcal)}
+                for b in self.bebidas.all()
+            ],
+            "sobremesas": [
+                {"id": f.pk, "nome": f.nome, "kcal": float(f.valor_energetico_kcal)}
+                for f in self.sobremesas.all()
+            ],
+        }
+
+
 class LogAcessoBandejao(models.Model):
     data_hora = models.DateTimeField(default=timezone.now, db_index=True)
     data_referencia = models.DateField(db_index=True)
