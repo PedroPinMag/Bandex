@@ -141,6 +141,7 @@ class CardapioListCreateView(PermissaoAdminMixin, View):
         })
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class CardapioCadastrarView(PermissaoAdminMixin, View):
     """
     Tela avançada de cadastro e edição de refeição com:
