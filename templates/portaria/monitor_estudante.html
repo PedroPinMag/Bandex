@@ -1,0 +1,70 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-BR" class="h-full bg-slate-950 text-white">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visor do Estudante - {{ ponto.nome }} | Bandex</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+    </style>
+</head>
+<body class="h-full w-full overflow-hidden select-none bg-slate-950 text-white">
+    <!-- Tela de Espera (Idle State) -->
+    <div id="screen-idle" class="h-full w-full flex flex-col justify-between p-10 md:p-16">
+        <!-- Topo: Identificação e Refeição Ativa -->
+        <div class="flex justify-between items-start">
+            <div>
+                <span class="text-emerald-400 font-mono text-sm tracking-widest font-bold uppercase block mb-1">
+                    RU &bull; {{ ponto.nome }}
+                </span>
+                <h1 class="text-3xl md:text-5xl font-black text-white tracking-tight">
+                    {% if turno_ativo == 'CAFE' %}CAFÉ DA MANHÃ (R$ 0,70)
+                    {% elif turno_ativo == 'ALMOCO' %}ALMOÇO (R$ 1,45)
+                    {% elif turno_ativo == 'JANTAR' %}JANTAR (R$ 1,45)
+                    {% else %}<span class="text-red-500">CATRACA BLOQUEADA / FECHADO</span>{% endif %}
+                </h1>
+            </div>
+
+            {% if cardapio %}
+            <div class="bg-slate-900 border border-slate-800 px-6 py-4 rounded-3xl text-right">
+                <span class="text-slate-400 text-xs uppercase tracking-wider block">Calorias da Refeição</span>
+                <span class="text-3xl font-black text-emerald-400">{{ cardapio.calorias_totais }} <span class="text-sm font-normal text-slate-400">kcal</span></span>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Centro: Instrução Gigante com Pulso Suave -->
+        <div class="text-center my-auto">
+            <div class="w-32 h-32 md:w-44 md:h-44 mx-auto mb-8 rounded-full bg-emerald-950/60 border-2 border-emerald-500/40 flex items-center justify-center text-5xl md:text-7xl animate-pulse shadow-2xl shadow-emerald-500/10">
+                📲
+            </div>
+            <h2 class="text-4xl md:text-7xl font-black tracking-tight text-white mb-4">
+                APROXIME O QR CODE
+            </h2>
+            <p class="text-xl md:text-3xl text-slate-400 font-medium max-w-2xl mx-auto">
+                Posicione o QR Code do seu cartão sob o leitor óptico
+            </p>
+        </div>
+
+        <!-- Rodapé -->
+        <div class="text-center text-slate-600 text-xs md:text-sm font-medium">
+            Bandex &bull; Sistema Integrado de Controle de Entrada &bull; Pressione F11 para Tela Cheia
+        </div>
+    </div>
+
+    <!-- Tela Ativa de Resposta (Acesso Liberado / Negado) -->
+    <div id="screen-active" class="hidden">
+        <!-- Renderizado dinamicamente via static/js/gate_monitor.js -->
+    </div>
+
+    <script>
+        window.BANDEX_PONTO_CODIGO = "{{ ponto.codigo }}";
+        window.BANDEX_ULTIMO_EVENTO_ID = {{ ponto.ultimo_evento_id|default:0 }};
+    </script>
+    <script src="{% static 'js/gate_monitor.js' %}"></script>
+</body>
+</html>

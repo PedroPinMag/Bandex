@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Operador - {{ ponto.nome }} | Bandex{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-6">
+    <!-- Barra Superior de Controle do Ponto -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <span class="w-3.5 h-3.5 rounded-full {% if turno_ativo %}bg-emerald-400 animate-pulse{% else %}bg-red-500{% endif %}"></span>
+            <div>
+                <h1 class="text-lg font-black text-white tracking-tight flex items-center gap-2">
+                    {{ ponto.nome }}
+                    <span class="text-xs font-mono font-normal text-slate-400">({{ ponto.codigo }})</span>
+                </h1>
+                <p class="text-xs text-slate-400">
+                    Turno:
+                    {% if turno_ativo == 'CAFE' %}<strong class="text-emerald-400 font-bold">Café da Manhã (R$ 0,70)</strong>
+                    {% elif turno_ativo == 'ALMOCO' %}<strong class="text-emerald-400 font-bold">Almoço (R$ 1,45)</strong>
+                    {% elif turno_ativo == 'JANTAR' %}<strong class="text-emerald-400 font-bold">Jantar (R$ 1,45)</strong>
+                    {% else %}<strong class="text-red-400 font-bold">FECHADO / BLOQUEADO</strong>{% endif %}
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2 text-xs">
+                <span class="text-slate-400">Monitor Aluno:</span>
+                <span id="monitor-status" class="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                    Aguardando...
+                </span>
+            </div>
+            <button id="btn-open-monitor" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow">
+                <span>🖥️</span> Abrir 2ª Tela (Monitor do Aluno)
+            </button>
+        </div>
+    </div>
+
+    <!-- Grade Principal: Leitura + Painel de Decisão + Histórico Lateral -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Coluna da Esquerda / Centro: Campo de Leitura e Resultado -->
+        <div class="lg:col-span-2 space-y-6">
+            <!-- Caixa de Leitura Rápida -->
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl">
+                <label for="qr-input" class="block text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">
+                    Leitor de Cartão / Entrada de Matrícula (Foco Automático Permanente)
+                </label>
+                <form id="qr-form" class="relative">
+                    <input
+                        type="text"
+                        id="qr-input"
+                        maxlength="11"
+                        inputmode="numeric"
+                        autofocus
+                        autocomplete="off"
+                        placeholder="Aproxime o QR Code ou digite a matrícula (ex: 00000000001)..."
+                        class="w-full text-2xl font-mono font-bold tracking-wider py-4 pl-5 pr-32 bg-slate-950 border-2 border-emerald-500/50 rounded-2xl text-white placeholder-slate-600 focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/20 shadow-inner"
+                    >
+                    <button
+                        type="submit"
+                        class="absolute right-2 top-2 bottom-2 px-6 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black rounded-xl text-sm transition-all"
+                    >
+                        VALIDAR
+                    </button>
+                </form>
+                <p class="text-xs text-slate-500 mt-3 flex items-center justify-between">
+                    <span>* Zeros à esquerda são significativos: "1" é rigorosamente diferente de "00000000001".</span>
+                    <span class="text-emerald-400/80 font-mono">Pressione Enter</span>
+                </p>
+            </div>
+
+            <!-- Painel de Decisão em Destaque -->
+            <div id="operator-result">
+                <div class="p-12 text-center bg-slate-900/50 border border-slate-800/80 rounded-3xl text-slate-500">
+                    <div class="w-16 h-16 rounded-full bg-slate-800/80 mx-auto flex items-center justify-center text-2xl mb-3">
+                        📷
+                    </div>
+                    <p class="font-bold text-base text-slate-400">Aguardando leitura do cartão do estudante...</p>
+                    <p class="text-xs text-slate-500 mt-1">O resultado e a autorização da catraca aparecerão aqui e na 2ª tela simultaneamente.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Coluna da Direita: Últimas Leituras da Catraca -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 flex flex-col h-full shadow-xl">
+            <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider mb-4 flex items-center justify-between">
+                <span>Últimas Leituras Desta Catraca</span>
+                <span class="text-xs font-mono text-slate-500">Tempo Real</span>
+            </h2>
+            <ul id="history-list" class="space-y-2 flex-1 overflow-y-auto max-h-[500px]">
+                <!-- Inserido dinamicamente via gate_operator.js -->
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    window.BANDEX_PONTO_CODIGO = "{{ ponto.codigo }}";
+</script>
+<script src="{% static 'js/gate_operator.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,35 @@
+from django.urls import path
+from core import views
+
+app_name = "core"
+
+urlpatterns = [
+    # Geral / Portal Inicial
+    path("", views.HomePortalView.as_view(), name="portal"),
+
+    # Módulo 1 - Ponto de Entrada (Catraca Dual-Screen)
+    path("portaria/", views.SelecionarPontoEntradaView.as_view(), name="portaria_seletor"),
+    path("portaria/operador/<slug:codigo_ponto>/", views.OperadorCatracaView.as_view(), name="portaria_operador"),
+    path("portaria/visor/<slug:codigo_ponto>/", views.MonitorEstudanteView.as_view(), name="portaria_visor"),
+    path("api/v1/portaria/validar/", views.ValidarEntradaAPIView.as_view(), name="api_validar_entrada"),
+    path("api/v1/portaria/estado/<slug:codigo_ponto>/", views.EstadoPontoAPIView.as_view(), name="api_estado_ponto"),
+
+    # Módulo 2 - Central de Créditos e Manutenção do Perfil
+    path("central/", views.CentralCreditosHubView.as_view(), name="central_hub"),
+    path("central/estudante/novo/", views.EstudanteCreateView.as_view(), name="estudante_create"),
+    path("central/estudante/<int:pk>/editar/", views.EstudanteUpdateView.as_view(), name="estudante_update"),
+    path("central/estudante/<int:pk>/cartao-qr/", views.CartaoQRCodeView.as_view(), name="cartao_qr"),
+    path("api/v1/central/recarga/", views.AdicionarSaldoAPIView.as_view(), name="api_recarga_saldo"),
+    path("api/v1/central/consulta/<str:matricula>/", views.ConsultarEstudanteAPIView.as_view(), name="api_consultar_estudante"),
+
+    # Módulo 3 - Administração e BI
+    path("administracao/", views.AdminDashboardLiveView.as_view(), name="admin_dashboard"),
+    path("administracao/cardapios/", views.CardapioListCreateView.as_view(), name="admin_cardapios"),
+    path("administracao/componentes/novo/", views.ComponenteCreateView.as_view(), name="componente_create"),
+    path("administracao/alunos/", views.AnaliseAlunosListView.as_view(), name="admin_alunos"),
+    path("administracao/alunos/<int:pk>/", views.DossieAlunoDetailView.as_view(), name="dossie_aluno"),
+    path("administracao/super-log/", views.SuperLogAuditoriaView.as_view(), name="admin_super_log"),
+    path("administracao/super-log/exportar-csv/", views.ExportarSuperLogCSVView.as_view(), name="exportar_super_log_csv"),
+    path("api/v1/administracao/turno/", views.AlterarStatusTurnoAPIView.as_view(), name="api_alterar_turno"),
+    path("api/v1/administracao/live-metrics/", views.LiveMetricsAPIView.as_view(), name="api_live_metrics"),
+]

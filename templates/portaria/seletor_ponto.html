@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Bandex - Selecionar Catraca / Ponto de Entrada{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-12">
+    <div class="mb-8 flex justify-between items-end">
+        <div>
+            <h1 class="text-3xl font-black text-white">Pontos de Entrada / Catracas</h1>
+            <p class="text-slate-400 text-sm mt-1">Selecione a catraca onde este computador está operando.</p>
+        </div>
+        <a href="{% url 'core:portal' %}" class="text-sm text-slate-400 hover:text-white">&larr; Voltar ao Portal</a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {% for ponto in pontos %}
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-4">
+                    <span class="px-3 py-1 text-xs font-mono font-bold rounded-lg bg-emerald-950 text-emerald-400 border border-emerald-800">
+                        {{ ponto.codigo }}
+                    </span>
+                    <span class="text-xs text-slate-500 font-medium">Status: Ativo</span>
+                </div>
+                <h2 class="text-xl font-bold text-white mb-2">{{ ponto.nome }}</h2>
+                <p class="text-slate-400 text-xs mb-6">
+                    Suporta operação em tela dupla (Monitor do Funcionário + Segunda Tela virada para a fila de estudantes).
+                </p>
+            </div>
+            <div class="flex flex-col gap-2">
+                <a href="{% url 'core:portaria_operador' codigo_ponto=ponto.codigo %}" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold rounded-xl text-center text-sm transition-colors">
+                    Abrir Tela do Operador (Tela 1)
+                </a>
+                <a href="{% url 'core:portaria_visor' codigo_ponto=ponto.codigo %}" target="_blank" class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-xl text-center text-xs transition-colors">
+                    Abrir Visor do Estudante (Tela 2)
+                </a>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-span-2 text-center py-16 bg-slate-900 border border-slate-800 rounded-3xl">
+            <p class="text-slate-400 font-medium">Nenhum ponto de entrada cadastrado ainda.</p>
+            <p class="text-slate-500 text-xs mt-1">Cadastre pontos de entrada através do comando de seed ou painel administrativo.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

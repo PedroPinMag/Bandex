@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}Painel em Tempo Real - Administração Bandex{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8" x-data="liveDashboardApp()">
+    <!-- Cabeçalho & Controle de Turnos -->
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 mb-8 shadow-2xl">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            <div>
+                <h1 class="text-3xl font-black text-white tracking-tight flex items-center gap-3">
+                    Painel em Tempo Real
+                    <span class="w-3 h-3 rounded-full bg-emerald-400 animate-pulse"></span>
+                </h1>
+                <p class="text-slate-400 text-sm mt-1">
+                    Centro de comando ao vivo das catracas, controle de abertura de refeições e indicadores diários.
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-mono text-slate-400">Atualizado: <span x-text="relogio"></span></span>
+            </div>
+        </div>
+
+        <!-- Botões de Abertura / Fechamento de Turno -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-4 border-t border-slate-800">
+            <button
+                @click="alterarTurno('ABRIR_CAFE')"
+                :class="statusTurnos.cafe_aberto ? 'bg-emerald-600 text-slate-950 font-black shadow-lg shadow-emerald-600/30 ring-2 ring-emerald-400' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'"
+                class="py-3 px-4 rounded-xl text-xs font-bold transition-all text-center"
+            >
+                ☕ Abrir Café (R$ 0,70)
+            </button>
+            <button
+                @click="alterarTurno('ABRIR_ALMOCO')"
+                :class="statusTurnos.almoco_aberto ? 'bg-emerald-600 text-slate-950 font-black shadow-lg shadow-emerald-600/30 ring-2 ring-emerald-400' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'"
+                class="py-3 px-4 rounded-xl text-xs font-bold transition-all text-center"
+            >
+                🍛 Abrir Almoço (R$ 1,45)
+            </button>
+            <button
+                @click="alterarTurno('ABRIR_JANTAR')"
+                :class="statusTurnos.jantar_aberto ? 'bg-emerald-600 text-slate-950 font-black shadow-lg shadow-emerald-600/30 ring-2 ring-emerald-400' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'"
+                class="py-3 px-4 rounded-xl text-xs font-bold transition-all text-center"
+            >
+                🍲 Abrir Jantar (R$ 1,45)
+            </button>
+            <button
+                @click="alterarTurno('FECHAR_TODOS')"
+                class="py-3 px-4 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold transition-all text-center"
+            >
+                🔒 Fechar Todas
+            </button>
+            <button
+                @click="alterarTurno('TOGGLE_EMERGENCIA')"
+                :class="statusTurnos.bloqueio_emergencia ? 'bg-red-600 text-white font-black animate-pulse ring-2 ring-red-400' : 'bg-red-950/60 hover:bg-red-900 text-red-300 border border-red-800'"
+                class="py-3 px-4 rounded-xl text-xs font-bold transition-all text-center col-span-2 sm:col-span-1"
+            >
+                🚨 Bloqueio Total
+            </button>
+        </div>
+    </div>
+
+    <!-- Navegação Secundária da Administração -->
+    <div class="flex gap-2 overflow-x-auto pb-4 mb-6 text-sm font-semibold">
+        <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-emerald-600 text-slate-950 rounded-xl">Painel Live</a>
+        <a href="{% url 'core:admin_cardapios' %}" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl">Cardápios & Kcal</a>
+        <a href="{% url 'core:admin_alunos' %}" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl">Análise Aluno a Aluno</a>
+        <a href="{% url 'core:admin_super_log' %}" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded-xl">Super Log de Auditoria</a>
+    </div>
+
+    <!-- KPIs do Dia -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 mb-8">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">Entradas Liberadas</span>
+            <span class="text-4xl font-black text-emerald-400" x-text="dados.totais ? dados.totais.liberadas : '0'"></span>
+            <span class="text-xs text-slate-500 block mt-2">Hoje no RU</span>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">Acessos Bloqueados</span>
+            <span class="text-4xl font-black text-red-400" x-text="dados.totais ? dados.totais.bloqueadas : '0'"></span>
+            <span class="text-xs text-slate-500 block mt-2">Tentativas barradas</span>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">Refeições de Troca</span>
+            <span class="text-4xl font-black text-amber-400" x-text="dados.trocas ? dados.trocas.total_trocas : '0'"></span>
+            <span class="text-xs text-slate-500 block mt-2">2ºs almoços / 2ºs jantares</span>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1">Arrecadação Catracas</span>
+            <div class="text-3xl font-black text-white flex items-baseline gap-1">
+                <span class="text-base text-emerald-400 font-bold">R$</span>
+                <span x-text="dados.financeiro ? dados.financeiro.debitado_catracas : '0.00'"></span>
+            </div>
+            <span class="text-xs text-slate-500 block mt-2">Recargas hoje: R$ <span x-text="dados.financeiro ? dados.financeiro.recarregado_central : '0.00'"></span></span>
+        </div>
+    </div>
+
+    <!-- Gráficos e Distribuição -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <!-- Gráfico de Rosca: Categorias -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+            <h3 class="text-xs uppercase font-bold text-slate-400 tracking-wider mb-4">Vínculo Estudantil (Hoje)</h3>
+            <div class="h-56 relative flex items-center justify-center">
+                <canvas id="chart-categorias"></canvas>
+            </div>
+        </div>
+
+        <!-- Entradas por Turno -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+            <h3 class="text-xs uppercase font-bold text-slate-400 tracking-wider mb-4">Entradas por Refeição</h3>
+            <div class="space-y-4 pt-2">
+                <div>
+                    <div class="flex justify-between text-xs font-bold text-slate-300 mb-1">
+                        <span>Café da Manhã</span>
+                        <span x-text="dados.por_turno ? dados.por_turno.cafe : '0'"></span>
+                    </div>
+                    <div class="w-full bg-slate-950 rounded-full h-2.5 overflow-hidden">
+                        <div class="bg-amber-400 h-2.5 rounded-full" :style="`width: ${calcularPct(dados.por_turno ? dados.por_turno.cafe : 0)}%`"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs font-bold text-slate-300 mb-1">
+                        <span>Almoço</span>
+                        <span x-text="dados.por_turno ? dados.por_turno.almoco : '0'"></span>
+                    </div>
+                    <div class="w-full bg-slate-950 rounded-full h-2.5 overflow-hidden">
+                        <div class="bg-emerald-500 h-2.5 rounded-full" :style="`width: ${calcularPct(dados.por_turno ? dados.por_turno.almoco : 0)}%`"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between text-xs font-bold text-slate-300 mb-1">
+                        <span>Jantar</span>
+                        <span x-text="dados.por_turno ? dados.por_turno.jantar : '0'"></span>
+                    </div>
+                    <div class="w-full bg-slate-950 rounded-full h-2.5 overflow-hidden">
+                        <div class="bg-sky-500 h-2.5 rounded-full" :style="`width: ${calcularPct(dados.por_turno ? dados.por_turno.jantar : 0)}%`"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Calorias e Nutrição -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col justify-between">
+            <div>
+                <h3 class="text-xs uppercase font-bold text-slate-400 tracking-wider mb-4">Balanço Nutricional</h3>
+                <span class="text-4xl font-black text-emerald-400" x-text="dados.nutricional ? dados.nutricional.calorias_servidas_total : '0.00'"></span>
+                <span class="text-xs text-slate-400 block mt-1">kcal totais distribuídas hoje</span>
+            </div>
+            <div class="mt-6 pt-4 border-t border-slate-800 text-xs text-slate-400 leading-relaxed">
+                * As calorias só são contabilizadas no momento em que o estudante tem sua entrada efetivamente liberada na catraca.
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabela em Tempo Real: Feed de Leituras de Todas as Catracas -->
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+        <div class="px-6 py-4 border-b border-slate-800 flex justify-between items-center">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                <span>Feed ao Vivo de Leituras</span>
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            </h3>
+            <span class="text-xs text-slate-400">Últimas 15 leituras</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="border-b border-slate-800 text-xs font-bold text-slate-400 uppercase tracking-wider bg-slate-950/40">
+                        <th class="py-3 px-6">Horário</th>
+                        <th class="py-3 px-6">Catraca</th>
+                        <th class="py-3 px-6">Matrícula</th>
+                        <th class="py-3 px-6">Estudante</th>
+                        <th class="py-3 px-6">Refeição</th>
+                        <th class="py-3 px-6">Decisão</th>
+                        <th class="py-3 px-6">Troca?</th>
+                        <th class="py-3 px-6">Cobrado</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800">
+                    <template x-for="item in dados.ultimas_leituras" :key="item.id">
+                        <tr class="hover:bg-slate-800/40 transition-colors">
+                            <td class="py-3 px-6 font-mono text-xs text-slate-400" x-text="new Date(item.data_hora).toLocaleTimeString()"></td>
+                            <td class="py-3 px-6 font-medium text-xs text-slate-300" x-text="item.ponto_entrada__nome"></td>
+                            <td class="py-3 px-6 font-mono font-bold text-emerald-400" x-text="item.matricula_lida"></td>
+                            <td class="py-3 px-6 font-semibold text-white" x-text="item.nome_estudante_snapshot || 'Inexistente'"></td>
+                            <td class="py-3 px-6 text-xs" x-text="item.tipo_refeicao"></td>
+                            <td class="py-3 px-6">
+                                <span :class="item.acesso_liberado ? 'bg-emerald-950 text-emerald-400 border-emerald-800' : 'bg-red-950 text-red-400 border-red-800'"
+                                      class="px-2.5 py-1 text-xs font-bold rounded-full border">
+                                    <span x-text="item.acesso_liberado ? 'LIBERADO' : 'BLOQUEADO'"></span>
+                                </span>
+                            </td>
+                            <td class="py-3 px-6 text-xs">
+                                <span x-show="item.foi_refeicao_troca" class="px-2 py-0.5 rounded bg-amber-950 text-amber-300 font-bold border border-amber-800">SIM</span>
+                                <span x-show="!item.foi_refeicao_troca" class="text-slate-500">Não</span>
+                            </td>
+                            <td class="py-3 px-6 font-mono font-bold text-white" x-text="`R$ ${item.valor_debitado}`"></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function liveDashboardApp() {
+    return {
+        dados: {},
+        statusTurnos: {
+            cafe_aberto: {{ config.cafe_aberto|yesno:"true,false" }},
+            almoco_aberto: {{ config.almoco_aberto|yesno:"true,false" }},
+            jantar_aberto: {{ config.jantar_aberto|yesno:"true,false" }},
+            bloqueio_emergencia: {{ config.bloqueio_emergencia|yesno:"true,false" }},
+        },
+        relogio: new Date().toLocaleTimeString(),
+        chartCategorias: null,
+
+        async atualizarMetricas() {
+            try {
+                const resp = await fetch('/api/v1/administracao/live-metrics/');
+                this.dados = await resp.json();
+                this.statusTurnos = this.dados.status_turnos || this.statusTurnos;
+                this.relogio = new Date().toLocaleTimeString();
+                this.atualizarGrafico();
+            } catch (e) {
+                console.error("Falha ao atualizar métricas:", e);
+            }
+        },
+
+        async alterarTurno(acao) {
+            try {
+                const resp = await fetch('/api/v1/administracao/turno/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ acao }),
+                });
+                const res = await resp.json();
+                if (resp.ok) {
+                    this.statusTurnos = res;
+                    this.atualizarMetricas();
+                } else {
+                    alert(res.error || "Erro ao alterar turno.");
+                }
+            } catch (e) {
+                alert("Erro de conexão: " + e.message);
+            }
+        },
+
+        calcularPct(valor) {
+            const total = (this.dados.totais && this.dados.totais.liberadas) || 1;
+            return Math.min(100, Math.round((valor / total) * 100));
+        },
+
+        atualizarGrafico() {
+            if (!this.chartCategorias) {
+                const ctx = document.getElementById('chart-categorias');
+                if (!ctx) return;
+                this.chartCategorias = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Geral', 'Bolsista', 'Alojado'],
+                        datasets: [{
+                            data: [
+                                this.dados.por_categoria ? this.dados.por_categoria.geral : 0,
+                                this.dados.por_categoria ? this.dados.por_categoria.bolsista : 0,
+                                this.dados.por_categoria ? this.dados.por_categoria.alojado : 0,
+                            ],
+                            backgroundColor: ['#10b981', '#0284c7', '#a855f7'],
+                            borderWidth: 0,
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { color: '#94a3b8' } }
+                        }
+                    }
+                });
+            } else {
+                this.chartCategorias.data.datasets[0].data = [
+                    this.dados.por_categoria ? this.dados.por_categoria.geral : 0,
+                    this.dados.por_categoria ? this.dados.por_categoria.bolsista : 0,
+                    this.dados.por_categoria ? this.dados.por_categoria.alojado : 0,
+                ];
+                this.chartCategorias.update();
+            }
+        },
+
+        init() {
+            this.atualizarMetricas();
+            setInterval(() => this.atualizarMetricas(), 2500);
+        }
+    }
+}
+</script>
+{% endblock %}

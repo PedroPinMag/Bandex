@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{% if form.instance.pk %}Editar Estudante{% else %}Novo Estudante{% endif %} - Central de Créditos{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-10" x-data="estudanteFormApp()">
+    <div class="mb-8 flex justify-between items-center">
+        <div>
+            <h1 class="text-3xl font-black text-white">
+                {% if form.instance.pk %}Editar Estudante{% else %}Cadastro de Estudante{% endif %}
+            </h1>
+            <p class="text-slate-400 text-sm mt-1">
+                Foto capturada em tempo real via Webcam, controle de elegibilidade e regras de refeição.
+            </p>
+        </div>
+        <a href="{% url 'core:central_hub' %}" class="text-sm text-slate-400 hover:text-white">&larr; Voltar à Central</a>
+    </div>
+
+    <form method="POST" enctype="multipart/form-data" class="bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl space-y-8">
+        {% csrf_token %}
+        {{ form.foto_base64 }}
+
+        <!-- Seção da Webcam -->
+        <div class="p-6 bg-slate-950 border border-slate-800 rounded-2xl flex flex-col items-center">
+            <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider mb-4">
+                Foto do Estudante (Webcam)
+            </h2>
+
+            <!-- Video / Preview -->
+            <div class="relative w-64 h-64 bg-slate-900 rounded-2xl border-2 border-dashed border-slate-700 flex items-center justify-center overflow-hidden mb-4 shadow-inner">
+                <div id="webcam-wrapper" class="hidden w-full h-full">
+                    <video id="webcam-video" autoplay playsinline class="w-full h-full object-cover"></video>
+                </div>
+                <canvas id="webcam-canvas" class="hidden"></canvas>
+
+                {% if form.instance.foto %}
+                <img id="photo-preview" src="{{ form.instance.foto.url }}" class="w-full h-full object-cover">
+                {% else %}
+                <img id="photo-preview" class="hidden w-full h-full object-cover">
+                <span id="no-photo-placeholder" class="text-slate-500 text-xs font-medium text-center px-4">
+                    Nenhuma foto capturada ainda.<br>Clique no botão abaixo para ativar a webcam.
+                </span>
+                {% endif %}
+            </div>
+
+            <!-- Controles da Câmera -->
+            <div class="flex gap-3">
+                <button type="button" id="btn-start-webcam" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold rounded-xl text-xs transition-colors flex items-center gap-1.5">
+                    <span>📷</span> Ligar Webcam
+                </button>
+                <button type="button" id="btn-capture-photo" class="hidden px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition-colors flex items-center gap-1.5">
+                    <span>📸</span> Capturar Foto
+                </button>
+                <button type="button" id="btn-retake-photo" class="hidden px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-xs transition-colors">
+                    Tirar Outra Foto
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mt-2">Ou selecione um arquivo manual caso não tenha câmera:</p>
+            <div class="mt-2 text-xs text-slate-400">
+                {{ form.foto }}
+            </div>
+        </div>
+
+        <!-- Seção de Dados Cadastrais -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+                <label class="block text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">
+                    Matrícula (1 a 11 dígitos exatos) *
+                </label>
+                {{ form.matricula }}
+                {% if form.matricula.errors %}<p class="text-xs text-red-400 mt-1">{{ form.matricula.errors.0 }}</p>{% endif %}
+                <p class="text-xs text-slate-500 mt-1">Preserva rigorosamente zeros à esquerda ('1' &ne; '00000000001').</p>
+            </div>
+
+            <div>
+                <label class="block text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">
+                    Nome Completo *
+                </label>
+                {{ form.nome_completo }}
+                {% if form.nome_completo.errors %}<p class="text-xs text-red-400 mt-1">{{ form.nome_completo.errors.0 }}</p>{% endif %}
+            </div>
+
+            <div>
+                <label class="block text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">
+                    Pronome
+                </label>
+                {{ form.pronome }}
+            </div>
+
+            <div>
+                <label class="block text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">
+                    Categoria de Vínculo *
+                </label>
+                <select name="categoria" id="id_categoria" x-model="categoria" @change="ajustarCategoria" class="w-full px-4 py-2 bg-slate-900 border border-slate-700 rounded-lg text-white focus:ring-2 focus:ring-emerald-500">
+                    <option value="GERAL" {% if form.instance.categoria == 'GERAL' %}selected{% endif %}>Geral (Pagante)</option>
+                    <option value="BOLSISTA" {% if form.instance.categoria == 'BOLSISTA' %}selected{% endif %}>Bolsista (Isento)</option>
+                    <option value="ALOJADO" {% if form.instance.categoria == 'ALOJADO' %}selected{% endif %}>Alojado (Isento)</option>
+                </select>
+                {% if form.categoria.errors %}<p class="text-xs text-red-400 mt-1">{{ form.categoria.errors.0 }}</p>{% endif %}
+            </div>
+
+            <div>
+                <label class="block text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">
+                    Status de Elegibilidade *
+                </label>
+                {{ form.status_elegibilidade }}
+                {% if form.status_elegibilidade.errors %}<p class="text-xs text-red-400 mt-1">{{ form.status_elegibilidade.errors.0 }}</p>{% endif %}
+            </div>
+
+            <div>
+                <label class="block text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">
+                    Motivo da Inelegibilidade
+                </label>
+                {{ form.motivo_inelegibilidade }}
+                {% if form.motivo_inelegibilidade.errors %}<p class="text-xs text-red-400 mt-1">{{ form.motivo_inelegibilidade.errors.0 }}</p>{% endif %}
+            </div>
+        </div>
+
+        <!-- Seção de Permissões de Troca de Refeição -->
+        <div class="p-6 bg-slate-950 border border-slate-800 rounded-2xl space-y-4">
+            <h3 class="text-xs uppercase font-bold text-slate-400 tracking-wider">
+                Autorizações Especiais de Refeição (Troca)
+            </h3>
+            <p class="text-xs text-slate-400">
+                Se o estudante entrar apenas uma vez no turno, é contabilizada uma entrada normal. Se entrar uma segunda vez, é concedida uma refeição extra e bloqueada a refeição de contrapartida. Bolsistas e alojados têm ambas as permissões sempre autorizadas.
+            </p>
+
+            <div class="space-y-3 pt-2">
+                <label class="flex items-center gap-3 cursor-pointer">
+                    <input type="checkbox" name="permite_dois_almocos_por_janta" id="id_permite_dois_almocos_por_janta"
+                        x-model="permiteAlmoco"
+                        :disabled="isIsento"
+                        class="w-5 h-5 text-emerald-600 bg-slate-900 border-slate-700 rounded focus:ring-emerald-500">
+                    <span class="text-sm font-semibold text-white">
+                        Pode retirar 2 almoços em troca de não jantar no mesmo dia
+                    </span>
+                </label>
+
+                <label class="flex items-center gap-3 cursor-pointer">
+                    <input type="checkbox" name="permite_duas_jantas_por_almoco" id="id_permite_duas_jantas_por_almoco"
+                        x-model="permiteJanta"
+                        :disabled="isIsento"
+                        class="w-5 h-5 text-emerald-600 bg-slate-900 border-slate-700 rounded focus:ring-emerald-500">
+                    <span class="text-sm font-semibold text-white">
+                        Pode retirar 2 jantares em troca de não almoçar no dia seguinte
+                    </span>
+                </label>
+            </div>
+            <div x-show="isIsento" class="text-xs text-sky-400 font-medium">
+                * As trocas estão automaticamente autorizadas e travadas por ser Bolsista/Alojado.
+            </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-4 border-t border-slate-800">
+            <a href="{% url 'core:central_hub' %}" class="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-sm transition-colors">
+                Cancelar
+            </a>
+            <button type="submit" class="px-8 py-3 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black rounded-xl text-sm transition-colors shadow-lg shadow-emerald-600/20">
+                Salvar Estudante
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/webcam_capture.js' %}"></script>
+<script>
+function estudanteFormApp() {
+    return {
+        categoria: '{{ form.instance.categoria|default:"GERAL" }}',
+        permiteAlmoco: {{ form.instance.permite_dois_almocos_por_janta|yesno:"true,false" }},
+        permiteJanta: {{ form.instance.permite_duas_jantas_por_almoco|yesno:"true,false" }},
+        get isIsento() {
+            return this.categoria === 'BOLSISTA' || this.categoria === 'ALOJADO';
+        },
+        ajustarCategoria() {
+            if (this.isIsento) {
+                this.permiteAlmoco = true;
+                this.permiteJanta = true;
+            }
+        },
+        init() {
+            this.ajustarCategoria();
+        }
+    }
+}
+</script>
+{% endblock %}
