@@ -1,9 +1,9 @@
 import json
-from datetime import datetime
+from datetime import datetime, date, timedelta
 from decimal import Decimal
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import JsonResponse, StreamingHttpResponse
+from django.http import JsonResponse, StreamingHttpResponse, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
@@ -33,6 +33,7 @@ from core.models import (
 from core.permissions import PermissaoAdminMixin
 from core.services.analytics_service import AnalyticsService
 from core.services.menu_service import MenuService
+from core.services.instagram_menu_service import InstagramMenuService, DIAS_SEMANA_PT
 
 
 class AdminDashboardLiveView(PermissaoAdminMixin, TemplateView):
@@ -704,3 +705,162 @@ class PontoDeEntradaToggleStatusView(PermissaoAdminMixin, View):
         status_txt = "ativada" if ponto.ativo else "desativada"
         messages.success(request, f"Catraca '{ponto.nome}' {status_txt}!")
         return redirect("core:admin_pontos")
+
+
+# ==============================================================================
+# FERRAMENTA DE GERAÇÃO DE ARTES PARA INSTAGRAM FEED (1080x1350)
+# ==============================================================================
+
+class InstagramCardapioGeneratorView(PermissaoAdminMixin, TemplateView):
+    """
+    Ferramenta interativa de geração e pré-visualização de artes para o Instagram Feed (1080x1350).
+    Permite navegar pelos 7 dias da semana, visualizar a imagem gerada e baixar individualmente ou em lote (ZIP).
+    """
+    template_name = "administracao/instagram_generator.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        hoje = timezone.localtime(timezone.now()).date()
+
+        data_str = self.request.GET.get("data", "").strip()
+        semana_str = self.request.GET.get("semana", "").strip()
+
+        if semana_str:
+            try:
+                base_date = datetime.strptime(semana_str, "%Y-%m-%d").date()
+            except ValueError:
+                base_date = hoje
+        else:
+            dias_ate_segunda = (7 - hoje.weekday()) % 7
+            if dias_ate_segunda == 0:
+                dias_ate_segunda = 7
+            base_date = hoje + timedelta(days=dias_ate_segunda)
+
+        segunda = base_date - timedelta(days=base_date.weekday())
+        domingo = segunda + timedelta(days=6)
+
+        if data_str:
+            try:
+                dia_ativo = datetime.strptime(data_str, "%Y-%m-%d").date()
+            except ValueError:
+                dia_ativo = segunda
+        else:
+            dia_ativo = segunda
+
+        dias_semana = []
+        for i in range(7):
+            d = segunda + timedelta(days=i)
+            tem_almoco = CardapioRefeicao.objects.filter(data_refeicao=d, tipo_refeicao=TipoRefeicao.ALMOCO).exists()
+            tem_jantar = CardapioRefeicao.objects.filter(data_refeicao=d, tipo_refeicao=TipoRefeicao.JANTAR).exists()
+            dias_semana.append({
+                "data": d,
+                "data_str": str(d),
+                "data_formatada": d.strftime("%d/%m"),
+                "dia_nome": DIAS_SEMANA_PT.get(d.weekday(), "Dia"),
+                "dia_curto": DIAS_SEMANA_PT.get(d.weekday(), "Dia").split("-")[0],
+                "ativo": (d == dia_ativo),
+                "tem_cardapio": tem_almoco or tem_jantar,
+                "tem_almoco": tem_almoco,
+                "tem_jantar": tem_jantar,
+            })
+
+        almoco_ativo = CardapioRefeicao.objects.filter(data_refeicao=dia_ativo, tipo_refeicao=TipoRefeicao.ALMOCO).first()
+        jantar_ativo = CardapioRefeicao.objects.filter(data_refeicao=dia_ativo, tipo_refeicao=TipoRefeicao.JANTAR).first()
+
+        context.update({
+            "segunda": segunda,
+            "domingo": domingo,
+            "semana_anterior": segunda - timedelta(days=7),
+            "proxima_semana": segunda + timedelta(days=7),
+            "dia_ativo": dia_ativo,
+            "dias_semana": dias_semana,
+            "almoco_ativo": almoco_ativo,
+            "jantar_ativo": jantar_ativo,
+        })
+        return context
+
+
+class InstagramCardapioImagemStreamView(PermissaoAdminMixin, View):
+    """
+    Endpoint que renderiza e transmite diretamente a imagem PNG de 1080x1350 para o navegador.
+    Suporta ?download=1 para forçar o download com o nome do arquivo.
+    """
+    def get(self, request, *args, **kwargs):
+        data_str = request.GET.get("data", "").strip()
+        if not data_str:
+            hoje = timezone.localtime(timezone.now()).date()
+            data_alvo = hoje
+        else:
+            try:
+                data_alvo = datetime.strptime(data_str, "%Y-%m-%d").date()
+            except ValueError:
+                data_alvo = timezone.localtime(timezone.now()).date()
+
+        img_bytes = InstagramMenuService.gerar_bytes_imagem(data_alvo)
+        dia_nome = DIAS_SEMANA_PT.get(data_alvo.weekday(), "cardapio").lower().replace("-", "_")
+        nome_arquivo = f"cardapio_instagram_{dia_nome}_{data_alvo.strftime('%d_%m_%Y')}.png"
+
+        disposition = "attachment" if request.GET.get("download") == "1" else "inline"
+        response = HttpResponse(img_bytes, content_type="image/png")
+        response["Content-Disposition"] = f'{disposition}; filename="{nome_arquivo}"'
+        return response
+
+
+class InstagramCardapioZipStreamView(PermissaoAdminMixin, View):
+    """
+    Gera e faz o download de um pacote .ZIP contendo todas as 7 imagens da semana para o feed.
+    """
+    def get(self, request, *args, **kwargs):
+        semana_str = request.GET.get("data_inicio", "").strip()
+        if not semana_str:
+            hoje = timezone.localtime(timezone.now()).date()
+            dias_ate_segunda = (7 - hoje.weekday()) % 7
+            if dias_ate_segunda == 0:
+                dias_ate_segunda = 7
+            segunda = hoje + timedelta(days=dias_ate_segunda)
+        else:
+            try:
+                base_date = datetime.strptime(semana_str, "%Y-%m-%d").date()
+                segunda = base_date - timedelta(days=base_date.weekday())
+            except ValueError:
+                segunda = timezone.localtime(timezone.now()).date()
+
+        zip_bytes = InstagramMenuService.gerar_zip_semana(segunda)
+        nome_arquivo = f"cardapios_instagram_semana_{segunda.strftime('%d_%m_%Y')}.zip"
+
+        response = HttpResponse(zip_bytes, content_type="application/zip")
+        response["Content-Disposition"] = f'attachment; filename="{nome_arquivo}"'
+        return response
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class InstagramCardapioSeedSemanaAPIView(PermissaoAdminMixin, View):
+    """
+    API para gerar automaticamente dados de cardápio realistas no banco para uma semana completa.
+    """
+    def post(self, request, *args, **kwargs):
+        try:
+            if request.content_type == "application/json":
+                data = json.loads(request.body.decode("utf-8"))
+            else:
+                data = request.POST
+
+            semana_str = data.get("semana", "").strip()
+            if semana_str:
+                base_date = datetime.strptime(semana_str, "%Y-%m-%d").date()
+                segunda = base_date - timedelta(days=base_date.weekday())
+            else:
+                hoje = timezone.localtime(timezone.now()).date()
+                dias_ate_segunda = (7 - hoje.weekday()) % 7
+                if dias_ate_segunda == 0:
+                    dias_ate_segunda = 7
+                segunda = hoje + timedelta(days=dias_ate_segunda)
+
+            cardapios = InstagramMenuService.gerar_cardapios_semana_falsos(segunda)
+            return JsonResponse({
+                "sucesso": True,
+                "mensagem": f"14 refeições foram geradas e salvas no banco de dados para a semana de {segunda.strftime('%d/%m/%Y')} a {(segunda + timedelta(days=6)).strftime('%d/%m/%Y')}!",
+                "total_refeicoes": len(cardapios),
+            })
+        except Exception as e:
+            return JsonResponse({"error": f"Erro ao gerar cardápios da semana: {str(e)}"}, status=500)

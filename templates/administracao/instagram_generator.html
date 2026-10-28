@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+
+{% block title %}Gerador de Artes para Instagram - Administração Bandex{% endblock %}
+
+{% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8" x-data="instagramApp()">
+    {% csrf_token %}
+
+    <!-- Cabeçalho -->
+    <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2 mb-1">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-pink-100 dark:bg-pink-950/80 text-pink-700 dark:text-pink-300">
+                    📸 Instagram Feed 1080x1350
+                </span>
+                <span class="text-xs text-slate-400 font-bold">• Resolução 4:5 Portrait</span>
+            </div>
+            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+                Gerador Automático de Artes para o Instagram
+            </h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                Gera imagens idênticas à identidade visual oficial da semana para publicação direta no feed.
+            </p>
+        </div>
+        <div class="flex items-center gap-3">
+            <button
+                type="button"
+                onclick="alternarTemaAdmin()"
+                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
+            >
+                <span class="dark:hidden">🌙 Modo Escuro</span>
+                <span class="hidden dark:inline">☀️ Modo Claro</span>
+            </button>
+            <a href="{% url 'core:admin_cardapios' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
+                &larr; Voltar aos Cardápios
+            </a>
+        </div>
+    </div>
+
+
+    <!-- Navegação Interna da Administração -->
+    <div class="flex gap-2 overflow-x-auto pb-4 mb-6 text-sm font-semibold">
+        <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Painel Live</a>
+        <a href="{% url 'core:admin_cardapios' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Cardápios & Kcal</a>
+        <a href="{% url 'core:admin_instagram_generator' %}" class="px-4 py-2 bg-pink-600 text-white rounded-xl shadow-sm whitespace-nowrap">📸 Artes Instagram</a>
+        <a href="{% url 'core:admin_alunos' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Análise Aluno a Aluno</a>
+        <a href="{% url 'core:admin_super_log' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Log de Auditoria</a>
+        <a href="{% url 'core:admin_funcionarios' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Funcionários</a>
+        <a href="{% url 'core:admin_pontos' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Pontos de Entrada</a>
+    </div>
+
+        <!-- Navegação de Semanas & Ações em Lote -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 mb-8 shadow-sm">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <!-- Seletor de Semana -->
+            <div class="flex items-center gap-3">
+                <a
+                    href="?semana={{ semana_anterior|date:'Y-m-d' }}"
+                    class="h-12 w-12 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-black flex items-center justify-center transition-colors shadow-sm"
+                    title="Semana Anterior"
+                >
+                    &larr;
+                </a>
+                <div>
+                    <span class="text-xs uppercase font-bold text-slate-400 block mb-0.5">Semana Selecionada</span>
+                    <span class="text-lg font-black text-slate-950 dark:text-white">
+                        {{ segunda|date:"d/m/Y" }} a {{ domingo|date:"d/m/Y" }}
+                    </span>
+                </div>
+                <a
+                    href="?semana={{ proxima_semana|date:'Y-m-d' }}"
+                    class="h-12 w-12 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-black flex items-center justify-center transition-colors shadow-sm"
+                    title="Próxima Semana"
+                >
+                    &rarr;
+                </a>
+            </div>
+
+            <!-- Botões de Ação Global -->
+            <div class="flex flex-wrap items-center gap-3">
+                <button
+                    type="button"
+                    @click="gerarCardapiosSemanaBanco('{{ segunda|date:'Y-m-d' }}')"
+                    :disabled="gerando"
+                    class="h-12 px-5 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-white font-black text-xs rounded-xl shadow transition-all flex items-center gap-2"
+                >
+                    <span>🎲</span>
+                    <span x-show="!gerando">Gerar Cardápios no Banco</span>
+                    <span x-show="gerando">Gerando Refeições...</span>
+                </button>
+
+                <a
+                    href="{% url 'core:admin_instagram_zip' %}?data_inicio={{ segunda|date:'Y-m-d' }}"
+                    class="h-12 px-6 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-black text-xs rounded-xl shadow transition-all flex items-center gap-2"
+                >
+                    <span>📦</span>
+                    <span>BAIXAR PACOTE COMPLETO (ZIP COM 7 ARTES)</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Feedback de Ação -->
+        <div x-show="mensagemSucesso" class="mt-4 p-4 bg-emerald-500 text-white font-bold rounded-2xl text-xs flex items-center justify-between" style="display: none;">
+            <div class="flex items-center gap-2">
+                <span>✅</span>
+                <span x-text="mensagemSucesso"></span>
+            </div>
+            <button type="button" @click="mensagemSucesso = ''" class="hover:text-emerald-100 font-black">✕</button>
+        </div>
+    </div>
+
+    <!-- ABAS DOS DIAS DA SEMANA (SEGUNDA A DOMINGO) -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 mb-8">
+        {% for d in dias_semana %}
+        <a
+            href="?semana={{ segunda|date:'Y-m-d' }}&data={{ d.data_str }}"
+            class="p-4 rounded-2xl border-2 transition-all flex flex-col justify-between
+                {% if d.ativo %}
+                    bg-emerald-600 text-white border-emerald-500 shadow-md scale-102
+                {% else %}
+                    bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:border-emerald-300
+                {% endif %}"
+        >
+            <div class="flex items-center justify-between gap-1 mb-2">
+                <span class="text-xs font-black uppercase tracking-wider
+                    {% if d.ativo %}text-emerald-100{% else %}text-slate-400{% endif %}">
+                    {{ d.dia_curto }}
+                </span>
+                <span class="text-xs font-mono font-bold
+                    {% if d.ativo %}text-white{% else %}text-slate-600 dark:text-slate-400{% endif %}">
+                    {{ d.data_formatada }}
+                </span>
+            </div>
+
+            <!-- Status do cardápio -->
+            <div class="flex items-center gap-1.5 text-[10px] font-bold">
+                {% if d.tem_cardapio %}
+                    <span class="w-2 h-2 rounded-full {% if d.ativo %}bg-emerald-200{% else %}bg-emerald-500{% endif %}"></span>
+                    <span class="{% if d.ativo %}text-emerald-100{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">Pronto</span>
+                {% else %}
+                    <span class="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-700"></span>
+                    <span class="{% if d.ativo %}text-emerald-200{% else %}text-slate-400{% endif %}">Sem pratos</span>
+                {% endif %}
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+
+    <!-- ÁREA PRINCIPAL: VISUALIZADOR DA ARTE + RESUMO DOS PRATOS -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- COLUNA ESQUERDA: PRÉ-VISUALIZAÇÃO DA ARTE (1080x1350) -->
+        <div class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-4">
+                <h3 class="text-sm font-black uppercase tracking-wider text-slate-400">
+                    Pré-Visualização da Imagem
+                </h3>
+                <span class="text-xs font-mono font-bold text-slate-500">
+                    1080 x 1350 px (PNG)
+                </span>
+            </div>
+
+            <!-- Moldura Mockup do Feed Instagram -->
+            <div class="w-full max-w-md bg-slate-100 dark:bg-slate-950 p-2 sm:p-3 rounded-3xl border border-slate-300 dark:border-slate-800 shadow-inner">
+                <div class="relative w-full overflow-hidden rounded-2xl shadow-xl bg-[#FCF3E3] aspect-[4/5] flex items-center justify-center">
+                    <img
+                        src="{% url 'core:admin_instagram_imagem' %}?data={{ dia_ativo|date:'Y-m-d' }}"
+                        alt="Cardápio Instagram {{ dia_ativo|date:'d/m/Y' }}"
+                        class="w-full h-full object-contain"
+                        id="img-cardapio-preview"
+                    >
+                </div>
+            </div>
+
+            <!-- Botões de Download do Dia -->
+            <div class="w-full max-w-md mt-6 flex flex-col sm:flex-row gap-3">
+                <a
+                    href="{% url 'core:admin_instagram_imagem' %}?data={{ dia_ativo|date:'Y-m-d' }}&download=1"
+                    class="flex-1 h-14 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-xs rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
+                >
+                    <span>📥</span>
+                    <span>BAIXAR ESTA ARTE (PNG)</span>
+                </a>
+                <a
+                    href="{% url 'core:admin_instagram_imagem' %}?data={{ dia_ativo|date:'Y-m-d' }}"
+                    target="_blank"
+                    class="h-14 px-5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-2xl transition-colors flex items-center justify-center gap-1.5"
+                >
+                    <span>🔍</span>
+                    <span>Abrir Original</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- COLUNA DIREITA: DETALHAMENTO DAS REFEIÇÕES DESTE DIA -->
+        <div class="lg:col-span-5 space-y-6">
+            <!-- Card Almoço -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-black text-xs flex items-center justify-center">🍛</span>
+                        <h4 class="font-black text-slate-900 dark:text-white text-base">Almoço</h4>
+                    </div>
+                    {% if almoco_ativo %}
+                        <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400">
+                            {{ almoco_ativo.calorias_totais }} kcal
+                        </span>
+                    {% else %}
+                        <span class="text-xs text-rose-500 font-bold">Não Cadastrado</span>
+                    {% endif %}
+                </div>
+
+                {% if almoco_ativo %}
+                <div class="space-y-2 text-xs divide-y divide-slate-100 dark:divide-slate-800">
+                    <div class="pt-2">
+                        <span class="font-bold text-slate-400 block uppercase text-[10px]">Proteínas</span>
+                        <span class="font-bold text-slate-800 dark:text-slate-200">
+                            {{ almoco_ativo.proteina_principal.nome }}
+                            {% if almoco_ativo.proteina_secundaria %}
+                                / {{ almoco_ativo.proteina_secundaria.nome }}
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="pt-2">
+                        <span class="font-bold text-slate-400 block uppercase text-[10px]">Vegano</span>
+                        <span class="font-semibold text-emerald-700 dark:text-emerald-400">{{ almoco_ativo.opcao_vegana.nome }}</span>
+                    </div>
+                    <div class="pt-2">
+                        <span class="font-bold text-slate-400 block uppercase text-[10px]">Guarnição</span>
+                        <span class="text-slate-700 dark:text-slate-300 font-medium">{{ almoco_ativo.guarnicao.nome }}</span>
+                    </div>
+                    <div class="pt-2">
+                        <span class="font-bold text-slate-400 block uppercase text-[10px]">Acompanhamentos</span>
+                        <span class="text-slate-700 dark:text-slate-300">
+                            {% for a in almoco_ativo.acompanhamentos.all %}{{ a.nome }}{% if not forloop.last %}, {% endif %}{% empty %}Padrão{% endfor %}
+                        </span>
+                    </div>
+                    <div class="pt-2">
+                        <span class="font-bold text-slate-400 block uppercase text-[10px]">Saladas</span>
+                        <span class="text-slate-700 dark:text-slate-300">
+                            {% for s in almoco_ativo.saladas.all %}{{ s.nome }}{% if not forloop.last %}, {% endif %}{% empty %}Mix de folhas{% endfor %}
+                        </span>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <a href="{% url 'core:admin_cardapio_editar' pk=almoco_ativo.pk %}" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">
+                        ✏️ Editar este Almoço &rarr;
+                    </a>
+                </div>
+                {% else %}
+                <p class="text-xs text-slate-400 py-3">Nenhum cardápio de almoço registrado para esta data.</p>
+                <a href="{% url 'core:admin_cardapio_novo' %}" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">
+                    ➕ Cadastrar Almoço Agora &rarr;
+                </a>
+                {% endif %}
+            </div>
+
+            <!-- Card Jantar -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 font-black text-xs flex items-center justify-center">🍲</span>
+                        <h4 class="font-black text-slate-900 dark:text-white text-base">Jantar</h4>
+                    </div>
+                    {% if jantar_ativo %}
+                        <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-400">
+                            {{ jantar_ativo.calorias_totais }} kcal
+                        </span>
+                    {% else %}
+                        <span class="text-xs text-rose-500 font-bold">Não Cadastrado</span>
+                    {% endif %}
+                </div>
+
+                {% if jantar_ativo %}
+                <div class="space-y-2 text-xs divide-y divide-slate-100 dark:divide-slate-800">
+                    <div class="pt-2">
+                        <span class="font-bold text-slate-400 block uppercase text-[10px]">Proteínas</span>
+                        <span class="font-bold text-slate-800 dark:text-slate-200">
+                            {{ jantar_ativo.proteina_principal.nome }}
+                            {% if jantar_ativo.proteina_secundaria %}
+                                / {{ jantar_ativo.proteina_secundaria.nome }}
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="pt-2">
+                        <span class="font-bold text-slate-400 block uppercase text-[10px]">Vegano</span>
+                        <span class="font-semibold text-emerald-700 dark:text-emerald-400">{{ jantar_ativo.opcao_vegana.nome }}</span>
+                    </div>
+                    <div class="pt-2">
+                        <span class="font-bold text-slate-400 block uppercase text-[10px]">Guarnição</span>
+                        <span class="text-slate-700 dark:text-slate-300 font-medium">{{ jantar_ativo.guarnicao.nome }}</span>
+                    </div>
+                    <div class="pt-2">
+                        <span class="font-bold text-slate-400 block uppercase text-[10px]">Acompanhamentos</span>
+                        <span class="text-slate-700 dark:text-slate-300">
+                            {% for a in jantar_ativo.acompanhamentos.all %}{{ a.nome }}{% if not forloop.last %}, {% endif %}{% empty %}Padrão{% endfor %}
+                        </span>
+                    </div>
+                    <div class="pt-2">
+                        <span class="font-bold text-slate-400 block uppercase text-[10px]">Saladas</span>
+                        <span class="text-slate-700 dark:text-slate-300">
+                            {% for s in jantar_ativo.saladas.all %}{{ s.nome }}{% if not forloop.last %}, {% endif %}{% empty %}Mix de folhas{% endfor %}
+                        </span>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <a href="{% url 'core:admin_cardapio_editar' pk=jantar_ativo.pk %}" class="text-xs font-bold text-sky-600 hover:text-sky-700">
+                        ✏️ Editar este Jantar &rarr;
+                    </a>
+                </div>
+                {% else %}
+                <p class="text-xs text-slate-400 py-3">Nenhum cardápio de jantar registrado para esta data.</p>
+                <a href="{% url 'core:admin_cardapio_novo' %}" class="text-xs font-bold text-sky-600 hover:text-sky-700">
+                    ➕ Cadastrar Jantar Agora &rarr;
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function instagramApp() {
+    return {
+        gerando: false,
+        mensagemSucesso: '',
+
+        async gerarCardapiosSemanaBanco(semanaStr) {
+            if (!confirm('Deseja popular o banco de dados com cardápios variados para esta semana inteira (Segunda a Domingo, Almoço e Jantar)?')) {
+                return;
+            }
+            this.gerando = true;
+            this.mensagemSucesso = '';
+
+            try {
+                const resp = await fetch('/api/v1/administracao/cardapios/instagram/seed-semana/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': '{{ csrf_token }}',
+                    },
+                    body: JSON.stringify({ semana: semanaStr }),
+                });
+                const data = await resp.json();
+                if (resp.ok && data.sucesso) {
+                    this.mensagemSucesso = data.mensagem;
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1200);
+                } else {
+                    alert(data.error || 'Erro ao gerar cardápios da semana.');
+                }
+            } catch (e) {
+                alert('Erro de comunicação: ' + e.message);
+            } finally {
+                this.gerando = false;
+            }
+        }
+    }
+}
+</script>
+{% endblock %}
