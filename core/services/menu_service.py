@@ -16,18 +16,36 @@ class MenuService:
         guarnicao_kcal: Decimal,
         acompanhamentos_kcal_list: List[Decimal],
         saladas_kcal_list: List[Decimal],
-        bebida_kcal: Decimal,
-        fruta_kcal: Decimal,
+        bebida_kcal: Decimal = Decimal("0.00"),
+        fruta_kcal: Decimal = Decimal("0.00"),
+        proteina_secundaria_kcal: Optional[Decimal] = None,
+        bebidas_kcal_list: Optional[List[Decimal]] = None,
+        sobremesas_kcal_list: Optional[List[Decimal]] = None,
     ) -> Decimal:
         """
-        Calcula o valor calórico da refeição com a média entre proteína e vegano.
+        Calcula o valor calórico da refeição com a média entre proteínas disponíveis (principal + secundária opcional + opção vegana).
         """
-        media_proteica = (Decimal(str(proteina_kcal)) + Decimal(str(vegano_kcal))) / Decimal("2")
-        soma_fixos = Decimal(str(guarnicao_kcal)) + Decimal(str(bebida_kcal)) + Decimal(str(fruta_kcal))
+        proteinas = [Decimal(str(proteina_kcal)), Decimal(str(vegano_kcal))]
+        if proteina_secundaria_kcal is not None:
+            proteinas.append(Decimal(str(proteina_secundaria_kcal)))
+        media_proteica = sum(proteinas) / Decimal(str(len(proteinas)))
+
+        soma_guarnicao = Decimal(str(guarnicao_kcal))
+
         soma_acompanhamentos = sum((Decimal(str(k)) for k in acompanhamentos_kcal_list), Decimal("0.00"))
         soma_saladas = sum((Decimal(str(k)) for k in saladas_kcal_list), Decimal("0.00"))
 
-        return round(media_proteica + soma_fixos + soma_acompanhamentos + soma_saladas, 2)
+        if bebidas_kcal_list is not None and len(bebidas_kcal_list) > 0:
+            soma_bebidas = sum((Decimal(str(k)) for k in bebidas_kcal_list), Decimal("0.00"))
+        else:
+            soma_bebidas = Decimal(str(bebida_kcal))
+
+        if sobremesas_kcal_list is not None and len(sobremesas_kcal_list) > 0:
+            soma_sobremesas = sum((Decimal(str(k)) for k in sobremesas_kcal_list), Decimal("0.00"))
+        else:
+            soma_sobremesas = Decimal(str(fruta_kcal))
+
+        return round(media_proteica + soma_guarnicao + soma_acompanhamentos + soma_saladas + soma_bebidas + soma_sobremesas, 2)
 
     @classmethod
     @transaction.atomic
@@ -38,28 +56,35 @@ class MenuService:
         proteina_principal: ComponenteCardapio,
         opcao_vegana: ComponenteCardapio,
         guarnicao: ComponenteCardapio,
-        bebida: ComponenteCardapio,
-        fruta: ComponenteCardapio,
         acompanhamentos: List[ComponenteCardapio],
         saladas: List[ComponenteCardapio],
+        proteina_secundaria: Optional[ComponenteCardapio] = None,
+        bebida: Optional[ComponenteCardapio] = None,
+        fruta: Optional[ComponenteCardapio] = None,
+        bebidas: Optional[List[ComponenteCardapio]] = None,
+        sobremesas: Optional[List[ComponenteCardapio]] = None,
     ) -> CardapioRefeicao:
         """
-        Cria ou atualiza o cardápio da refeição, calculando as calorias totais e
-        atualizando o histórico de frequência de uso dos componentes.
+        Cria ou atualiza o cardápio da refeição com suporte a autocomplete inteligente e múltiplos itens.
         """
         if tipo_refeicao not in TipoRefeicao.values:
             raise ValidationError(f"Tipo de refeição inválido: {tipo_refeicao}")
 
         if proteina_principal.tipo != TipoComponenteCardapio.PROTEINA:
             raise ValidationError("O componente informado como proteína principal deve ser do tipo PROTEINA.")
+        if proteina_secundaria and proteina_secundaria.tipo != TipoComponenteCardapio.PROTEINA:
+            raise ValidationError("O componente informado como proteína secundária deve ser do tipo PROTEINA.")
         if opcao_vegana.tipo != TipoComponenteCardapio.VEGANO:
             raise ValidationError("O componente informado como opção vegana deve ser do tipo VEGANO.")
         if guarnicao.tipo != TipoComponenteCardapio.GUARNICAO:
             raise ValidationError("O componente informado como guarnição deve ser do tipo GUARNICAO.")
-        if bebida.tipo != TipoComponenteCardapio.BEBIDA:
-            raise ValidationError("O componente informado como bebida deve ser do tipo BEBIDA.")
-        if fruta.tipo != TipoComponenteCardapio.FRUTA:
-            raise ValidationError("O componente informado como fruta deve ser do tipo FRUTA.")
+
+        # Resolve listas de bebidas e sobremesas
+        bebidas_finais = list(bebidas) if bebidas is not None else ([bebida] if bebida else [])
+        sobremesas_finais = list(sobremesas) if sobremesas is not None else ([fruta] if fruta else [])
+
+        bebida_primaria = bebidas_finais[0] if bebidas_finais else bebida
+        fruta_primaria = sobremesas_finais[0] if sobremesas_finais else fruta
 
         cardapio, _ = CardapioRefeicao.objects.get_or_create(
             data_refeicao=data_refeicao,
@@ -68,36 +93,44 @@ class MenuService:
                 "proteina_principal": proteina_principal,
                 "opcao_vegana": opcao_vegana,
                 "guarnicao": guarnicao,
-                "bebida": bebida,
-                "fruta": fruta,
+                "bebida": bebida_primaria,
+                "fruta": fruta_primaria,
             },
         )
 
         cardapio.proteina_principal = proteina_principal
+        cardapio.proteina_secundaria = proteina_secundaria
         cardapio.opcao_vegana = opcao_vegana
         cardapio.guarnicao = guarnicao
-        cardapio.bebida = bebida
-        cardapio.fruta = fruta
+        cardapio.bebida = bebida_primaria
+        cardapio.fruta = fruta_primaria
         cardapio.save()
 
         cardapio.acompanhamentos.set(acompanhamentos)
         cardapio.saladas.set(saladas)
+        if bebidas_finais:
+            cardapio.bebidas.set(bebidas_finais)
+        if sobremesas_finais:
+            cardapio.sobremesas.set(sobremesas_finais)
 
         # Recalcula as calorias totais
         cardapio.calorias_totais = cardapio.calcular_calorias_totais()
         cardapio.save(update_fields=["calorias_totais"])
 
-        # Atualiza métricas de utilização de cada componente
+        # Atualiza contadores de uso dos componentes
         todos_componentes = [
             proteina_principal,
             opcao_vegana,
             guarnicao,
-            bebida,
-            fruta,
             *acompanhamentos,
             *saladas,
+            *bebidas_finais,
+            *sobremesas_finais,
         ]
-        ids = [c.pk for c in todos_componentes]
+        if proteina_secundaria:
+            todos_componentes.append(proteina_secundaria)
+
+        ids = [c.pk for c in todos_componentes if c is not None]
         for c in ComponenteCardapio.objects.filter(pk__in=ids):
             c.vezes_utilizado += 1
             c.ultima_utilizacao = data_refeicao

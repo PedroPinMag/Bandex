@@ -1,6 +1,8 @@
 import json
 from datetime import datetime
+from decimal import Decimal
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.http import JsonResponse, StreamingHttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse_lazy
@@ -10,6 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import TemplateView, ListView, DetailView, CreateView, UpdateView
 from django.utils import timezone
 
+from core.constants import TipoRefeicao, TipoComponenteCardapio
 from core.forms import (
     CardapioRefeicaoForm,
     ComponenteCardapioForm,
@@ -100,36 +103,268 @@ class LiveMetricsAPIView(PermissaoAdminMixin, View):
         return JsonResponse(metricas)
 
 
+# ==============================================================================
+# GESTÃO DE CARDÁPIOS & VALOR CALÓRICO (REFORMULADO)
+# ==============================================================================
+
 class CardapioListCreateView(PermissaoAdminMixin, View):
+    """
+    Visão geral dos cardápios planejados, organizados por data e refeição,
+    com atalho de destaque para a nova tela de cadastro de refeição.
+    """
     template_name = "administracao/cardapios_list.html"
 
     def get(self, request, *args, **kwargs):
         hoje = timezone.localtime(timezone.now()).date()
-        cardapios = CardapioRefeicao.objects.all().order_by("-data_refeicao", "tipo_refeicao")[:30]
-        componentes = ComponenteCardapio.objects.filter(ativo=True).order_by("tipo", "nome")
-        form_cardapio = CardapioRefeicaoForm(initial={"data_refeicao": hoje})
-        form_componente = ComponenteCardapioForm()
+        cardapios = CardapioRefeicao.objects.all().select_related(
+            "proteina_principal",
+            "proteina_secundaria",
+            "opcao_vegana",
+            "guarnicao",
+            "bebida",
+            "fruta",
+        ).prefetch_related(
+            "acompanhamentos",
+            "saladas",
+            "bebidas",
+            "sobremesas",
+        ).order_by("-data_refeicao", "tipo_refeicao")[:40]
+
+        total_cardapios = CardapioRefeicao.objects.count()
+        total_componentes = ComponenteCardapio.objects.filter(ativo=True).count()
 
         return render(request, self.template_name, {
             "cardapios": cardapios,
-            "componentes": componentes,
-            "form_cardapio": form_cardapio,
-            "form_componente": form_componente,
+            "hoje": hoje,
+            "total_cardapios": total_cardapios,
+            "total_componentes": total_componentes,
         })
 
+
+class CardapioCadastrarView(PermissaoAdminMixin, View):
+    """
+    Tela avançada de cadastro e edição de refeição com:
+    - Data e Refeição
+    - Digitação de integrantes com dropdown de correspondência automática
+    - Botão azul para adicionar personalizado com popup
+    - Cálculo de calorias ao vivo
+    """
+    template_name = "administracao/cardapio_cadastrar.html"
+
+    def get(self, request, pk=None, *args, **kwargs):
+        hoje = timezone.localtime(timezone.now()).date()
+        cardapio_edit = None
+        if pk:
+            cardapio_edit = get_object_or_404(CardapioRefeicao, pk=pk)
+
+        # Componentes ativos agrupados para uso inicial
+        componentes = ComponenteCardapio.objects.filter(ativo=True).order_by("nome")
+        componentes_json = [
+            {
+                "id": c.pk,
+                "nome": c.nome,
+                "tipo": c.tipo,
+                "tipo_display": c.get_tipo_display(),
+                "kcal": float(c.valor_energetico_kcal),
+            }
+            for c in componentes
+        ]
+
+        # Dados iniciais para edição ou novo
+        cardapio_data = {
+            "id": cardapio_edit.pk if cardapio_edit else None,
+            "data_refeicao": str(cardapio_edit.data_refeicao) if cardapio_edit else str(hoje),
+            "tipo_refeicao": cardapio_edit.tipo_refeicao if cardapio_edit else "ALMOCO",
+            "proteina_principal": {
+                "id": cardapio_edit.proteina_principal.pk,
+                "nome": cardapio_edit.proteina_principal.nome,
+                "kcal": float(cardapio_edit.proteina_principal.valor_energetico_kcal),
+            } if cardapio_edit and cardapio_edit.proteina_principal else None,
+            "proteina_secundaria": {
+                "id": cardapio_edit.proteina_secundaria.pk,
+                "nome": cardapio_edit.proteina_secundaria.nome,
+                "kcal": float(cardapio_edit.proteina_secundaria.valor_energetico_kcal),
+            } if cardapio_edit and cardapio_edit.proteina_secundaria else None,
+            "opcao_vegana": {
+                "id": cardapio_edit.opcao_vegana.pk,
+                "nome": cardapio_edit.opcao_vegana.nome,
+                "kcal": float(cardapio_edit.opcao_vegana.valor_energetico_kcal),
+            } if cardapio_edit and cardapio_edit.opcao_vegana else None,
+            "guarnicao": {
+                "id": cardapio_edit.guarnicao.pk,
+                "nome": cardapio_edit.guarnicao.nome,
+                "kcal": float(cardapio_edit.guarnicao.valor_energetico_kcal),
+            } if cardapio_edit and cardapio_edit.guarnicao else None,
+            "acompanhamentos": [
+                {"id": a.pk, "nome": a.nome, "kcal": float(a.valor_energetico_kcal)}
+                for a in cardapio_edit.acompanhamentos.all()
+            ] if cardapio_edit else [],
+            "saladas": [
+                {"id": s.pk, "nome": s.nome, "kcal": float(s.valor_energetico_kcal)}
+                for s in cardapio_edit.saladas.all()
+            ] if cardapio_edit else [],
+            "bebidas": [
+                {"id": b.pk, "nome": b.nome, "kcal": float(b.valor_energetico_kcal)}
+                for b in cardapio_edit.bebidas.all()
+            ] if cardapio_edit and cardapio_edit.bebidas.exists() else (
+                [{"id": cardapio_edit.bebida.pk, "nome": cardapio_edit.bebida.nome, "kcal": float(cardapio_edit.bebida.valor_energetico_kcal)}]
+                if cardapio_edit and cardapio_edit.bebida else []
+            ),
+            "sobremesas": [
+                {"id": f.pk, "nome": f.nome, "kcal": float(f.valor_energetico_kcal)}
+                for f in cardapio_edit.sobremesas.all()
+            ] if cardapio_edit and cardapio_edit.sobremesas.exists() else (
+                [{"id": cardapio_edit.fruta.pk, "nome": cardapio_edit.fruta.nome, "kcal": float(cardapio_edit.fruta.valor_energetico_kcal)}]
+                if cardapio_edit and cardapio_edit.fruta else []
+            ),
+        }
+
+        return render(request, self.template_name, {
+            "cardapio_edit": cardapio_edit,
+            "cardapio_data_json": json.dumps(cardapio_data),
+            "componentes_json": json.dumps(componentes_json),
+        })
+
+    def post(self, request, pk=None, *args, **kwargs):
+        try:
+            if request.content_type == "application/json":
+                data = json.loads(request.body.decode("utf-8"))
+            else:
+                data = request.POST
+
+            data_refeicao_str = data.get("data_refeicao")
+            tipo_refeicao = data.get("tipo_refeicao")
+
+            if not data_refeicao_str or not tipo_refeicao:
+                return JsonResponse({"error": "Data da refeição e turno são obrigatórios."}, status=400)
+
+            data_refeicao = datetime.strptime(data_refeicao_str, "%Y-%m-%d").date()
+
+            prot_id = data.get("proteina_principal_id")
+            veg_id = data.get("opcao_vegana_id")
+            guarn_id = data.get("guarnicao_id")
+
+            if not prot_id or not veg_id or not guarn_id:
+                return JsonResponse({"error": "Proteína principal, opção vegana e guarnição são obrigatórias."}, status=400)
+
+            prot_princ = get_object_or_404(ComponenteCardapio, pk=prot_id)
+            veg_opt = get_object_or_404(ComponenteCardapio, pk=veg_id)
+            guarn = get_object_or_404(ComponenteCardapio, pk=guarn_id)
+
+            prot_sec_id = data.get("proteina_secundaria_id")
+            prot_sec = ComponenteCardapio.objects.filter(pk=prot_sec_id).first() if prot_sec_id else None
+
+            acomp_ids = data.get("acompanhamentos_ids", [])
+            saladas_ids = data.get("saladas_ids", [])
+            bebidas_ids = data.get("bebidas_ids", [])
+            sobremesas_ids = data.get("sobremesas_ids", [])
+
+            acompanhamentos = list(ComponenteCardapio.objects.filter(pk__in=acomp_ids))
+            saladas = list(ComponenteCardapio.objects.filter(pk__in=saladas_ids))
+            bebidas = list(ComponenteCardapio.objects.filter(pk__in=bebidas_ids))
+            sobremesas = list(ComponenteCardapio.objects.filter(pk__in=sobremesas_ids))
+
+            cardapio = MenuService.salvar_ou_atualizar_cardapio(
+                data_refeicao=data_refeicao,
+                tipo_refeicao=tipo_refeicao,
+                proteina_principal=prot_princ,
+                opcao_vegana=veg_opt,
+                guarnicao=guarn,
+                acompanhamentos=acompanhamentos,
+                saladas=saladas,
+                proteina_secundaria=prot_sec,
+                bebidas=bebidas,
+                sobremesas=sobremesas,
+            )
+
+            messages.success(request, f"Refeição ({cardapio.get_tipo_refeicao_display()} de {cardapio.data_refeicao.strftime('%d/%m/%Y')}) cadastrada com sucesso! Total: {cardapio.calorias_totais} kcal.")
+            return JsonResponse({
+                "sucesso": True,
+                "cardapio_id": cardapio.pk,
+                "calorias_totais": str(cardapio.calorias_totais),
+                "redirect_url": reverse_lazy("core:admin_cardapios"),
+            })
+
+        except ValidationError as e:
+            return JsonResponse({"error": str(e.message if hasattr(e, "message") else e)}, status=400)
+        except Exception as e:
+            return JsonResponse({"error": f"Erro ao processar cardápio: {str(e)}"}, status=500)
+
+
+class ComponenteBuscaAPIView(PermissaoAdminMixin, View):
+    """
+    Busca rápida de itens culinários com correspondência instantânea por texto e tipo.
+    """
+    def get(self, request, *args, **kwargs):
+        q = request.GET.get("q", "").strip()
+        tipo = request.GET.get("tipo", "").strip()
+
+        qs = ComponenteCardapio.objects.filter(ativo=True)
+        if tipo:
+            qs = qs.filter(tipo=tipo)
+        if q:
+            qs = qs.filter(nome__icontains=q)
+
+        resultados = [
+            {
+                "id": c.pk,
+                "nome": c.nome,
+                "tipo": c.tipo,
+                "tipo_display": c.get_tipo_display(),
+                "kcal": float(c.valor_energetico_kcal),
+            }
+            for c in qs.order_by("-vezes_utilizado", "nome")[:20]
+        ]
+        return JsonResponse({"componentes": resultados})
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class ComponenteRapidoAPIView(PermissaoAdminMixin, View):
+    """
+    Criação rápida de um item culinário via modal/popup instantâneo.
+    Retorna o componente cadastrado para ser selecionado automaticamente.
+    """
     def post(self, request, *args, **kwargs):
-        form = CardapioRefeicaoForm(request.POST)
-        if form.is_valid():
-            cardapio = form.save(commit=False)
-            cardapio.save()
-            form.save_m2m()
-            cardapio.calorias_totais = cardapio.calcular_calorias_totais()
-            cardapio.save(update_fields=["calorias_totais"])
-            messages.success(request, f"Cardápio para {cardapio.get_tipo_refeicao_display()} salvo com sucesso!")
-            return redirect("core:admin_cardapios")
-        else:
-            messages.error(request, "Erro ao salvar cardápio. Verifique os campos preenchidos.")
-            return self.get(request, *args, **kwargs)
+        try:
+            if request.content_type == "application/json":
+                data = json.loads(request.body.decode("utf-8"))
+            else:
+                data = request.POST
+
+            nome = str(data.get("nome", "")).strip()
+            tipo = str(data.get("tipo", "")).strip()
+            kcal = data.get("valor_energetico_kcal")
+
+            if not nome:
+                return JsonResponse({"error": "O nome do item é obrigatório."}, status=400)
+            if not tipo or tipo not in TipoComponenteCardapio.values:
+                return JsonResponse({"error": f"Tipo '{tipo}' inválido."}, status=400)
+            if kcal is None or str(kcal).strip() == "":
+                return JsonResponse({"error": "O valor calórico (kcal) é obrigatório."}, status=400)
+
+            comp, created = ComponenteCardapio.objects.get_or_create(
+                nome=nome,
+                tipo=tipo,
+                defaults={"valor_energetico_kcal": Decimal(str(kcal)), "ativo": True},
+            )
+            if not created:
+                comp.valor_energetico_kcal = Decimal(str(kcal))
+                comp.ativo = True
+                comp.save()
+
+            return JsonResponse({
+                "sucesso": True,
+                "criado": created,
+                "componente": {
+                    "id": comp.pk,
+                    "nome": comp.nome,
+                    "tipo": comp.tipo,
+                    "tipo_display": comp.get_tipo_display(),
+                    "kcal": float(comp.valor_energetico_kcal),
+                },
+            })
+        except Exception as e:
+            return JsonResponse({"error": f"Erro ao criar item culinário: {str(e)}"}, status=500)
 
 
 @method_decorator(csrf_exempt, name="dispatch")
@@ -147,7 +382,7 @@ class ComponenteCreateView(PermissaoAdminMixin, CreateView):
                 "tipo": comp.tipo,
                 "kcal": str(comp.valor_energetico_kcal),
             })
-        messages.success(self.request, f"Componente '{comp.nome}' adicionado ao histórico com sucesso!")
+        messages.success(self.request, f"Componente '{comp.nome}' adicionado com sucesso!")
         return redirect("core:admin_cardapios")
 
     def form_invalid(self, form):

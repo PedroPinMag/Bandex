@@ -1,0 +1,802 @@
+{% extends "base.html" %}
+
+{% block title %}{% if cardapio_edit %}Editar Refeição{% else %}Cadastrar Refeição{% endif %} - Administração Bandex{% endblock %}
+
+{% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 py-8" x-data="cardapioApp()">
+    <!-- Cabeçalho -->
+    <div class="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+                {% if cardapio_edit %}Editar Refeição{% else %}Cadastrar Nova Refeição{% endif %}
+            </h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                Selecione ou digite cada integrante do cardápio com busca instantânea e cálculo de calorias ao vivo.
+            </p>
+        </div>
+        <div class="flex items-center gap-3">
+            <button
+                type="button"
+                onclick="alternarTemaAdmin()"
+                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
+            >
+                <span class="dark:hidden">🌙 Modo Escuro</span>
+                <span class="hidden dark:inline">☀️ Modo Claro</span>
+            </button>
+            <a href="{% url 'core:admin_cardapios' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
+                &larr; Voltar aos Cardápios
+            </a>
+        </div>
+    </div>
+
+    <!-- PAINEL FIXO DE CALORIAS AO VIVO (LIVE KCAL METER) -->
+    <div class="bg-white dark:bg-slate-900 border-2 border-emerald-500/40 dark:border-emerald-500/30 rounded-3xl p-6 sm:p-8 mb-8 shadow-sm sticky top-20 z-20 backdrop-blur-md bg-white/95 dark:bg-slate-900/95">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 block mb-1">
+                    Cálculo Calórico em Tempo Real
+                </span>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-4xl sm:text-5xl font-black text-emerald-600 dark:text-emerald-400 font-mono" x-text="totalKcal">0.00</span>
+                    <span class="text-lg font-bold text-slate-500 dark:text-slate-400">kcal totais / porção</span>
+                </div>
+            </div>
+
+            <!-- Detalhamento da Composição Calórica -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <span class="text-slate-400 block font-medium">Média Proteica:</span>
+                    <span class="font-bold text-slate-800 dark:text-slate-200 font-mono" x-text="`${mediaProteica} kcal`">0 kcal</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <span class="text-slate-400 block font-medium">Guarnição:</span>
+                    <span class="font-bold text-slate-800 dark:text-slate-200 font-mono" x-text="`${guarnicaoKcal} kcal`">0 kcal</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <span class="text-slate-400 block font-medium">Acomp. + Saladas:</span>
+                    <span class="font-bold text-slate-800 dark:text-slate-200 font-mono" x-text="`${acompSaladasKcal} kcal`">0 kcal</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <span class="text-slate-400 block font-medium">Bebidas + Sobremesas:</span>
+                    <span class="font-bold text-slate-800 dark:text-slate-200 font-mono" x-text="`${bebidasSobremesasKcal} kcal`">0 kcal</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FORMULÁRIO PRINCIPAL DA REFEIÇÃO -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-sm space-y-10">
+        
+        <!-- PARTE 1: DATA E TURNO -->
+        <div>
+            <h2 class="text-sm font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-4">
+                1. Data e Turno da Refeição
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-2">
+                        Data da Refeição
+                    </label>
+                    <input
+                        type="date"
+                        x-model="form.data_refeicao"
+                        class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-base font-bold focus:border-emerald-600 focus:outline-none"
+                    >
+                </div>
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-2">
+                        Turno / Refeição
+                    </label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button
+                            type="button"
+                            @click="form.tipo_refeicao = 'CAFE'"
+                            :class="form.tipo_refeicao === 'CAFE' ? 'bg-amber-500 text-white font-black ring-2 ring-amber-400' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'"
+                            class="h-14 rounded-2xl text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                        >
+                            <span>☕</span> Café
+                        </button>
+                        <button
+                            type="button"
+                            @click="form.tipo_refeicao = 'ALMOCO'"
+                            :class="form.tipo_refeicao === 'ALMOCO' ? 'bg-emerald-600 text-white font-black ring-2 ring-emerald-500' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'"
+                            class="h-14 rounded-2xl text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                        >
+                            <span>🍛</span> Almoço
+                        </button>
+                        <button
+                            type="button"
+                            @click="form.tipo_refeicao = 'JANTAR'"
+                            :class="form.tipo_refeicao === 'JANTAR' ? 'bg-sky-600 text-white font-black ring-2 ring-sky-500' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'"
+                            class="h-14 rounded-2xl text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                        >
+                            <span>🍲</span> Jantar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="h-px bg-slate-200 dark:bg-slate-800"></div>
+
+        <!-- PARTE 2: PROTEÍNAS E OPÇÃO VEGANA -->
+        <div>
+            <h2 class="text-sm font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-4">
+                2. Pratos Principais (Proteínas & Vegano)
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Proteína Principal -->
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-2">
+                        Proteína Principal (Animal) *
+                    </label>
+                    <template x-if="form.proteina_principal">
+                        <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 rounded-2xl flex items-center justify-between">
+                            <div>
+                                <span class="font-bold text-slate-900 dark:text-white block text-sm" x-text="form.proteina_principal.nome"></span>
+                                <span class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400" x-text="`${form.proteina_principal.kcal} kcal`"></span>
+                            </div>
+                            <button type="button" @click="form.proteina_principal = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100">✕</button>
+                        </div>
+                    </template>
+                    <template x-if="!form.proteina_principal">
+                        <div class="relative" @click.away="fecharDropdown('proteina_principal')">
+                            <input
+                                type="text"
+                                x-model="busca.proteina_principal"
+                                @input="buscarComponentes('proteina_principal', 'PROTEINA')"
+                                @focus="abrirDropdown('proteina_principal', 'PROTEINA')"
+                                placeholder="Digite para buscar proteína..."
+                                class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-sm focus:border-emerald-600 focus:outline-none"
+                            >
+                            <!-- Dropdown de Correspondências -->
+                            <div x-show="dropdownAberto === 'proteina_principal'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                                <template x-for="item in listaResultados['proteina_principal'] || []" :key="item.id">
+                                    <div @click="selecionarItem('proteina_principal', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
+                                        <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
+                                        <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                    </div>
+                                </template>
+                                <!-- Opção Azul de Adicionar Personalizado -->
+                                <div @click="abrirModalPersonalizado('proteina_principal', 'PROTEINA', busca.proteina_principal)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
+                                    <span>➕</span>
+                                    <span x-text="busca.proteina_principal ? `Adicionar personalizado: \"${busca.proteina_principal}\"` : 'Adicionar novo personalizado...'"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- Proteína Secundária (Opcional) -->
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-2">
+                        Proteína Secundária <span class="text-slate-400 font-normal">(Opcional)</span>
+                    </label>
+                    <template x-if="form.proteina_secundaria">
+                        <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 rounded-2xl flex items-center justify-between">
+                            <div>
+                                <span class="font-bold text-slate-900 dark:text-white block text-sm" x-text="form.proteina_secundaria.nome"></span>
+                                <span class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400" x-text="`${form.proteina_secundaria.kcal} kcal`"></span>
+                            </div>
+                            <button type="button" @click="form.proteina_secundaria = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100">✕</button>
+                        </div>
+                    </template>
+                    <template x-if="!form.proteina_secundaria">
+                        <div class="relative" @click.away="fecharDropdown('proteina_secundaria')">
+                            <input
+                                type="text"
+                                x-model="busca.proteina_secundaria"
+                                @input="buscarComponentes('proteina_secundaria', 'PROTEINA')"
+                                @focus="abrirDropdown('proteina_secundaria', 'PROTEINA')"
+                                placeholder="Digite para 2ª proteína..."
+                                class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-sm focus:border-emerald-600 focus:outline-none"
+                            >
+                            <div x-show="dropdownAberto === 'proteina_secundaria'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                                <template x-for="item in listaResultados['proteina_secundaria'] || []" :key="item.id">
+                                    <div @click="selecionarItem('proteina_secundaria', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
+                                        <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
+                                        <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                    </div>
+                                </template>
+                                <div @click="abrirModalPersonalizado('proteina_secundaria', 'PROTEINA', busca.proteina_secundaria)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
+                                    <span>➕</span>
+                                    <span x-text="busca.proteina_secundaria ? `Adicionar personalizado: \"${busca.proteina_secundaria}\"` : 'Adicionar novo personalizado...'"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <!-- Opção Vegana -->
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-2">
+                        Opção Vegana (Vegetal) *
+                    </label>
+                    <template x-if="form.opcao_vegana">
+                        <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 rounded-2xl flex items-center justify-between">
+                            <div>
+                                <span class="font-bold text-slate-900 dark:text-white block text-sm" x-text="form.opcao_vegana.nome"></span>
+                                <span class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400" x-text="`${form.opcao_vegana.kcal} kcal`"></span>
+                            </div>
+                            <button type="button" @click="form.opcao_vegana = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100">✕</button>
+                        </div>
+                    </template>
+                    <template x-if="!form.opcao_vegana">
+                        <div class="relative" @click.away="fecharDropdown('opcao_vegana')">
+                            <input
+                                type="text"
+                                x-model="busca.opcao_vegana"
+                                @input="buscarComponentes('opcao_vegana', 'VEGANO')"
+                                @focus="abrirDropdown('opcao_vegana', 'VEGANO')"
+                                placeholder="Digite opção vegana..."
+                                class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-sm focus:border-emerald-600 focus:outline-none"
+                            >
+                            <div x-show="dropdownAberto === 'opcao_vegana'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                                <template x-for="item in listaResultados['opcao_vegana'] || []" :key="item.id">
+                                    <div @click="selecionarItem('opcao_vegana', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
+                                        <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
+                                        <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                    </div>
+                                </template>
+                                <div @click="abrirModalPersonalizado('opcao_vegana', 'VEGANO', busca.opcao_vegana)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
+                                    <span>➕</span>
+                                    <span x-text="busca.opcao_vegana ? `Adicionar personalizado: \"${busca.opcao_vegana}\"` : 'Adicionar novo personalizado...'"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+
+        <div class="h-px bg-slate-200 dark:bg-slate-800"></div>
+
+        <!-- PARTE 3: GUARNIÇÃO -->
+        <div>
+            <h2 class="text-sm font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-4">
+                3. Guarnição
+            </h2>
+            <div class="max-w-md">
+                <template x-if="form.guarnicao">
+                    <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 rounded-2xl flex items-center justify-between">
+                        <div>
+                            <span class="font-bold text-slate-900 dark:text-white block text-sm" x-text="form.guarnicao.nome"></span>
+                            <span class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400" x-text="`${form.guarnicao.kcal} kcal`"></span>
+                        </div>
+                        <button type="button" @click="form.guarnicao = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100">✕</button>
+                    </div>
+                </template>
+                <template x-if="!form.guarnicao">
+                    <div class="relative" @click.away="fecharDropdown('guarnicao')">
+                        <input
+                            type="text"
+                            x-model="busca.guarnicao"
+                            @input="buscarComponentes('guarnicao', 'GUARNICAO')"
+                            @focus="abrirDropdown('guarnicao', 'GUARNICAO')"
+                            placeholder="Digite a guarnição (ex: Farofa, Batata, Purê)..."
+                            class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-sm focus:border-emerald-600 focus:outline-none"
+                        >
+                        <div x-show="dropdownAberto === 'guarnicao'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                            <template x-for="item in listaResultados['guarnicao'] || []" :key="item.id">
+                                <div @click="selecionarItem('guarnicao', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
+                                    <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
+                                    <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                </div>
+                            </template>
+                            <div @click="abrirModalPersonalizado('guarnicao', 'GUARNICAO', busca.guarnicao)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
+                                <span>➕</span>
+                                <span x-text="busca.guarnicao ? `Adicionar personalizado: \"${busca.guarnicao}\"` : 'Adicionar novo personalizado...'"></span>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <div class="h-px bg-slate-200 dark:bg-slate-800"></div>
+
+        <!-- PARTE 4: ACOMPANHAMENTOS & SALADAS (MÚLTIPLOS ITENS) -->
+        <div>
+            <h2 class="text-sm font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-4">
+                4. Acompanhamentos & Saladas
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Acompanhamentos -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300">
+                            Acompanhamentos
+                        </label>
+                        <span class="text-[11px] text-slate-400 font-semibold">(Padrão: 3 itens, ex: Arroz, Arroz Integral, Feijão)</span>
+                    </div>
+
+                    <!-- Chips Selecionados -->
+                    <div class="flex flex-wrap gap-2 min-h-10">
+                        <template x-for="(item, idx) in form.acompanhamentos" :key="item.id">
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                                <span x-text="item.nome"></span>
+                                <span class="font-mono text-[10px] text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                <button type="button" @click="removerMultiItem('acompanhamentos', idx)" class="text-rose-500 hover:text-rose-700 ml-1">✕</button>
+                            </span>
+                        </template>
+                    </div>
+
+                    <!-- Input de Busca -->
+                    <div class="relative" @click.away="fecharDropdown('acompanhamentos')">
+                        <input
+                            type="text"
+                            x-model="busca.acompanhamentos"
+                            @input="buscarComponentes('acompanhamentos', 'ACOMPANHAMENTO')"
+                            @focus="abrirDropdown('acompanhamentos', 'ACOMPANHAMENTO')"
+                            placeholder="Digite para adicionar acompanhamento..."
+                            class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-sm focus:border-emerald-600 focus:outline-none"
+                        >
+                        <div x-show="dropdownAberto === 'acompanhamentos'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                            <template x-for="item in listaResultados['acompanhamentos'] || []" :key="item.id">
+                                <div @click="adicionarMultiItem('acompanhamentos', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
+                                    <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
+                                    <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                </div>
+                            </template>
+                            <div @click="abrirModalPersonalizado('acompanhamentos', 'ACOMPANHAMENTO', busca.acompanhamentos)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
+                                <span>➕</span>
+                                <span x-text="busca.acompanhamentos ? `Adicionar personalizado: \"${busca.acompanhamentos}\"` : 'Adicionar novo personalizado...'"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Saladas -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300">
+                            Saladas
+                        </label>
+                        <span class="text-[11px] text-slate-400 font-semibold">(Padrão: 2 opções de salada)</span>
+                    </div>
+
+                    <!-- Chips Selecionados -->
+                    <div class="flex flex-wrap gap-2 min-h-10">
+                        <template x-for="(item, idx) in form.saladas" :key="item.id">
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                                <span x-text="item.nome"></span>
+                                <span class="font-mono text-[10px] text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                <button type="button" @click="removerMultiItem('saladas', idx)" class="text-rose-500 hover:text-rose-700 ml-1">✕</button>
+                            </span>
+                        </template>
+                    </div>
+
+                    <!-- Input de Busca -->
+                    <div class="relative" @click.away="fecharDropdown('saladas')">
+                        <input
+                            type="text"
+                            x-model="busca.saladas"
+                            @input="buscarComponentes('saladas', 'SALADA')"
+                            @focus="abrirDropdown('saladas', 'SALADA')"
+                            placeholder="Digite para adicionar salada..."
+                            class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-sm focus:border-emerald-600 focus:outline-none"
+                        >
+                        <div x-show="dropdownAberto === 'saladas'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                            <template x-for="item in listaResultados['saladas'] || []" :key="item.id">
+                                <div @click="adicionarMultiItem('saladas', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
+                                    <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
+                                    <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                </div>
+                            </template>
+                            <div @click="abrirModalPersonalizado('saladas', 'SALADA', busca.saladas)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
+                                <span>➕</span>
+                                <span x-text="busca.saladas ? `Adicionar personalizado: \"${busca.saladas}\"` : 'Adicionar novo personalizado...'"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="h-px bg-slate-200 dark:bg-slate-800"></div>
+
+        <!-- PARTE 5: BEBIDAS & SOBREMESAS / FRUTAS -->
+        <div>
+            <h2 class="text-sm font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-4">
+                5. Bebidas & Sobremesa / Fruta
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <!-- Bebidas -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300">
+                            Bebidas
+                        </label>
+                        <span class="text-[11px] text-slate-400 font-semibold">(Padrão: 1 bebida)</span>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 min-h-10">
+                        <template x-for="(item, idx) in form.bebidas" :key="item.id">
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                                <span x-text="item.nome"></span>
+                                <span class="font-mono text-[10px] text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                <button type="button" @click="removerMultiItem('bebidas', idx)" class="text-rose-500 hover:text-rose-700 ml-1">✕</button>
+                            </span>
+                        </template>
+                    </div>
+
+                    <div class="relative" @click.away="fecharDropdown('bebidas')">
+                        <input
+                            type="text"
+                            x-model="busca.bebidas"
+                            @input="buscarComponentes('bebidas', 'BEBIDA')"
+                            @focus="abrirDropdown('bebidas', 'BEBIDA')"
+                            placeholder="Digite para adicionar bebida (ex: Suco de Laranja)..."
+                            class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-sm focus:border-emerald-600 focus:outline-none"
+                        >
+                        <div x-show="dropdownAberto === 'bebidas'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                            <template x-for="item in listaResultados['bebidas'] || []" :key="item.id">
+                                <div @click="adicionarMultiItem('bebidas', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
+                                    <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
+                                    <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                </div>
+                            </template>
+                            <div @click="abrirModalPersonalizado('bebidas', 'BEBIDA', busca.bebidas)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
+                                <span>➕</span>
+                                <span x-text="busca.bebidas ? `Adicionar personalizado: \"${busca.bebidas}\"` : 'Adicionar novo personalizado...'"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sobremesas / Frutas -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300">
+                            Sobremesa / Fruta
+                        </label>
+                        <span class="text-[11px] text-slate-400 font-semibold">(Padrão: 1 fruta)</span>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2 min-h-10">
+                        <template x-for="(item, idx) in form.sobremesas" :key="item.id">
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
+                                <span x-text="item.nome"></span>
+                                <span class="font-mono text-[10px] text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                <button type="button" @click="removerMultiItem('sobremesas', idx)" class="text-rose-500 hover:text-rose-700 ml-1">✕</button>
+                            </span>
+                        </template>
+                    </div>
+
+                    <div class="relative" @click.away="fecharDropdown('sobremesas')">
+                        <input
+                            type="text"
+                            x-model="busca.sobremesas"
+                            @input="buscarComponentes('sobremesas', 'FRUTA')"
+                            @focus="abrirDropdown('sobremesas', 'FRUTA')"
+                            placeholder="Digite fruta ou sobremesa (ex: Maçã, Melancia)..."
+                            class="w-full h-14 px-4 bg-slate-50 dark:bg-slate-950 border-2 border-slate-300 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-white text-sm focus:border-emerald-600 focus:outline-none"
+                        >
+                        <div x-show="dropdownAberto === 'sobremesas'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                            <template x-for="item in listaResultados['sobremesas'] || []" :key="item.id">
+                                <div @click="adicionarMultiItem('sobremesas', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
+                                    <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
+                                    <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                </div>
+                            </template>
+                            <div @click="abrirModalPersonalizado('sobremesas', 'FRUTA', busca.sobremesas)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
+                                <span>➕</span>
+                                <span x-text="busca.sobremesas ? `Adicionar personalizado: \"${busca.sobremesas}\"` : 'Adicionar novo personalizado...'"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MENSAGEM DE ERRO (SE HOUVER) -->
+        <div x-show="erroMensagem" class="p-4 bg-rose-50 dark:bg-rose-950/60 border-2 border-rose-400 rounded-2xl text-rose-800 dark:text-rose-300 text-sm font-bold" x-text="erroMensagem"></div>
+
+        <!-- BOTÕES FINAIS DE AÇÃO -->
+        <div class="pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-end items-center gap-4">
+            <a href="{% url 'core:admin_cardapios' %}" class="w-full sm:w-auto h-14 px-8 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-2xl text-sm transition-colors flex items-center justify-center">
+                Cancelar
+            </a>
+            <button
+                type="button"
+                @click="salvarCardapio"
+                :disabled="salvando"
+                class="w-full sm:w-auto h-16 px-12 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-50 text-white font-black text-lg rounded-2xl transition-all shadow-lg flex items-center justify-center gap-2"
+            >
+                <span x-show="!salvando">SALVAR REFEIÇÃO NO CARDÁPIO</span>
+                <span x-show="salvando">Processando...</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- POP-UP MODAL PARA ADICIONAR ITEM PERSONALIZADO -->
+    <div x-show="modalAberto" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" style="display: none;">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-lg font-black text-slate-900 dark:text-white">Novo Item Culinário</h3>
+                <button type="button" @click="fecharModalPersonalizado" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center">
+                    ✕
+                </button>
+            </div>
+
+            <form @submit.prevent="salvarItemPersonalizado" class="space-y-4">
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 mb-1.5">Nome do Item</label>
+                    <input
+                        type="text"
+                        x-model="novoItem.nome"
+                        required
+                        placeholder="Ex: Frango com Quiabo"
+                        class="w-full h-12 px-4 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm font-semibold"
+                    >
+                </div>
+
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 mb-1.5">Categoria</label>
+                    <select
+                        x-model="novoItem.tipo"
+                        required
+                        class="w-full h-12 px-4 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm font-semibold"
+                    >
+                        <option value="PROTEINA">Proteína Principal (Animal)</option>
+                        <option value="VEGANO">Opção Vegana (Vegetal)</option>
+                        <option value="GUARNICAO">Guarnição</option>
+                        <option value="ACOMPANHAMENTO">Acompanhamento</option>
+                        <option value="SALADA">Salada</option>
+                        <option value="BEBIDA">Bebida</option>
+                        <option value="FRUTA">Fruta / Sobremesa</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 mb-1.5">Calorias (kcal por porção)</label>
+                    <input
+                        type="number"
+                        step="0.1"
+                        min="0"
+                        x-model="novoItem.kcal"
+                        required
+                        placeholder="Ex: 240.0"
+                        class="w-full h-12 px-4 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm font-semibold"
+                    >
+                </div>
+
+                <div class="pt-4 flex justify-end gap-2">
+                    <button type="button" @click="fecharModalPersonalizado" class="px-5 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-xs">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white font-black rounded-xl text-xs transition-colors shadow-md">
+                        Salvar e Adicionar ao Cardápio
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function cardapioApp() {
+    const dadosIniciais = {{ cardapio_data_json|safe }};
+    const todosComponentes = {{ componentes_json|safe }};
+
+    return {
+        form: {
+            id: dadosIniciais.id,
+            data_refeicao: dadosIniciais.data_refeicao,
+            tipo_refeicao: dadosIniciais.tipo_refeicao,
+            proteina_principal: dadosIniciais.proteina_principal,
+            proteina_secundaria: dadosIniciais.proteina_secundaria,
+            opcao_vegana: dadosIniciais.opcao_vegana,
+            guarnicao: dadosIniciais.guarnicao,
+            acompanhamentos: dadosIniciais.acompanhamentos || [],
+            saladas: dadosIniciais.saladas || [],
+            bebidas: dadosIniciais.bebidas || [],
+            sobremesas: dadosIniciais.sobremesas || [],
+        },
+
+        busca: {
+            proteina_principal: '',
+            proteina_secundaria: '',
+            opcao_vegana: '',
+            guarnicao: '',
+            acompanhamentos: '',
+            saladas: '',
+            bebidas: '',
+            sobremesas: '',
+        },
+
+        listaResultados: {},
+        dropdownAberto: null,
+        salvando: false,
+        erroMensagem: '',
+
+        // Modal de adição personalizada
+        modalAberto: false,
+        campoDestinoModal: null,
+        novoItem: {
+            nome: '',
+            tipo: 'PROTEINA',
+            kcal: '',
+        },
+
+        // Cálculos calóricos em tempo real
+        get mediaProteica() {
+            let items = [];
+            if (this.form.proteina_principal) items.push(parseFloat(this.form.proteina_principal.kcal));
+            if (this.form.opcao_vegana) items.push(parseFloat(this.form.opcao_vegana.kcal));
+            if (this.form.proteina_secundaria) items.push(parseFloat(this.form.proteina_secundaria.kcal));
+            if (items.length === 0) return (0).toFixed(2);
+            let sum = items.reduce((a, b) => a + b, 0);
+            return (sum / items.length).toFixed(2);
+        },
+
+        get guarnicaoKcal() {
+            return this.form.guarnicao ? parseFloat(this.form.guarnicao.kcal).toFixed(2) : (0).toFixed(2);
+        },
+
+        get acompSaladasKcal() {
+            let sum = 0;
+            this.form.acompanhamentos.forEach(i => sum += parseFloat(i.kcal));
+            this.form.saladas.forEach(i => sum += parseFloat(i.kcal));
+            return sum.toFixed(2);
+        },
+
+        get bebidasSobremesasKcal() {
+            let sum = 0;
+            this.form.bebidas.forEach(i => sum += parseFloat(i.kcal));
+            this.form.sobremesas.forEach(i => sum += parseFloat(i.kcal));
+            return sum.toFixed(2);
+        },
+
+        get totalKcal() {
+            let total = parseFloat(this.mediaProteica) +
+                        parseFloat(this.guarnicaoKcal) +
+                        parseFloat(this.acompSaladasKcal) +
+                        parseFloat(this.bebidasSobremesasKcal);
+            return total.toFixed(2);
+        },
+
+        abrirDropdown(campo, tipo) {
+            this.dropdownAberto = campo;
+            this.filtrarLocal(campo, tipo, this.busca[campo] || '');
+        },
+
+        fecharDropdown(campo) {
+            if (this.dropdownAberto === campo) {
+                setTimeout(() => { this.dropdownAberto = null; }, 200);
+            }
+        },
+
+        filtrarLocal(campo, tipo, termo) {
+            let q = termo.toLowerCase().trim();
+            let matches = todosComponentes.filter(c => c.tipo === tipo && (q === '' || c.nome.toLowerCase().includes(q)));
+            this.listaResultados[campo] = matches.slice(0, 15);
+        },
+
+        async buscarComponentes(campo, tipo) {
+            this.filtrarLocal(campo, tipo, this.busca[campo]);
+        },
+
+        selecionarItem(campo, item) {
+            this.form[campo] = item;
+            this.busca[campo] = '';
+            this.dropdownAberto = null;
+        },
+
+        adicionarMultiItem(campo, item) {
+            if (!this.form[campo].some(x => x.id === item.id)) {
+                this.form[campo].push(item);
+            }
+            this.busca[campo] = '';
+            this.dropdownAberto = null;
+        },
+
+        removerMultiItem(campo, idx) {
+            this.form[campo].splice(idx, 1);
+        },
+
+        abrirModalPersonalizado(campo, tipo, textoDigitado) {
+            this.campoDestinoModal = campo;
+            this.novoItem = {
+                nome: textoDigitado || '',
+                tipo: tipo,
+                kcal: '',
+            };
+            this.modalAberto = true;
+            this.dropdownAberto = null;
+        },
+
+        fecharModalPersonalizado() {
+            this.modalAberto = false;
+            this.campoDestinoModal = null;
+        },
+
+        async salvarItemPersonalizado() {
+            try {
+                const resp = await fetch('/api/v1/administracao/componentes/rapido/', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        nome: this.novoItem.nome,
+                        tipo: this.novoItem.tipo,
+                        valor_energetico_kcal: this.novoItem.kcal,
+                    }),
+                });
+                const data = await resp.json();
+                if (resp.ok && data.sucesso) {
+                    const item = data.componente;
+                    todosComponentes.push(item);
+
+                    // Adiciona diretamente ao campo que abriu o modal
+                    if (Array.isArray(this.form[this.campoDestinoModal])) {
+                        this.form[this.campoDestinoModal].push(item);
+                    } else {
+                        this.form[this.campoDestinoModal] = item;
+                    }
+                    this.busca[this.campoDestinoModal] = '';
+                    this.fecharModalPersonalizado();
+                } else {
+                    alert(data.error || 'Erro ao cadastrar item.');
+                }
+            } catch (e) {
+                alert('Erro de conexão: ' + e.message);
+            }
+        },
+
+        async salvarCardapio() {
+            this.erroMensagem = '';
+
+            if (!this.form.proteina_principal) {
+                this.erroMensagem = 'Selecione a Proteína Principal.';
+                return;
+            }
+            if (!this.form.opcao_vegana) {
+                this.erroMensagem = 'Selecione a Opção Vegana.';
+                return;
+            }
+            if (!this.form.guarnicao) {
+                this.erroMensagem = 'Selecione a Guarnição.';
+                return;
+            }
+
+            this.salvando = true;
+
+            const payload = {
+                data_refeicao: this.form.data_refeicao,
+                tipo_refeicao: this.form.tipo_refeicao,
+                proteina_principal_id: this.form.proteina_principal.id,
+                proteina_secundaria_id: this.form.proteina_secundaria ? this.form.proteina_secundaria.id : null,
+                opcao_vegana_id: this.form.opcao_vegana.id,
+                guarnicao_id: this.form.guarnicao.id,
+                acompanhamentos_ids: this.form.acompanhamentos.map(a => a.id),
+                saladas_ids: this.form.saladas.map(s => s.id),
+                bebidas_ids: this.form.bebidas.map(b => b.id),
+                sobremesas_ids: this.form.sobremesas.map(f => f.id),
+            };
+
+            try {
+                const resp = await fetch(window.location.pathname, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const res = await resp.json();
+                if (resp.ok && res.sucesso) {
+                    window.location.href = res.redirect_url;
+                } else {
+                    this.erroMensagem = res.error || 'Erro ao salvar refeição.';
+                }
+            } catch (e) {
+                this.erroMensagem = 'Erro de comunicação: ' + e.message;
+            } finally {
+                this.salvando = false;
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

@@ -30,6 +30,8 @@ urlpatterns = [
     # Módulo 3 - Administração e BI
     path("administracao/", views.AdminDashboardLiveView.as_view(), name="admin_dashboard"),
     path("administracao/cardapios/", views.CardapioListCreateView.as_view(), name="admin_cardapios"),
+    path("administracao/cardapios/novo/", views.CardapioCadastrarView.as_view(), name="admin_cardapio_novo"),
+    path("administracao/cardapios/<int:pk>/editar/", views.CardapioCadastrarView.as_view(), name="admin_cardapio_editar"),
     path("administracao/componentes/novo/", views.ComponenteCreateView.as_view(), name="componente_create"),
     path("administracao/alunos/", views.AnaliseAlunosListView.as_view(), name="admin_alunos"),
     path("administracao/alunos/<int:pk>/", views.DossieAlunoDetailView.as_view(), name="dossie_aluno"),
@@ -37,6 +39,8 @@ urlpatterns = [
     path("administracao/super-log/exportar-csv/", views.ExportarSuperLogCSVView.as_view(), name="exportar_super_log_csv"),
     path("api/v1/administracao/turno/", views.AlterarStatusTurnoAPIView.as_view(), name="api_alterar_turno"),
     path("api/v1/administracao/live-metrics/", views.LiveMetricsAPIView.as_view(), name="api_live_metrics"),
+    path("api/v1/administracao/componentes/busca/", views.ComponenteBuscaAPIView.as_view(), name="api_componentes_busca"),
+    path("api/v1/administracao/componentes/rapido/", views.ComponenteRapidoAPIView.as_view(), name="api_componentes_rapido"),
 
     # Gestão de Funcionários & Pontos (Admin)
     path("administracao/funcionarios/", views.FuncionarioListView.as_view(), name="admin_funcionarios"),

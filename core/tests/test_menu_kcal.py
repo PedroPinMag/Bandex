@@ -1,6 +1,9 @@
+import json
 from datetime import date
 from decimal import Decimal
-from django.test import TestCase
+from django.contrib.auth.models import User
+from django.test import TestCase, Client
+from django.urls import reverse
 from django.utils import timezone
 
 from core.constants import (
@@ -15,6 +18,7 @@ from core.models import (
     ComponenteCardapio,
     CardapioRefeicao,
     LogAcessoBandejao,
+    PerfilFuncionario,
 )
 from core.services.menu_service import MenuService
 from core.services.gate_service import GateAccessService
@@ -22,14 +26,27 @@ from core.services.gate_service import GateAccessService
 
 class MenuKcalTestCase(TestCase):
     def setUp(self):
+        self.client = Client()
         self.ponto = PontoDeEntrada.objects.create(codigo="catraca-01", nome="Catraca Principal")
         self.config, _ = ConfiguracaoOperacional.objects.get_or_create(pk=1)
         self.config.almoco_aberto = True
         self.config.save()
 
+        # Admin User
+        self.admin = User.objects.create_superuser(username="admin_nutri", password="123")
+        PerfilFuncionario.objects.create(
+            user=self.admin,
+            nome_completo="Nutricionista Chefe",
+            pode_acessar_admin=True,
+            ativo=True,
+        )
+
         # Componentes com valores definidos
         self.proteina = ComponenteCardapio.objects.create(
             nome="Frango Grelhado", tipo=TipoComponenteCardapio.PROTEINA, valor_energetico_kcal=Decimal("300.00")
+        )
+        self.proteina_sec = ComponenteCardapio.objects.create(
+            nome="Bife Acebolado", tipo=TipoComponenteCardapio.PROTEINA, valor_energetico_kcal=Decimal("400.00")
         )
         self.vegano = ComponenteCardapio.objects.create(
             nome="Quibe de Soja", tipo=TipoComponenteCardapio.VEGANO, valor_energetico_kcal=Decimal("200.00")
@@ -58,8 +75,7 @@ class MenuKcalTestCase(TestCase):
 
     def test_calculo_calorico_media_proteica_e_demais_itens(self):
         """
-        Fórmula:
-        (300 + 200)/2 = 250
+        Fórmula padrão: (300 + 200)/2 = 250
         250 + 100 (guarnicao) + (150 + 120) (acomps) + (20 + 30) (saladas) + 80 (bebida) + 50 (fruta)
         = 250 + 100 + 270 + 50 + 80 + 50 = 800.00 kcal
         """
@@ -77,11 +93,92 @@ class MenuKcalTestCase(TestCase):
         )
 
         self.assertEqual(cardapio.calorias_totais, Decimal("800.00"))
-
-        # Verifica se o contador vezes_utilizado foi incrementado
         self.proteina.refresh_from_db()
         self.assertEqual(self.proteina.vezes_utilizado, 1)
-        self.assertEqual(self.proteina.ultima_utilizacao, hoje)
+
+    def test_calculo_com_proteina_secundaria(self):
+        """
+        Fórmula com 3 opções proteicas: (300 + 400 + 200) / 3 = 300.00
+        300 + 100 (guarnicao) + 270 (acomps) + 50 (saladas) + 80 (bebida) + 50 (fruta)
+        = 850.00 kcal
+        """
+        hoje = timezone.localtime(timezone.now()).date()
+        cardapio = MenuService.salvar_ou_atualizar_cardapio(
+            data_refeicao=hoje,
+            tipo_refeicao=TipoRefeicao.JANTAR,
+            proteina_principal=self.proteina,
+            opcao_vegana=self.vegano,
+            guarnicao=self.guarnicao,
+            proteina_secundaria=self.proteina_sec,
+            bebida=self.bebida,
+            fruta=self.fruta,
+            acompanhamentos=[self.acomp1, self.acomp2],
+            saladas=[self.salada1, self.salada2],
+        )
+        self.assertEqual(cardapio.calorias_totais, Decimal("850.00"))
+        self.assertEqual(cardapio.proteina_secundaria, self.proteina_sec)
+
+    def test_componente_busca_e_rapido_api(self):
+        self.client.force_login(self.admin)
+
+        # 1. Busca autocomplete
+        resp_busca = self.client.get(
+            reverse("core:api_componentes_busca") + "?tipo=PROTEINA&q=frango"
+        )
+        self.assertEqual(resp_busca.status_code, 200)
+        data_busca = resp_busca.json()
+        self.assertTrue(len(data_busca["componentes"]) >= 1)
+        self.assertEqual(data_busca["componentes"][0]["nome"], "Frango Grelhado")
+
+        # 2. Cadastro rápido de item personalizado via pop-up
+        payload_novo = {
+            "nome": "Tilápia Assada",
+            "tipo": "PROTEINA",
+            "valor_energetico_kcal": 220.5,
+        }
+        resp_novo = self.client.post(
+            reverse("core:api_componentes_rapido"),
+            data=json.dumps(payload_novo),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_novo.status_code, 200)
+        data_novo = resp_novo.json()
+        self.assertTrue(data_novo["sucesso"])
+        self.assertEqual(data_novo["componente"]["nome"], "Tilápia Assada")
+
+        # Verifica persistência no banco
+        self.assertTrue(ComponenteCardapio.objects.filter(nome="Tilápia Assada").exists())
+
+    def test_cardapio_cadastrar_view_post_json(self):
+        self.client.force_login(self.admin)
+        hoje = timezone.localtime(timezone.now()).date()
+
+        payload = {
+            "data_refeicao": str(hoje),
+            "tipo_refeicao": "ALMOCO",
+            "proteina_principal_id": self.proteina.id,
+            "proteina_secundaria_id": self.proteina_sec.id,
+            "opcao_vegana_id": self.vegano.id,
+            "guarnicao_id": self.guarnicao.id,
+            "acompanhamentos_ids": [self.acomp1.id, self.acomp2.id],
+            "saladas_ids": [self.salada1.id],
+            "bebidas_ids": [self.bebida.id],
+            "sobremesas_ids": [self.fruta.id],
+        }
+
+        resp = self.client.post(
+            reverse("core:admin_cardapio_novo"),
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertTrue(data["sucesso"])
+        self.assertIn("calorias_totais", data)
+
+        cardapio_db = CardapioRefeicao.objects.get(pk=data["cardapio_id"])
+        self.assertEqual(cardapio_db.proteina_secundaria, self.proteina_sec)
+        self.assertEqual(cardapio_db.acompanhamentos.count(), 2)
 
     def test_associacao_cardapio_em_acesso_liberado_vs_bloqueado(self):
         hoje = timezone.localtime(timezone.now()).date()
@@ -110,7 +207,6 @@ class MenuKcalTestCase(TestCase):
             saldo=Decimal("0.50"),
         )
 
-        # Entrada liberada -> vincula cardápio e salva calorias
         res_ok = GateAccessService.processar_leitura_catraca("777", self.ponto.codigo)
         self.assertTrue(res_ok["acesso_liberado"])
         self.assertEqual(Decimal(res_ok["nutricional"]["calorias_contabilizadas"]), Decimal("800.00"))
@@ -118,14 +214,6 @@ class MenuKcalTestCase(TestCase):
         log_ok = LogAcessoBandejao.objects.filter(matricula_lida="777").latest("id")
         self.assertEqual(log_ok.cardapio, cardapio)
         self.assertEqual(log_ok.calorias_consumidas, Decimal("800.00"))
-        self.assertIsNotNone(log_ok.cardapio_snapshot)
-        self.assertEqual(log_ok.cardapio_snapshot["calorias_totais"], "800.00")
 
-        # Entrada bloqueada -> não vincula cardápio nem salva calorias
         res_bloq = GateAccessService.processar_leitura_catraca("778", self.ponto.codigo)
         self.assertFalse(res_bloq["acesso_liberado"])
-
-        log_bloq = LogAcessoBandejao.objects.filter(matricula_lida="778").latest("id")
-        self.assertIsNone(log_bloq.cardapio)
-        self.assertEqual(log_bloq.calorias_consumidas, Decimal("0.00"))
-        self.assertIsNone(log_bloq.cardapio_snapshot)

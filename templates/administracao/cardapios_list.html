@@ -6,10 +6,13 @@
 
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-8">
+    <!-- Cabeçalho -->
     <div class="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight">Gestão de Cardápios & Valor Calórico</h1>
-            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Cálculo energético com média entre proteína/vegano e histórico reutilizável de componentes.</p>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                Planejamento nutricional com cálculo calórico balanceado e registro de pratos servidos.
+            </p>
         </div>
         <div class="flex items-center gap-3">
             <button
@@ -23,148 +26,168 @@
             <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
                 &larr; Voltar ao Painel
             </a>
+            <a href="{% url 'core:admin_cardapio_novo' %}" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors shadow-sm flex items-center gap-2">
+                <span>➕</span> CADASTRAR REFEIÇÃO
+            </a>
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <!-- Coluna da Esquerda / Centro: Montador de Cardápio -->
-        <div class="lg:col-span-2 space-y-6">
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm">
-                <h2 class="text-lg font-bold text-slate-950 dark:text-white mb-4">Montar Cardápio de Refeição</h2>
-                <form method="POST" class="space-y-4">
-                    {% csrf_token %}
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider mb-1">Data da Refeição</label>
-                            {{ form_cardapio.data_refeicao }}
-                        </div>
-                        <div>
-                            <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider mb-1">Turno</label>
-                            {{ form_cardapio.tipo_refeicao }}
-                        </div>
-                    </div>
+    <!-- Navegação Interna da Administração -->
+    <div class="flex gap-2 overflow-x-auto pb-4 mb-6 text-sm font-semibold">
+        <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Painel Live</a>
+        <a href="{% url 'core:admin_cardapios' %}" class="px-4 py-2 bg-emerald-600 text-white rounded-xl shadow-sm whitespace-nowrap">Cardápios & Kcal</a>
+        <a href="{% url 'core:admin_alunos' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Análise Aluno a Aluno</a>
+        <a href="{% url 'core:admin_super_log' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Log de Auditoria</a>
+        <a href="{% url 'core:admin_funcionarios' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Funcionários</a>
+        <a href="{% url 'core:admin_pontos' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Pontos de Entrada</a>
+    </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                        <div>
-                            <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider mb-1">Proteína Principal (Animal)</label>
-                            {{ form_cardapio.proteina_principal }}
-                        </div>
-                        <div>
-                            <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider mb-1">Opção Vegana (Vegetal)</label>
-                            {{ form_cardapio.opcao_vegana }}
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-                        <div>
-                            <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider mb-1">Guarnição</label>
-                            {{ form_cardapio.guarnicao }}
-                        </div>
-                        <div>
-                            <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider mb-1">Bebida</label>
-                            {{ form_cardapio.bebida }}
-                        </div>
-                        <div>
-                            <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider mb-1">Fruta / Sobremesa</label>
-                            {{ form_cardapio.fruta }}
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                        <div>
-                            <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider mb-1">Acompanhamentos (N opções)</label>
-                            {{ form_cardapio.acompanhamentos }}
-                            <span class="text-xs text-slate-500">Segure Ctrl para selecionar múltiplos</span>
-                        </div>
-                        <div>
-                            <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider mb-1">Saladas (N opções)</label>
-                            {{ form_cardapio.saladas }}
-                            <span class="text-xs text-slate-500">Segure Ctrl para selecionar múltiplos</span>
-                        </div>
-                    </div>
-
-                    <div class="p-4 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                        💡 <strong>Regra de Cálculo de Calorias:</strong> O sistema calcula automaticamente:
-                        <code>Kcal = (Proteína + Vegano)/2 + Guarnição + Sum(Acomp) + Sum(Saladas) + Bebida + Fruta</code>,
-                        pois o estudante consome apenas uma das opções proteicas.
-                    </div>
-
-                    <button type="submit" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl text-sm transition-colors shadow-md">
-                        Salvar Cardápio e Calcular Kcal
-                    </button>
-                </form>
+    <!-- Estatísticas Rápidas -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex items-center justify-between">
+            <div>
+                <span class="text-xs uppercase font-bold text-slate-400 block mb-1">Refeições Cadastradas</span>
+                <span class="text-3xl font-black text-slate-950 dark:text-white font-mono">{{ total_cardapios }}</span>
             </div>
-
-            <!-- Cardápios Recentes -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
-                <h3 class="text-sm font-bold text-slate-950 dark:text-white uppercase tracking-wider mb-4">Cardápios Cadastrados</h3>
-                <div class="space-y-3">
-                    {% for card in cardapios %}
-                    <div class="p-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-                        <div>
-                            <span class="text-xs font-bold font-mono text-emerald-700 dark:text-emerald-400">{{ card.data_refeicao|date:"d/m/Y" }}</span>
-                            <span class="text-sm font-bold text-slate-900 dark:text-white ml-2">{{ card.get_tipo_refeicao_display }}</span>
-                            <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                                Prot: {{ card.proteina_principal.nome }} / Vegano: {{ card.opcao_vegana.nome }} | Guarn: {{ card.guarnicao.nome }}
-                            </p>
-                        </div>
-                        <div class="text-right">
-                            <span class="text-lg font-black text-emerald-700 dark:text-emerald-400">{{ card.calorias_totais }}</span>
-                            <span class="text-xs text-slate-500 block">kcal totais</span>
-                        </div>
-                    </div>
-                    {% empty %}
-                    <p class="text-sm text-slate-500 py-4 text-center">Nenhum cardápio cadastrado ainda.</p>
-                    {% endfor %}
-                </div>
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xl font-bold">
+                🍽️
             </div>
         </div>
 
-        <!-- Coluna da Direita: Histórico de Componentes -->
-        <div class="space-y-6">
-            <!-- Adicionar Componente -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
-                <h3 class="text-sm font-bold text-slate-950 dark:text-white uppercase tracking-wider mb-3">Novo Item Culinário</h3>
-                <form action="{% url 'core:componente_create' %}" method="POST" class="space-y-3">
-                    {% csrf_token %}
-                    <div>
-                        <label class="block text-xs text-slate-500 dark:text-slate-400 font-bold mb-1">Nome do Item</label>
-                        {{ form_componente.nome }}
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-500 dark:text-slate-400 font-bold mb-1">Tipo de Componente</label>
-                        {{ form_componente.tipo }}
-                    </div>
-                    <div>
-                        <label class="block text-xs text-slate-500 dark:text-slate-400 font-bold mb-1">Calorias (kcal)</label>
-                        {{ form_componente.valor_energetico_kcal }}
-                    </div>
-                    <button type="submit" class="w-full py-2.5 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white font-bold rounded-xl text-xs transition-colors">
-                        Cadastrar no Histórico
-                    </button>
-                </form>
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex items-center justify-between">
+            <div>
+                <span class="text-xs uppercase font-bold text-slate-400 block mb-1">Itens Culinários no Histórico</span>
+                <span class="text-3xl font-black text-slate-950 dark:text-white font-mono">{{ total_componentes }}</span>
             </div>
+            <div class="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-800 text-sky-600 dark:text-sky-400 flex items-center justify-center text-xl font-bold">
+                🥗
+            </div>
+        </div>
+    </div>
 
-            <!-- Lista de Componentes Disponíveis -->
-            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
-                <h3 class="text-sm font-bold text-slate-950 dark:text-white uppercase tracking-wider mb-3">Banco Histórico de Itens</h3>
-                <div class="space-y-2 max-h-96 overflow-y-auto">
-                    {% for comp in componentes %}
-                    <div class="p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 rounded-xl flex justify-between items-center text-xs">
-                        <div>
-                            <span class="font-bold text-slate-900 dark:text-white">{{ comp.nome }}</span>
-                            <span class="text-slate-500 block font-medium">{{ comp.get_tipo_display }}</span>
-                        </div>
+    <!-- Grade Visual de Cardápios Cadastrados -->
+    <div class="space-y-6">
+        <div class="flex items-center justify-between">
+            <h2 class="text-sm font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Cardápios Planejados
+            </h2>
+            <span class="text-xs text-slate-400">Exibindo os mais recentes</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {% for c in cardapios %}
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between hover:shadow-md transition-all">
+                <div>
+                    <!-- Topo do Card -->
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 rounded-xl text-xs font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">
+                            {{ c.data_refeicao|date:"d/m/Y" }}
+                        </span>
+                        <span class="px-3 py-1 rounded-xl text-xs font-black
+                            {% if c.tipo_refeicao == 'CAFE' %}bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300
+                            {% elif c.tipo_refeicao == 'ALMOCO' %}bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300
+                            {% else %}bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300{% endif %}">
+                            {{ c.get_tipo_refeicao_display }}
+                        </span>
+                    </div>
+
+                    <!-- Badge de Calorias em Destaque -->
+                    <div class="mb-5 p-3.5 bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-600 dark:text-slate-400">Valor Energético:</span>
                         <div class="text-right">
-                            <span class="font-bold text-emerald-700 dark:text-emerald-400">{{ comp.valor_energetico_kcal }} kcal</span>
-                            <span class="text-slate-500 block font-mono text-[10px]">Usado {{ comp.vezes_utilizado }}x</span>
+                            <span class="text-2xl font-black text-emerald-700 dark:text-emerald-400 font-mono">{{ c.calorias_totais }}</span>
+                            <span class="text-[10px] text-slate-500 block uppercase font-bold">kcal / porção</span>
                         </div>
                     </div>
-                    {% empty %}
-                    <p class="text-xs text-slate-500 py-3 text-center">Nenhum item culinário cadastrado.</p>
-                    {% endfor %}
+
+                    <!-- Lista de Integrantes -->
+                    <div class="space-y-3 text-xs">
+                        <div>
+                            <span class="font-bold text-slate-400 uppercase tracking-wider text-[10px] block">Proteínas</span>
+                            <p class="font-bold text-slate-900 dark:text-white mt-0.5">
+                                {{ c.proteina_principal.nome }}
+                                {% if c.proteina_secundaria %}
+                                    <span class="text-slate-500 font-normal"> / {{ c.proteina_secundaria.nome }}</span>
+                                {% endif %}
+                            </p>
+                        </div>
+
+                        <div>
+                            <span class="font-bold text-slate-400 uppercase tracking-wider text-[10px] block">Opção Vegana</span>
+                            <p class="font-semibold text-emerald-700 dark:text-emerald-400 mt-0.5">
+                                {{ c.opcao_vegana.nome }}
+                            </p>
+                        </div>
+
+                        <div>
+                            <span class="font-bold text-slate-400 uppercase tracking-wider text-[10px] block">Guarnição</span>
+                            <p class="font-medium text-slate-700 dark:text-slate-300 mt-0.5">
+                                {{ c.guarnicao.nome }}
+                            </p>
+                        </div>
+
+                        {% if c.acompanhamentos.all %}
+                        <div>
+                            <span class="font-bold text-slate-400 uppercase tracking-wider text-[10px] block mb-1">Acompanhamentos</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                {% for acomp in c.acompanhamentos.all %}
+                                <span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-300 text-[11px] font-semibold">
+                                    {{ acomp.nome }}
+                                </span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        {% if c.saladas.all %}
+                        <div>
+                            <span class="font-bold text-slate-400 uppercase tracking-wider text-[10px] block mb-1">Saladas</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                {% for salada in c.saladas.all %}
+                                <span class="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold border border-emerald-200 dark:border-emerald-800">
+                                    {{ salada.nome }}
+                                </span>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        {% endif %}
+
+                        <div>
+                            <span class="font-bold text-slate-400 uppercase tracking-wider text-[10px] block mb-1">Bebida & Sobremesa</span>
+                            <p class="text-slate-600 dark:text-slate-400 text-[11px]">
+                                {% if c.bebidas.all %}
+                                    {% for b in c.bebidas.all %}{{ b.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                                {% elif c.bebida %}
+                                    {{ c.bebida.nome }}
+                                {% else %}-{% endif %}
+                                &bull;
+                                {% if c.sobremesas.all %}
+                                    {% for s in c.sobremesas.all %}{{ s.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                                {% elif c.fruta %}
+                                    {{ c.fruta.nome }}
+                                {% else %}-{% endif %}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ações -->
+                <div class="pt-5 mt-5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end">
+                    <a href="{% url 'core:admin_cardapio_editar' c.pk %}" class="w-full py-2.5 text-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors">
+                        Editar Refeição &rarr;
+                    </a>
                 </div>
             </div>
+            {% empty %}
+            <div class="col-span-full py-16 text-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl">
+                <span class="text-4xl block mb-3">🍽️</span>
+                <h3 class="text-lg font-bold text-slate-800 dark:text-slate-200 mb-1">Nenhum cardápio cadastrado</h3>
+                <p class="text-slate-500 text-xs mb-6">Comece cadastrando o planejamento alimentar dos turnos.</p>
+                <a href="{% url 'core:admin_cardapio_novo' %}" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors shadow">
+                    + Cadastrar Primeira Refeição
+                </a>
+            </div>
+            {% endfor %}
         </div>
     </div>
 </div>

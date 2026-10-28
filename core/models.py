@@ -126,7 +126,6 @@ class Estudante(models.Model):
         return f"{self.nome_completo} ({self.matricula}) - {self.get_categoria_display()}"
 
     def save(self, *args, **kwargs) -> None:
-        # Bolsistas e Alojados sempre têm autorização para trocas de 2 refeições
         if self.categoria in (CategoriaEstudante.BOLSISTA, CategoriaEstudante.ALOJADO):
             self.permite_dois_almocos_por_janta = True
             self.permite_duas_jantas_por_almoco = True
@@ -134,19 +133,14 @@ class Estudante(models.Model):
 
     @property
     def is_isento(self) -> bool:
-        """Retorna True se for Bolsista ou Alojado (isentos de pagamento)."""
         return self.categoria in (CategoriaEstudante.BOLSISTA, CategoriaEstudante.ALOJADO)
 
     @property
     def is_elegivel(self) -> bool:
-        """Retorna True apenas se a matrícula estiver com status ATIVO."""
         return self.status_elegibilidade == StatusElegibilidade.ATIVO
 
 
 class PontoDeEntrada(models.Model):
-    """
-    Representa cada ponto de entrada/catraca física do bandejão.
-    """
     codigo = models.SlugField(
         max_length=30,
         unique=True,
@@ -168,9 +162,6 @@ class PontoDeEntrada(models.Model):
 
 
 class ConfiguracaoOperacional(models.Model):
-    """
-    Singleton que controla a abertura, fechamento e bloqueio emergencial dos turnos.
-    """
     id = models.PositiveSmallIntegerField(primary_key=True, default=1)
     cafe_aberto = models.BooleanField(default=False)
     almoco_aberto = models.BooleanField(default=False)
@@ -208,10 +199,6 @@ class ConfiguracaoOperacional(models.Model):
 
 
 class ComponenteCardapio(models.Model):
-    """
-    Banco de itens culinários com histórico de utilização e valor energético.
-    Permite reaproveitar componentes para facilitar a montagem de cardápios futuros.
-    """
     nome = models.CharField(max_length=120)
     tipo = models.CharField(
         max_length=30,
@@ -242,8 +229,8 @@ class ComponenteCardapio(models.Model):
 class CardapioRefeicao(models.Model):
     """
     Cardápio servido em uma data e turno específicos.
-    O cálculo energético faz a média entre proteína principal e opção vegana,
-    pois o estudante consome apenas uma das opções.
+    O cálculo energético faz a média entre as proteínas disponíveis (principal + secundária opcional + opção vegana),
+    pois o estudante consome apenas uma das opções proteicas.
     """
     data_refeicao = models.DateField(db_index=True)
     tipo_refeicao = models.CharField(max_length=20, choices=TipoRefeicao.choices, db_index=True)
@@ -252,6 +239,15 @@ class CardapioRefeicao(models.Model):
         on_delete=models.PROTECT,
         related_name="cardapios_como_proteina",
         limit_choices_to={"tipo": TipoComponenteCardapio.PROTEINA},
+    )
+    proteina_secundaria = models.ForeignKey(
+        ComponenteCardapio,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="cardapios_como_proteina_secundaria",
+        limit_choices_to={"tipo": TipoComponenteCardapio.PROTEINA},
+        help_text="Opcional: segunda proteína de origem animal disponível.",
     )
     opcao_vegana = models.ForeignKey(
         ComponenteCardapio,
@@ -268,12 +264,16 @@ class CardapioRefeicao(models.Model):
     bebida = models.ForeignKey(
         ComponenteCardapio,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="cardapios_como_bebida",
         limit_choices_to={"tipo": TipoComponenteCardapio.BEBIDA},
     )
     fruta = models.ForeignKey(
         ComponenteCardapio,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="cardapios_como_fruta",
         limit_choices_to={"tipo": TipoComponenteCardapio.FRUTA},
     )
@@ -287,11 +287,21 @@ class CardapioRefeicao(models.Model):
         related_name="cardapios_saladas",
         blank=True,
     )
+    bebidas = models.ManyToManyField(
+        ComponenteCardapio,
+        related_name="cardapios_bebidas",
+        blank=True,
+    )
+    sobremesas = models.ManyToManyField(
+        ComponenteCardapio,
+        related_name="cardapios_sobremesas",
+        blank=True,
+    )
     calorias_totais = models.DecimalField(
         max_digits=8,
         decimal_places=2,
         default=Decimal("0.00"),
-        help_text="Cálculo calórico: Média(Proteína + Vegano) + Guarnição + Acomp(n) + Saladas(n) + Bebida + Fruta",
+        help_text="Cálculo calórico: Média(Proteínas + Vegano) + Guarnição + Acomp(n) + Saladas(n) + Bebidas(n) + Sobremesas(n)",
     )
     criado_em = models.DateTimeField(auto_now_add=True)
 
@@ -311,17 +321,14 @@ class CardapioRefeicao(models.Model):
 
     def calcular_calorias_totais(self) -> Decimal:
         """
-        Fórmula: Média(Proteína + Vegano) + Guarnição + Sum(Acompanhamentos) + Sum(Saladas) + Bebida + Fruta
+        Fórmula: Média(Proteínas + Vegano) + Guarnição + Sum(Acompanhamentos) + Sum(Saladas) + Sum(Bebidas) + Sum(Sobremesas)
         """
-        media_proteica = (
-            self.proteina_principal.valor_energetico_kcal + self.opcao_vegana.valor_energetico_kcal
-        ) / Decimal("2")
+        proteinas = [self.proteina_principal.valor_energetico_kcal, self.opcao_vegana.valor_energetico_kcal]
+        if self.proteina_secundaria:
+            proteinas.append(self.proteina_secundaria.valor_energetico_kcal)
+        media_proteica = sum(proteinas) / Decimal(str(len(proteinas)))
 
-        soma_fixos = (
-            self.guarnicao.valor_energetico_kcal
-            + self.bebida.valor_energetico_kcal
-            + self.fruta.valor_energetico_kcal
-        )
+        guarnicao_kcal = self.guarnicao.valor_energetico_kcal if self.guarnicao else Decimal("0.00")
 
         soma_acompanhamentos = sum(
             (item.valor_energetico_kcal for item in self.acompanhamentos.all()), Decimal("0.00")
@@ -330,12 +337,39 @@ class CardapioRefeicao(models.Model):
             (item.valor_energetico_kcal for item in self.saladas.all()), Decimal("0.00")
         )
 
-        total = media_proteica + soma_fixos + soma_acompanhamentos + soma_saladas
+        if self.bebidas.exists():
+            soma_bebidas = sum((item.valor_energetico_kcal for item in self.bebidas.all()), Decimal("0.00"))
+        elif self.bebida:
+            soma_bebidas = self.bebida.valor_energetico_kcal
+        else:
+            soma_bebidas = Decimal("0.00")
+
+        if self.sobremesas.exists():
+            soma_sobremesas = sum((item.valor_energetico_kcal for item in self.sobremesas.all()), Decimal("0.00"))
+        elif self.fruta:
+            soma_sobremesas = self.fruta.valor_energetico_kcal
+        else:
+            soma_sobremesas = Decimal("0.00")
+
+        total = media_proteica + guarnicao_kcal + soma_acompanhamentos + soma_saladas + soma_bebidas + soma_sobremesas
         return round(total, 2)
 
     def gerar_snapshot_json(self) -> dict:
-        """Gera snapshot em dicionário imutável dos itens e calorias servidas."""
-        return {
+        bebidas_list = [
+            {"nome": item.nome, "kcal": str(item.valor_energetico_kcal)}
+            for item in self.bebidas.all()
+        ]
+        if not bebidas_list and self.bebida:
+            bebidas_list = [{"nome": self.bebida.nome, "kcal": str(self.bebida.valor_energetico_kcal)}]
+
+        sobremesas_list = [
+            {"nome": item.nome, "kcal": str(item.valor_energetico_kcal)}
+            for item in self.sobremesas.all()
+        ]
+        if not sobremesas_list and self.fruta:
+            sobremesas_list = [{"nome": self.fruta.nome, "kcal": str(self.fruta.valor_energetico_kcal)}]
+
+        snapshot = {
             "cardapio_id": self.pk,
             "data_refeicao": str(self.data_refeicao),
             "tipo_refeicao": self.tipo_refeicao,
@@ -360,24 +394,20 @@ class CardapioRefeicao(models.Model):
                 {"nome": item.nome, "kcal": str(item.valor_energetico_kcal)}
                 for item in self.saladas.all()
             ],
-            "bebida": {
-                "nome": self.bebida.nome,
-                "kcal": str(self.bebida.valor_energetico_kcal),
-            },
-            "fruta": {
-                "nome": self.fruta.nome,
-                "kcal": str(self.fruta.valor_energetico_kcal),
-            },
+            "bebidas": bebidas_list,
+            "sobremesas": sobremesas_list,
+            "bebida": bebidas_list[0] if bebidas_list else {"nome": "-", "kcal": "0.00"},
+            "fruta": sobremesas_list[0] if sobremesas_list else {"nome": "-", "kcal": "0.00"},
         }
+        if self.proteina_secundaria:
+            snapshot["proteina_secundaria"] = {
+                "nome": self.proteina_secundaria.nome,
+                "kcal": str(self.proteina_secundaria.valor_energetico_kcal),
+            }
+        return snapshot
 
 
 class LogAcessoBandejao(models.Model):
-    """
-    O 'Log Gigante' de auditoria e consumo.
-    Registra todas as leituras de catraca (liberadas e bloqueadas).
-    Se o acesso for liberado e houver cardápio, vincula e contabiliza as calorias.
-    Se negado, não vincula cardápio nem soma calorias.
-    """
     data_hora = models.DateTimeField(default=timezone.now, db_index=True)
     data_referencia = models.DateField(db_index=True)
     matricula_lida = models.CharField(max_length=30, db_index=True)
@@ -479,10 +509,6 @@ class LogAcessoBandejao(models.Model):
 
 
 class TransacaoFinanceira(models.Model):
-    """
-    Registra toda e qualquer movimentação financeira (Recargas e Débitos de Refeição).
-    Para recargas na Central, o código_documento é estritamente obrigatório.
-    """
     estudante = models.ForeignKey(
         Estudante,
         on_delete=models.PROTECT,
