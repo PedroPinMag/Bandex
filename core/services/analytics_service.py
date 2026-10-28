@@ -53,7 +53,7 @@ class AnalyticsService:
             tipo_refeicao=TipoRefeicao.JANTAR,
         ).count()
 
-        # Arrecadação e valores financeiros de hoje
+        # Arrecadação e valores financeiros de hoje formatados a 2 casas decimais
         arrecadacao_catraca = logs_hoje.filter(acesso_liberado=True).aggregate(
             total=Sum("valor_debitado")
         )["total"] or Decimal("0.00")
@@ -127,11 +127,11 @@ class AnalyticsService:
                 "total_trocas": trocas_2_almoco + trocas_2_jantar,
             },
             "financeiro": {
-                "debitado_catracas": str(arrecadacao_catraca),
-                "recarregado_central": str(total_recargas_central),
+                "debitado_catracas": f"{Decimal(str(arrecadacao_catraca)):.2f}",
+                "recarregado_central": f"{Decimal(str(total_recargas_central)):.2f}",
             },
             "nutricional": {
-                "calorias_servidas_total": str(calorias_totais),
+                "calorias_servidas_total": f"{Decimal(str(calorias_totais)):.0f}",
             },
             "top_motivos_bloqueio": top_motivos,
             "ultimas_leituras": ultimas_leituras,
@@ -192,7 +192,7 @@ class AnalyticsService:
     @staticmethod
     def gerar_csv_super_log(queryset) -> Generator[str, None, None]:
         """
-        Gera o dataset do Super Log em streaming CSV (chunk por chunk) sem estourar memória.
+        Gera o dataset do Log de Auditoria em streaming CSV (chunk por chunk) sem estourar memória.
         """
         buffer = io.StringIO()
         writer = csv.writer(buffer)

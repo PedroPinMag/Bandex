@@ -1,49 +1,44 @@
 {% extends "base.html" %}
 
-{% block title %}Central de Créditos & Perfil - Bandex{% endblock %}
+{% block title %}Central de Créditos - Bandex{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 py-10" x-data="centralCreditos()">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6 mb-10 border-b border-zinc-200 pb-6">
+<div class="max-w-7xl mx-auto px-4 py-8 sm:py-10" x-data="centralCreditos()">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 border-b border-zinc-200 pb-6">
         <div>
-            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 tracking-tight">Central de Créditos & Perfil</h1>
-            <p class="text-zinc-600 text-base mt-1">Cadastro de estudantes com foto via Webcam, consulta e recarga com comprovante.</p>
+            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 tracking-tight">Central de Créditos</h1>
+            <p class="text-zinc-600 text-sm sm:text-base mt-1">Recarga de saldo, cadastro e emissão de cartões.</p>
         </div>
         <div class="flex gap-3">
-            <a href="{% url 'core:estudante_create' %}" class="h-14 px-8 bg-zinc-900 hover:bg-emerald-600 text-white font-black text-sm rounded-2xl transition-all flex items-center gap-2 shadow-md">
-                <span>➕</span> NOVO ESTUDANTE (WEBCAM)
+            <a href="{% url 'core:estudante_create' %}" class="h-14 px-8 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-sm rounded-2xl transition-all flex items-center gap-2 shadow-md">
+                <span>➕</span> NOVO ESTUDANTE
             </a>
         </div>
     </div>
 
     <!-- Barra de Busca Rápida e Recarga Direta -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-10">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 mb-10">
         <!-- Caixa de Busca Ampla -->
-        <div class="lg:col-span-2 bg-white border-2 border-zinc-300 rounded-3xl p-8 shadow-sm flex flex-col justify-between">
-            <div>
-                <h2 class="text-xs uppercase font-black text-zinc-500 tracking-wider mb-3">Buscar Estudante por Matrícula ou Nome</h2>
-                <form method="GET" class="flex flex-col sm:flex-row gap-3">
-                    <input
-                        type="text"
-                        name="q"
-                        value="{{ q }}"
-                        placeholder="Digite a matrícula exata (ex: 00000000001) ou nome..."
-                        class="flex-1 h-16 px-5 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 font-mono text-xl placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
-                    >
-                    <button type="submit" class="h-16 px-10 bg-zinc-900 hover:bg-zinc-800 text-white font-black text-base rounded-2xl transition-colors shrink-0">
-                        BUSCAR
-                    </button>
-                </form>
-            </div>
-            <p class="text-xs text-zinc-500 font-medium mt-4">
-                * A busca por matrícula respeita zeros à esquerda: '1' pesquisa apenas o estudante com matrícula '1'.
-            </p>
+        <div class="lg:col-span-2 bg-white border-2 border-zinc-300 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col justify-center">
+            <h2 class="text-xs uppercase font-black text-zinc-500 tracking-wider mb-3">Buscar Estudante</h2>
+            <form method="GET" class="flex flex-col sm:flex-row gap-3">
+                <input
+                    type="text"
+                    name="q"
+                    value="{{ q }}"
+                    placeholder="Matrícula ou nome..."
+                    class="flex-1 h-16 px-5 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 font-mono text-xl placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
+                >
+                <button type="submit" class="h-16 px-10 bg-zinc-900 hover:bg-zinc-800 text-white font-black text-base rounded-2xl transition-colors shrink-0">
+                    BUSCAR
+                </button>
+            </form>
         </div>
 
-        <!-- Terminal de Recarga Direta com Botão Grande -->
-        <div class="bg-white border-2 border-emerald-600 rounded-3xl p-8 shadow-sm">
+        <!-- Terminal de Recarga Direta -->
+        <div class="bg-white border-2 border-emerald-600 rounded-3xl p-6 sm:p-8 shadow-sm">
             <h2 class="text-xs uppercase font-black text-emerald-800 tracking-wider mb-4 flex items-center justify-between">
-                <span>Recarga Rápida de Saldo</span>
+                <span>Recarga Rápida</span>
                 <span class="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full">Exige Comprovante</span>
             </h2>
             <form @submit.prevent="submeterRecarga" class="space-y-3">
@@ -51,7 +46,7 @@
                     <input
                         type="text"
                         x-model="recarga.matricula"
-                        placeholder="Matrícula exata..."
+                        placeholder="Matrícula..."
                         required
                         class="w-full h-12 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 font-mono font-bold text-base placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
                     >
@@ -69,7 +64,7 @@
                     <input
                         type="text"
                         x-model="recarga.codigo_documento"
-                        placeholder="Cód. Documento (GRU)..."
+                        placeholder="Comprovante..."
                         required
                         class="w-full h-12 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 font-bold text-sm placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
                     >
@@ -89,9 +84,9 @@
         </div>
     </div>
 
-    <!-- Tabela de Estudantes em Fundo Branco Limpo -->
+    <!-- Tabela de Estudantes -->
     <div class="bg-white border-2 border-zinc-200 rounded-3xl overflow-hidden shadow-sm">
-        <div class="px-8 py-5 border-b border-zinc-200 flex justify-between items-center bg-zinc-50">
+        <div class="px-6 sm:px-8 py-5 border-b border-zinc-200 flex justify-between items-center bg-zinc-50">
             <h3 class="text-xs font-black text-zinc-700 uppercase tracking-wider">Estudantes Cadastrados</h3>
             <span class="text-xs font-bold text-zinc-500">{{ estudantes|length }} registros</span>
         </div>
@@ -109,7 +104,7 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-zinc-200">
-                    {% for est in estudantes %}
+                    {% for est in estudantes %}.
                     <tr class="hover:bg-zinc-50 transition-colors">
                         <td class="py-4 px-6">
                             {% if est.foto %}
@@ -123,7 +118,7 @@
                         <td class="py-4 px-6 font-mono font-black text-base text-zinc-950">{{ est.matricula }}</td>
                         <td class="py-4 px-6 font-bold text-zinc-950">
                             {{ est.nome_completo }}
-                            <span class="text-xs text-zinc-500 block font-normal">Pronome: {{ est.pronome }}</span>
+                            <span class="text-xs text-zinc-500 block font-normal">{{ est.pronome }}</span>
                         </td>
                         <td class="py-4 px-6">
                             <span class="px-3 py-1 text-xs rounded-full font-bold
@@ -155,7 +150,7 @@
                     {% empty %}
                     <tr>
                         <td colspan="7" class="py-16 text-center text-zinc-500 font-bold">
-                            Nenhum estudante encontrado. Cadastre um novo estudante no botão superior.
+                            Nenhum estudante encontrado.
                         </td>
                     </tr>
                     {% endfor %}
@@ -191,7 +186,7 @@ function centralCreditos() {
                 });
                 const data = await resp.json();
                 if (resp.ok) {
-                    this.mensagemSucesso = `${data.mensagem} Novo saldo: R$ ${data.saldo_atual} (Doc: ${data.codigo_documento})`;
+                    this.mensagemSucesso = `${data.mensagem} Saldo: R$ ${data.saldo_atual}`;
                     this.recarga.valor = '';
                     this.recarga.codigo_documento = '';
                     setTimeout(() => window.location.reload(), 1500);
@@ -199,7 +194,7 @@ function centralCreditos() {
                     this.mensagemErro = data.error || 'Erro ao efetuar recarga.';
                 }
             } catch (e) {
-                this.mensagemErro = 'Falha de comunicação: ' + e.message;
+                this.mensagemErro = 'Falha de conexão: ' + e.message;
             } finally {
                 this.carregando = false;
             }

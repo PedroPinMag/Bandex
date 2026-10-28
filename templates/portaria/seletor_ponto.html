@@ -6,8 +6,8 @@
 <div class="max-w-4xl mx-auto px-4 py-12">
     <div class="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-zinc-200 pb-6">
         <div>
-            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 tracking-tight">Pontos de Entrada / Catracas</h1>
-            <p class="text-zinc-600 text-base mt-1">Selecione o terminal onde este computador está conectado.</p>
+            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 tracking-tight">Catracas</h1>
+            <p class="text-zinc-600 text-base mt-1">Selecione o terminal para iniciar o atendimento.</p>
         </div>
         <a href="{% url 'core:portal' %}" class="text-sm font-bold text-zinc-600 hover:text-zinc-950">&larr; Voltar ao Início</a>
     </div>
@@ -25,23 +25,16 @@
                     </span>
                 </div>
                 <h2 class="text-2xl font-black text-zinc-950 mb-2">{{ ponto.nome }}</h2>
-                <p class="text-zinc-600 text-sm mb-8 leading-relaxed">
-                    Terminal configurado para operação em <strong>duas telas</strong> simultâneas (operador + visor do aluno).
-                </p>
             </div>
-            <div class="flex flex-col gap-3">
-                <a href="{% url 'core:portaria_operador' codigo_ponto=ponto.codigo %}" class="w-full h-14 bg-zinc-900 hover:bg-emerald-600 text-white font-black rounded-2xl flex items-center justify-center text-sm tracking-wide transition-colors shadow">
-                    TELA DO OPERADOR (TELA 1)
-                </a>
-                <a href="{% url 'core:portaria_visor' codigo_ponto=ponto.codigo %}" target="_blank" class="w-full h-12 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-bold rounded-2xl flex items-center justify-center text-xs tracking-wide transition-colors">
-                    VISOR DO ESTUDANTE (TELA 2)
+            <div class="pt-6">
+                <a href="{% url 'core:portaria_operador' codigo_ponto=ponto.codigo %}" class="w-full h-16 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black rounded-2xl flex items-center justify-center text-base tracking-wide transition-all shadow-md">
+                    OPERAR CATRACA &rarr;
                 </a>
             </div>
         </div>
-        {% empty %}
+        {% empty %}.
         <div class="col-span-2 text-center py-20 bg-zinc-50 border-2 border-dashed border-zinc-300 rounded-3xl">
             <p class="text-zinc-700 font-bold text-lg">Nenhum ponto de entrada cadastrado.</p>
-            <p class="text-zinc-500 text-sm mt-1">Execute o comando de seed ou cadastre pontos de entrada na administração.</p>
         </div>
         {% endfor %}
     </div>

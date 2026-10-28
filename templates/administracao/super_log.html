@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Super Log de Auditoria - Administração Bandex{% endblock %}
+{% block title %}Log de Auditoria - Administração Bandex{% endblock %}
 
 {% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
 
@@ -8,8 +8,8 @@
 <div class="max-w-7xl mx-auto px-4 py-8">
     <div class="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight">Super Log de Auditoria</h1>
-            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Repositório imutável de todas as leituras, decisões, trocas e movimentações financeiras das catracas.</p>
+            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight">Log de Auditoria</h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Registro detalhado de acessos, decisões de catraca, trocas de refeição e débitos financeiros.</p>
         </div>
         <div class="flex items-center gap-3">
             <button
@@ -21,10 +21,10 @@
                 <span class="hidden dark:inline">☀️ Modo Claro</span>
             </button>
             <a href="{% url 'core:exportar_super_log_csv' %}?{{ request.GET.urlencode }}" class="h-10 px-5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs flex items-center gap-2 shadow transition-all">
-                <span>📥</span> Exportar CSV Completo
+                <span>📥</span> Exportar CSV
             </a>
             <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
-                Voltar
+                Voltar ao Painel
             </a>
         </div>
     </div>
@@ -33,7 +33,7 @@
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 mb-8 shadow-sm">
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-4">
             <div>
-                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Matrícula Exata</label>
+                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Matrícula</label>
                 <input type="text" name="matricula" value="{{ filtros.matricula }}" placeholder="Ex: 00000000001" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono text-xs">
             </div>
 
@@ -78,7 +78,7 @@
         </form>
     </div>
 
-    <!-- Tabela do Super Log -->
+    <!-- Tabela do Log de Auditoria -->
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-sm">
         <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60">
             <span>Página {{ page_obj.number }} de {{ paginator.num_pages|default:1 }}</span>
@@ -154,7 +154,7 @@
 
             <span class="text-slate-500 dark:text-slate-400 font-medium">Página {{ page_obj.number }} de {{ paginator.num_pages }}</span>
 
-            {% if page_obj.has_next %}
+            {% if page_obj.has_next %}.
             <a href="?page={{ page_obj.next_page_number }}&{{ filtros.urlencode }}" class="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 font-bold">Próxima &rarr;</a>
             {% else %}
             <span class="text-slate-400">Próxima &rarr;</span>

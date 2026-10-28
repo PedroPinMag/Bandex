@@ -1,21 +1,49 @@
 /**
- * Webcam Capture Logic (Central de Créditos)
+ * Webcam Capture Logic - Fluxo Separado e Tátil (Central de Créditos)
  */
 document.addEventListener("DOMContentLoaded", () => {
+    const modal = document.getElementById("camera-modal");
+    const btnOpenModal = document.getElementById("btn-open-camera-modal");
+    const btnCloseModal = document.getElementById("btn-close-camera");
+
     const video = document.getElementById("webcam-video");
     const canvas = document.getElementById("webcam-canvas");
-    const photoPreview = document.getElementById("photo-preview");
+    const snapshotImg = document.getElementById("modal-photo-snapshot");
+
+    const btnCaptureNow = document.getElementById("btn-capture-now");
+    const confirmActions = document.getElementById("modal-confirm-actions");
+    const btnRetake = document.getElementById("btn-retake");
+    const btnUsePhoto = document.getElementById("btn-use-photo");
+
+    const formPhotoPreview = document.getElementById("form-photo-preview");
+    const formPhotoPlaceholder = document.getElementById("form-photo-placeholder");
     const inputFotoBase64 = document.getElementById("id_foto_base64");
-    const btnStart = document.getElementById("btn-start-webcam");
-    const btnCapture = document.getElementById("btn-capture-photo");
-    const btnRetake = document.getElementById("btn-retake-photo");
-    const webcamWrapper = document.getElementById("webcam-wrapper");
 
     let stream = null;
+    let capturedDataUrl = "";
 
-    if (!btnStart || !video || !canvas) return;
+    function fecharCamera() {
+        if (stream) {
+            stream.getTracks().forEach((track) => track.stop());
+            stream = null;
+        }
+        if (video) {
+            video.pause();
+            video.srcObject = null;
+        }
+        if (modal) modal.classList.add("hidden");
+    }
 
-    btnStart.addEventListener("click", async () => {
+    async function abrirCamera() {
+        if (!modal || !video) return;
+        capturedDataUrl = "";
+        modal.classList.remove("hidden");
+
+        if (snapshotImg) snapshotImg.classList.add("hidden");
+        video.classList.remove("hidden");
+        btnCaptureNow.classList.remove("hidden");
+        confirmActions.classList.add("hidden");
+
         try {
             stream = await navigator.mediaDevices.getUserMedia({
                 video: {
@@ -27,51 +55,69 @@ document.addEventListener("DOMContentLoaded", () => {
             });
             video.srcObject = stream;
             video.play();
-            webcamWrapper.classList.remove("hidden");
-            btnStart.classList.add("hidden");
-            btnCapture.classList.remove("hidden");
         } catch (err) {
-            alert("Não foi possível acessar a webcam: " + err.message);
+            alert("Não foi possível acessar a câmera: " + err.message);
+            fecharCamera();
         }
-    });
+    }
 
-    btnCapture.addEventListener("click", () => {
-        if (!stream) return;
+    if (btnOpenModal) {
+        btnOpenModal.addEventListener("click", abrirCamera);
+    }
 
-        const ctx = canvas.getContext("2d");
-        canvas.width = 400;
-        canvas.height = 400;
+    if (btnCloseModal) {
+        btnCloseModal.addEventListener("click", fecharCamera);
+    }
 
-        // Desenha frame centralizado e recortado quadrado
-        const minDim = Math.min(video.videoWidth, video.videoHeight);
-        const startX = (video.videoWidth - minDim) / 2;
-        const startY = (video.videoHeight - minDim) / 2;
+    if (btnCaptureNow) {
+        btnCaptureNow.addEventListener("click", () => {
+            if (!video || !canvas) return;
 
-        ctx.drawImage(video, startX, startY, minDim, minDim, 0, 0, 400, 400);
+            const ctx = canvas.getContext("2d");
+            canvas.width = 400;
+            canvas.height = 400;
 
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-        inputFotoBase64.value = dataUrl;
+            const minDim = Math.min(video.videoWidth || 400, video.videoHeight || 400);
+            const startX = ((video.videoWidth || 400) - minDim) / 2;
+            const startY = ((video.videoHeight || 400) - minDim) / 2;
 
-        if (photoPreview) {
-            photoPreview.src = dataUrl;
-            photoPreview.classList.remove("hidden");
-        }
+            ctx.drawImage(video, startX, startY, minDim, minDim, 0, 0, 400, 400);
 
-        // Para a câmera
-        stream.getTracks().forEach((track) => track.stop());
-        video.pause();
-        video.srcObject = null;
+            capturedDataUrl = canvas.toDataURL("image/jpeg", 0.90);
 
-        webcamWrapper.classList.add("hidden");
-        btnCapture.classList.add("hidden");
-        btnRetake.classList.remove("hidden");
-    });
+            if (snapshotImg) {
+                snapshotImg.src = capturedDataUrl;
+                snapshotImg.classList.remove("hidden");
+            }
+            video.classList.add("hidden");
+            btnCaptureNow.classList.add("hidden");
+            confirmActions.classList.remove("hidden");
+        });
+    }
 
     if (btnRetake) {
         btnRetake.addEventListener("click", () => {
-            btnRetake.classList.add("hidden");
-            btnStart.classList.remove("hidden");
-            inputFotoBase64.value = "";
+            capturedDataUrl = "";
+            if (snapshotImg) snapshotImg.classList.add("hidden");
+            if (video) video.classList.remove("hidden");
+            btnCaptureNow.classList.remove("hidden");
+            confirmActions.classList.add("hidden");
+        });
+    }
+
+    if (btnUsePhoto) {
+        btnUsePhoto.addEventListener("click", () => {
+            if (capturedDataUrl) {
+                if (inputFotoBase64) inputFotoBase64.value = capturedDataUrl;
+                if (formPhotoPreview) {
+                    formPhotoPreview.src = capturedDataUrl;
+                    formPhotoPreview.classList.remove("hidden");
+                }
+                if (formPhotoPlaceholder) {
+                    formPhotoPlaceholder.classList.add("hidden");
+                }
+            }
+            fecharCamera();
         });
     }
 });

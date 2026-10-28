@@ -4,167 +4,207 @@
 {% block title %}{% if form.instance.pk %}Editar Estudante{% else %}Novo Estudante{% endif %} - Central de Créditos{% endblock %}
 
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 py-12" x-data="estudanteFormApp()">
-    <div class="mb-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 pb-6">
+<div class="max-w-3xl mx-auto px-4 py-8 sm:py-12" x-data="estudanteFormApp()">
+    <div class="mb-8 flex items-center justify-between border-b border-zinc-200 pb-6">
         <div>
-            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 tracking-tight">
-                {% if form.instance.pk %}Editar Perfil do Estudante{% else %}Cadastro de Estudante{% endif %}
+            <h1 class="text-3xl font-black text-zinc-950 tracking-tight">
+                {% if form.instance.pk %}Editar Estudante{% else %}Novo Estudante{% endif %}
             </h1>
-            <p class="text-zinc-600 text-base mt-1">
-                Foto facial em tempo real via Webcam, elegibilidade cadastral e regras de refeição.
-            </p>
+            <p class="text-zinc-500 text-sm mt-1">Preencha os dados e anexe a foto do aluno.</p>
         </div>
-        <a href="{% url 'core:central_hub' %}" class="text-sm font-bold text-zinc-600 hover:text-zinc-950">&larr; Voltar à Central</a>
+        <a href="{% url 'core:central_hub' %}" class="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-bold rounded-xl text-xs transition-colors">
+            &larr; Voltar
+        </a>
     </div>
 
-    <form method="POST" enctype="multipart/form-data" class="bg-white border-2 border-zinc-300 rounded-3xl p-8 sm:p-12 shadow-sm space-y-10">
+    <form method="POST" enctype="multipart/form-data" class="bg-white border-2 border-zinc-300 rounded-3xl p-6 sm:p-10 shadow-sm space-y-8">
         {% csrf_token %}
         {{ form.foto_base64 }}
 
-        <!-- Seção da Webcam em Destaque Branco com Botões Grandes -->
-        <div class="p-8 bg-zinc-50 border-2 border-zinc-200 rounded-3xl flex flex-col items-center">
-            <h2 class="text-xs font-black text-zinc-500 uppercase tracking-wider mb-6">
-                Captura Facial via Webcam
-            </h2>
-
-            <!-- Video / Preview Quadrado -->
-            <div class="relative w-72 h-72 bg-white rounded-3xl border-4 border-zinc-300 flex items-center justify-center overflow-hidden mb-6 shadow-sm">
-                <div id="webcam-wrapper" class="hidden w-full h-full">
-                    <video id="webcam-video" autoplay playsinline class="w-full h-full object-cover"></video>
-                </div>
-                <canvas id="webcam-canvas" class="hidden"></canvas>
-
+        <!-- Bloco de Foto do Aluno (Separado do fluxo da Câmera) -->
+        <div class="p-6 bg-zinc-50 border-2 border-zinc-200 rounded-3xl flex flex-col sm:flex-row items-center gap-6">
+            <div class="relative w-32 h-32 bg-zinc-200 rounded-2xl border-2 border-zinc-300 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
                 {% if form.instance.foto %}
-                <img id="photo-preview" src="{{ form.instance.foto.url }}" class="w-full h-full object-cover">
+                <img id="form-photo-preview" src="{{ form.instance.foto.url }}" class="w-full h-full object-cover">
                 {% else %}
-                <img id="photo-preview" class="hidden w-full h-full object-cover">
-                <span id="no-photo-placeholder" class="text-zinc-400 text-xs font-bold text-center px-6">
-                    Nenhuma foto capturada.<br>Clique no botão abaixo para ativar a câmera.
-                </span>
+                <img id="form-photo-preview" class="hidden w-full h-full object-cover">
+                <span id="form-photo-placeholder" class="text-zinc-400 text-3xl font-black">📷</span>
                 {% endif %}
             </div>
 
-            <!-- Botões Grandes de Disparo da Câmera -->
-            <div class="flex flex-wrap justify-center gap-4">
-                <button type="button" id="btn-start-webcam" class="h-14 px-8 bg-zinc-900 hover:bg-zinc-800 text-white font-bold rounded-2xl text-sm transition-all flex items-center gap-2 shadow">
-                    <span>📷</span> Ligar Câmera
-                </button>
-                <button type="button" id="btn-capture-photo" class="hidden h-14 px-8 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl text-base transition-all flex items-center gap-2 shadow-lg animate-pulse">
-                    <span>📸</span> Capturar Foto Agora
-                </button>
-                <button type="button" id="btn-retake-photo" class="hidden h-12 px-6 bg-white border-2 border-zinc-300 hover:bg-zinc-100 text-zinc-800 font-bold rounded-xl text-xs transition-colors">
-                    Tirar Outra Foto
-                </button>
-            </div>
-            <p class="text-xs text-zinc-500 mt-4 font-medium">Ou escolha um arquivo de imagem se preferir:</p>
-            <div class="mt-2 text-xs text-zinc-700">
-                {{ form.foto }}
-            </div>
-        </div>
-
-        <!-- Seção de Dados Cadastrais com Inputs Largos -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-                <label class="block text-xs uppercase font-black text-zinc-600 tracking-wider mb-2">
-                    Matrícula (1 a 11 dígitos exatos) *
-                </label>
-                {{ form.matricula }}
-                {% if form.matricula.errors %}<p class="text-xs text-red-600 font-bold mt-1">{{ form.matricula.errors.0 }}</p>{% endif %}
-                <p class="text-xs text-zinc-500 mt-1 font-semibold">* '1' é estritamente diferente de '00000000001'.</p>
-            </div>
-
-            <div>
-                <label class="block text-xs uppercase font-black text-zinc-600 tracking-wider mb-2">
-                    Nome Completo *
-                </label>
-                {{ form.nome_completo }}
-                {% if form.nome_completo.errors %}<p class="text-xs text-red-600 font-bold mt-1">{{ form.nome_completo.errors.0 }}</p>{% endif %}
-            </div>
-
-            <div>
-                <label class="block text-xs uppercase font-black text-zinc-600 tracking-wider mb-2">
-                    Pronome
-                </label>
-                {{ form.pronome }}
-            </div>
-
-            <div>
-                <label class="block text-xs uppercase font-black text-zinc-600 tracking-wider mb-2">
-                    Categoria de Vínculo *
-                </label>
-                <select name="categoria" id="id_categoria" x-model="categoria" @change="ajustarCategoria" class="w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 text-base font-semibold focus:border-zinc-900 focus:outline-none">
-                    <option value="GERAL" {% if form.instance.categoria == 'GERAL' %}selected{% endif %}>Geral (Pagante)</option>
-                    <option value="BOLSISTA" {% if form.instance.categoria == 'BOLSISTA' %}selected{% endif %}>Bolsista (Isento)</option>
-                    <option value="ALOJADO" {% if form.instance.categoria == 'ALOJADO' %}selected{% endif %}>Alojado (Isento)</option>
-                </select>
-            </div>
-
-            <div>
-                <label class="block text-xs uppercase font-black text-zinc-600 tracking-wider mb-2">
-                    Status de Elegibilidade *
-                </label>
-                {{ form.status_elegibilidade }}
-            </div>
-
-            <div>
-                <label class="block text-xs uppercase font-black text-zinc-600 tracking-wider mb-2">
-                    Motivo da Inelegibilidade
-                </label>
-                {{ form.motivo_inelegibilidade }}
+            <div class="flex-1 text-center sm:text-left space-y-3">
+                <span class="text-xs uppercase font-black text-zinc-400 tracking-wider block">Foto de Identificação</span>
+                <div class="flex flex-wrap gap-2 justify-center sm:justify-start">
+                    <button
+                        type="button"
+                        id="btn-open-camera-modal"
+                        class="h-14 px-6 bg-zinc-900 hover:bg-zinc-800 active:bg-zinc-950 text-white font-bold rounded-2xl text-sm transition-all shadow flex items-center gap-2"
+                    >
+                        <span>📷</span> ADICIONAR FOTO
+                    </button>
+                    <label class="h-14 px-5 bg-white border-2 border-zinc-300 hover:bg-zinc-100 active:bg-zinc-200 text-zinc-800 font-bold rounded-2xl text-xs transition-colors cursor-pointer flex items-center justify-center">
+                        <span>Arquivo do PC</span>
+                        <input type="file" name="foto" id="id_foto" accept="image/*" class="hidden" onchange="carregarFotoArquivo(this)">
+                    </label>
+                </div>
             </div>
         </div>
 
-        <!-- Seção de Permissões de Troca de Refeição -->
-        <div class="p-8 bg-zinc-50 border-2 border-zinc-200 rounded-3xl space-y-4">
-            <h3 class="text-xs uppercase font-black text-zinc-600 tracking-wider">
-                Autorizações Especiais de Refeição (Troca)
+        <!-- Dados Cadastrais com Inputs Grandes e Diretos -->
+        <div class="space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                        Matrícula *
+                    </label>
+                    {{ form.matricula }}
+                    {% if form.matricula.errors %}<p class="text-xs text-red-600 font-bold mt-1">{{ form.matricula.errors.0 }}</p>{% endif %}
+                </div>
+
+                <div>
+                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                        Nome Completo *
+                    </label>
+                    {{ form.nome_completo }}
+                    {% if form.nome_completo.errors %}<p class="text-xs text-red-600 font-bold mt-1">{{ form.nome_completo.errors.0 }}</p>{% endif %}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                        Pronome
+                    </label>
+                    {{ form.pronome }}
+                </div>
+
+                <div>
+                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                        Categoria *
+                    </label>
+                    <select name="categoria" id="id_categoria" x-model="categoria" @change="ajustarCategoria" class="w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base font-bold focus:border-zinc-900 focus:outline-none">
+                        <option value="GERAL" {% if form.instance.categoria == 'GERAL' %}selected{% endif %}>Geral (Pagante)</option>
+                        <option value="BOLSISTA" {% if form.instance.categoria == 'BOLSISTA' %}selected{% endif %}>Bolsista (Isento)</option>
+                        <option value="ALOJADO" {% if form.instance.categoria == 'ALOJADO' %}selected{% endif %}>Alojado (Isento)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                        Situação da Matrícula *
+                    </label>
+                    {{ form.status_elegibilidade }}
+                </div>
+
+                <div>
+                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                        Observação / Motivo
+                    </label>
+                    {{ form.motivo_inelegibilidade }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Autorizações de Troca de Refeição -->
+        <div class="p-6 bg-zinc-50 border-2 border-zinc-200 rounded-3xl space-y-3">
+            <h3 class="text-xs uppercase font-black text-zinc-700 tracking-wider">
+                Regras de Troca de Refeição
             </h3>
-            <p class="text-xs text-zinc-600 font-medium leading-relaxed">
-                Se o estudante entrar uma 2ª vez no turno de almoço, é concedido o 2º almoço bloqueando o jantar de hoje. Se entrar uma 2ª vez no jantar, é concedido o 2º jantar bloqueando o almoço de amanhã. Bolsistas e alojados têm ambas as opções sempre habilitadas.
-            </p>
 
-            <div class="space-y-4 pt-2">
-                <label class="flex items-center gap-4 cursor-pointer">
+            <div class="space-y-3 pt-1">
+                <label class="flex items-center gap-3.5 cursor-pointer">
                     <input type="checkbox" name="permite_dois_almocos_por_janta" id="id_permite_dois_almocos_por_janta"
                         x-model="permiteAlmoco"
                         :disabled="isIsento"
-                        class="w-6 h-6 text-emerald-600 bg-white border-2 border-zinc-400 rounded-lg">
+                        class="w-6 h-6 text-emerald-600 bg-white border-2 border-zinc-400 rounded-xl">
                     <span class="text-sm font-bold text-zinc-900">
-                        Pode retirar 2 almoços em troca de não jantar no mesmo dia
+                        Permitir 2 almoços (sem direito a jantar no mesmo dia)
                     </span>
                 </label>
 
-                <label class="flex items-center gap-4 cursor-pointer">
+                <label class="flex items-center gap-3.5 cursor-pointer">
                     <input type="checkbox" name="permite_duas_jantas_por_almoco" id="id_permite_duas_jantas_por_almoco"
                         x-model="permiteJanta"
                         :disabled="isIsento"
-                        class="w-6 h-6 text-emerald-600 bg-white border-2 border-zinc-400 rounded-lg">
+                        class="w-6 h-6 text-emerald-600 bg-white border-2 border-zinc-400 rounded-xl">
                     <span class="text-sm font-bold text-zinc-900">
-                        Pode retirar 2 jantares em troca de não almoçar no dia seguinte
+                        Permitir 2 jantares (sem direito a almoço no dia seguinte)
                     </span>
                 </label>
             </div>
-            <div x-show="isIsento" class="text-xs text-sky-800 font-bold">
-                * As trocas estão automaticamente ativadas e travadas por ser Bolsista/Alojado.
-            </div>
         </div>
 
-        <!-- Botões de Ação com Altura Grande (h-16) -->
-        <div class="flex flex-col sm:flex-row justify-end gap-4 pt-6 border-t border-zinc-200">
+        <!-- Botões Finais Grandes e Táteis -->
+        <div class="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t border-zinc-200">
             <a href="{% url 'core:central_hub' %}" class="h-14 px-8 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold rounded-2xl text-sm transition-colors flex items-center justify-center">
-                CANCELAR
+                Cancelar
             </a>
-            <button type="submit" class="h-16 px-12 bg-zinc-900 hover:bg-emerald-600 text-white font-black text-base rounded-2xl transition-all shadow-lg flex items-center justify-center">
-                SALVAR ESTUDANTE
+            <button type="submit" class="h-16 px-12 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-lg rounded-2xl transition-all shadow-md flex items-center justify-center">
+                SALVAR CADASTRO
             </button>
         </div>
     </form>
+
+    <!-- MODAL DEDICADO DE CAPTURA COM WEBCAM -->
+    <div id="camera-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl flex flex-col items-center">
+            <div class="w-full flex justify-between items-center mb-4">
+                <h3 class="text-lg font-black text-zinc-950">Tirar Foto do Estudante</h3>
+                <button type="button" id="btn-close-camera" class="w-10 h-10 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold flex items-center justify-center text-lg">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Viewport Quadrado de Alta Resolução -->
+            <div class="relative w-72 h-72 bg-zinc-950 rounded-2xl border-4 border-zinc-300 flex items-center justify-center overflow-hidden mb-6 shadow-inner">
+                <video id="webcam-video" autoplay playsinline class="w-full h-full object-cover"></video>
+                <canvas id="webcam-canvas" class="hidden"></canvas>
+                <img id="modal-photo-snapshot" class="hidden w-full h-full object-cover">
+            </div>
+
+            <!-- Botões Táteis da Câmera -->
+            <div class="w-full space-y-3">
+                <button type="button" id="btn-capture-now" class="w-full h-16 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-lg rounded-2xl shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-2">
+                    <span>📸</span> TIRAR FOTO
+                </button>
+
+                <div id="modal-confirm-actions" class="hidden flex gap-2 w-full">
+                    <button type="button" id="btn-retake" class="flex-1 h-14 bg-zinc-200 hover:bg-zinc-300 text-zinc-800 font-bold rounded-2xl text-sm transition-colors">
+                        Tirar Outra
+                    </button>
+                    <button type="button" id="btn-use-photo" class="flex-1 h-14 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl text-sm transition-colors shadow">
+                        ✓ Usar Esta Foto
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script src="{% static 'js/webcam_capture.js' %}"></script>
 <script>
+function carregarFotoArquivo(input) {
+    if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const preview = document.getElementById('form-photo-preview');
+            const placeholder = document.getElementById('form-photo-placeholder');
+            const inputBase64 = document.getElementById('id_foto_base64');
+            if (preview) {
+                preview.src = e.target.result;
+                preview.classList.remove('hidden');
+            }
+            if (placeholder) placeholder.classList.add('hidden');
+            if (inputBase64) inputBase64.value = e.target.result;
+        };
+        reader.readAsDataURL(input.files[0]);
+    }
+}
+
 function estudanteFormApp() {
     return {
         categoria: '{{ form.instance.categoria|default:"GERAL" }}',

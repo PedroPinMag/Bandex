@@ -5,7 +5,7 @@
 
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-8">
-    <!-- Barra Superior de Controle com Fundo Branco Limpo -->
+    <!-- Barra Superior de Controle -->
     <div class="bg-white border-2 border-zinc-200 rounded-3xl p-6 mb-8 flex flex-wrap items-center justify-between gap-6 shadow-sm">
         <div class="flex items-center gap-4">
             <span class="w-4 h-4 rounded-full {% if turno_ativo %}bg-emerald-500 animate-pulse{% else %}bg-red-500{% endif %} shrink-0"></span>
@@ -26,7 +26,7 @@
 
         <div class="flex items-center gap-4">
             <div class="flex items-center gap-2 text-xs font-bold text-zinc-600 bg-zinc-100 px-3 py-1.5 rounded-xl border border-zinc-200">
-                <span>Monitor Estudante:</span>
+                <span>Monitor Aluno:</span>
                 <span id="monitor-status" class="text-zinc-500">Aguardando...</span>
             </div>
             <button id="btn-open-monitor" class="h-12 px-6 bg-zinc-900 hover:bg-zinc-800 text-white rounded-2xl text-xs font-black tracking-wide transition-all shadow flex items-center gap-2">
@@ -40,9 +40,9 @@
         <!-- Coluna da Esquerda / Centro: Campo de Leitura e Resultado -->
         <div class="lg:col-span-2 space-y-8">
             <!-- Caixa de Leitura Rápida Gigante -->
-            <div class="bg-white border-2 border-zinc-300 rounded-3xl p-8 shadow-sm">
-                <label for="qr-input" class="block text-xs uppercase font-black text-zinc-500 tracking-wider mb-3">
-                    Leitura de Cartão / Entrada de Matrícula (Foco Permanente)
+            <div class="bg-white border-2 border-zinc-300 rounded-3xl p-6 sm:p-8 shadow-sm">
+                <label for=\"qr-input\" class="block text-xs uppercase font-black text-zinc-500 tracking-wider mb-3">
+                    Leitura de Cartão / Matrícula
                 </label>
                 <form id="qr-form" class="flex flex-col sm:flex-row gap-3">
                     <input
@@ -52,30 +52,25 @@
                         inputmode="numeric"
                         autofocus
                         autocomplete="off"
-                        placeholder="Aproxime o cartão ou digite..."
-                        class="flex-1 h-20 text-3xl font-mono font-black tracking-wider px-6 bg-white border-2 border-zinc-900 rounded-2xl text-zinc-950 placeholder-zinc-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/30"
+                        placeholder="Aproxime o cartão..."
+                        class="flex-1 h-20 text-xl sm:text-2xl font-mono font-black tracking-wider px-5 bg-white border-2 border-zinc-900 rounded-2xl text-zinc-950 placeholder-zinc-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/30"
                     >
                     <button
                         type="submit"
-                        class="h-20 px-10 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-lg rounded-2xl transition-all shadow-md shrink-0 flex items-center justify-center"
+                        class="h-20 px-8 sm:px-10 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-lg rounded-2xl transition-all shadow-md shrink-0 flex items-center justify-center"
                     >
                         VALIDAR ENTRADA
                     </button>
                 </form>
-                <div class="flex justify-between items-center text-xs font-semibold text-zinc-500 mt-3">
-                    <span>* Zeros à esquerda são preservados: "1" é rigorosamente diferente de "00000000001".</span>
-                    <span class="text-zinc-700 font-mono">Pressione Enter</span>
-                </div>
             </div>
 
             <!-- Painel de Decisão em Destaque Minimalista -->
             <div id="operator-result">
-                <div class="p-16 text-center bg-zinc-50 border-2 border-dashed border-zinc-300 rounded-3xl text-zinc-500">
+                <div class="p-12 sm:p-16 text-center bg-zinc-50 border-2 border-dashed border-zinc-300 rounded-3xl text-zinc-500">
                     <div class="w-20 h-20 rounded-full bg-zinc-200 mx-auto flex items-center justify-center text-3xl mb-4">
                         📷
                     </div>
                     <p class="font-black text-lg text-zinc-700">Aguardando aproximação do cartão do estudante...</p>
-                    <p class="text-xs text-zinc-500 mt-1">O resultado de autorização e foto aparecerão instantaneamente aqui e na tela do estudante.</p>
                 </div>
             </div>
         </div>
@@ -83,7 +78,7 @@
         <!-- Coluna da Direita: Últimas Leituras da Catraca -->
         <div class="bg-white border-2 border-zinc-200 rounded-3xl p-6 flex flex-col h-full shadow-sm">
             <h2 class="text-xs font-black text-zinc-500 uppercase tracking-wider mb-4 flex items-center justify-between">
-                <span>Últimas Leituras Desta Catraca</span>
+                <span>Últimas Leituras</span>
                 <span class="font-mono text-zinc-400">Tempo Real</span>
             </h2>
             <ul id="history-list" class="space-y-2 flex-1 overflow-y-auto max-h-[550px]">
