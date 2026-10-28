@@ -7,11 +7,12 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import TemplateView, ListView
 
 from core.models import PontoDeEntrada, ConfiguracaoOperacional, CardapioRefeicao
+from core.permissions import PermissaoCatracaMixin
 from core.services.gate_service import GateAccessService
 from django.utils import timezone
 
 
-class SelecionarPontoEntradaView(ListView):
+class SelecionarPontoEntradaView(PermissaoCatracaMixin, ListView):
     model = PontoDeEntrada
     template_name = "portaria/seletor_ponto.html"
     context_object_name = "pontos"
@@ -20,7 +21,7 @@ class SelecionarPontoEntradaView(ListView):
         return PontoDeEntrada.objects.filter(ativo=True)
 
 
-class OperadorCatracaView(TemplateView):
+class OperadorCatracaView(PermissaoCatracaMixin, TemplateView):
     template_name = "portaria/operador.html"
 
     def get_context_data(self, **kwargs):

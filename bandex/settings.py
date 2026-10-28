@@ -62,6 +62,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'core.context_processors.perfil_usuario',
             ],
         },
     },
@@ -134,3 +135,8 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# Auth redirects
+LOGIN_URL = 'core:login'
+LOGIN_REDIRECT_URL = 'core:portal'
+LOGOUT_REDIRECT_URL = 'core:login'

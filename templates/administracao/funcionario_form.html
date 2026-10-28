@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}{% if object %}Editar Funcionário{% else %}Novo Funcionário{% endif %} - Administração Bandex{% endblock %}
+
+{% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-8">
+    <div class="mb-8 flex items-center justify-between">
+        <div>
+            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+                {% if object %}Editar Funcionário{% else %}Novo Funcionário{% endif %}
+            </h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                Configure os dados de acesso e as permissões de módulo deste colaborador.
+            </p>
+        </div>
+        <div class="flex items-center gap-3">
+            <button
+                type="button"
+                onclick="alternarTemaAdmin()"
+                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
+            >
+                <span class="dark:hidden">🌙 Modo Escuro</span>
+                <span class="hidden dark:inline">☀️ Modo Claro</span>
+            </button>
+            <a href="{% url 'core:admin_funcionarios' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
+                &larr; Voltar à Lista
+            </a>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm">
+        <form method="POST" class="space-y-6">
+            {% csrf_token %}
+
+            {% if form.errors %}
+            <div class="p-4 bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 rounded-2xl text-rose-800 dark:text-rose-300 text-sm space-y-1">
+                <span class="font-bold block">Por favor, corrija os erros abaixo:</span>
+                {% for field in form %}
+                    {% for error in field.errors %}
+                        <div>• {{ field.label }}: {{ error }}</div>
+                    {% endfor %}
+                {% endfor %}
+                {% for error in form.non_field_errors %}
+                    <div>• {{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <!-- Dados Básicos -->
+            <div class="space-y-4">
+                <h2 class="text-sm uppercase tracking-wider font-bold text-slate-400 dark:text-slate-500">Dados Pessoais & Login</h2>
+
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-1.5">Nome Completo</label>
+                    {{ form.nome_completo }}
+                </div>
+
+                {% if not object %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-1.5">Nome de Usuário (Login)</label>
+                        {{ form.username }}
+                    </div>
+                    <div>
+                        <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-1.5">Senha de Acesso</label>
+                        {{ form.password }}
+                    </div>
+                </div>
+                {% else %}
+                <div class="p-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl">
+                    <span class="text-xs uppercase font-bold text-slate-400 block mb-1">Usuário do Sistema</span>
+                    <span class="font-mono font-bold text-slate-800 dark:text-slate-200 text-base">{{ object.user.username }}</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-1.5">{{ form.nova_senha.label }}</label>
+                    {{ form.nova_senha }}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Permissões de Módulo -->
+            <div class="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <h2 class="text-sm uppercase tracking-wider font-bold text-slate-400 dark:text-slate-500">Permissões de Acesso aos Módulos</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">O funcionário só visualizará no portal e terá permissão de abrir os módulos selecionados abaixo:</p>
+
+                <div class="space-y-3">
+                    <label class="flex items-center gap-3.5 p-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-900 transition-colors">
+                        {{ form.pode_acessar_catraca }}
+                        <div>
+                            <span class="font-bold text-slate-900 dark:text-white block text-sm">Entrada no Bandejão (Catraca / Portaria)</span>
+                            <span class="text-xs text-slate-500 dark:text-slate-400">Permite operar a catraca, leitura de carteirinhas e liberação de acesso.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-center gap-3.5 p-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-900 transition-colors">
+                        {{ form.pode_acessar_central }}
+                        <div>
+                            <span class="font-bold text-slate-900 dark:text-white block text-sm">Central de Créditos & Cadastro</span>
+                            <span class="text-xs text-slate-500 dark:text-slate-400">Permite recarga de saldo via guichê, cadastro de novos alunos e emissão de cartões QR.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-center gap-3.5 p-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-900 transition-colors">
+                        {{ form.pode_acessar_admin }}
+                        <div>
+                            <span class="font-bold text-slate-900 dark:text-white block text-sm">Administração & Inteligência Operacional</span>
+                            <span class="text-xs text-slate-500 dark:text-slate-400">Acesso ao dashboard em tempo real, montador de cardápios, super logs de auditoria e configurações.</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Status do Funcionário -->
+            <div class="space-y-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <label class="flex items-center gap-3.5 p-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-900 transition-colors">
+                    {{ form.ativo }}
+                    <div>
+                        <span class="font-bold text-slate-900 dark:text-white block text-sm">Funcionário Ativo</span>
+                        <span class="text-xs text-slate-500 dark:text-slate-400">Se desmarcado, o funcionário não conseguirá logar no sistema.</span>
+                    </div>
+                </label>
+            </div>
+
+            <div class="pt-4 flex items-center justify-end gap-3">
+                <a href="{% url 'core:admin_funcionarios' %}" class="px-5 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-2xl text-sm transition-colors">
+                    Cancelar
+                </a>
+                <button type="submit" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl text-sm transition-colors shadow-md">
+                    {% if object %}Salvar Alterações{% else %}Cadastrar Funcionário{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

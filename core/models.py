@@ -16,6 +16,46 @@ from core.constants import (
 from core.validators import validar_matricula_estrita
 
 
+class PerfilFuncionario(models.Model):
+    """
+    Extensão do usuário para controle de permissões por módulo:
+    - Entrada no Bandejão (Catracas)
+    - Central de Créditos e Manutenção
+    - Administração & BI
+    """
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="perfil_funcionario",
+    )
+    nome_completo = models.CharField(max_length=150)
+    pode_acessar_catraca = models.BooleanField(
+        default=True,
+        verbose_name="Acesso à Entrada do Bandejão (Catracas)",
+        help_text="Permite ao funcionário operar o terminal de catracas.",
+    )
+    pode_acessar_central = models.BooleanField(
+        default=False,
+        verbose_name="Acesso à Central de Créditos",
+        help_text="Permite cadastrar estudantes, tirar fotos e adicionar créditos.",
+    )
+    pode_acessar_admin = models.BooleanField(
+        default=False,
+        verbose_name="Acesso à Administração & BI",
+        help_text="Permite gerenciar turnos, cardápios, funcionários e ver relatórios.",
+    )
+    ativo = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Perfil de Funcionário"
+        verbose_name_plural = "Perfis de Funcionários"
+        ordering = ["nome_completo"]
+
+    def __str__(self) -> str:
+        return f"{self.nome_completo} ({self.user.username})"
+
+
 class Estudante(models.Model):
     """
     Representa o estudante cadastrado no sistema Bandex.

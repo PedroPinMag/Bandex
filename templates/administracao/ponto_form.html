@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}{% if object %}Editar Ponto de Entrada{% else %}Novo Ponto de Entrada{% endif %} - Administração Bandex{% endblock %}
+
+{% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto px-4 py-8">
+    <div class="mb-8 flex items-center justify-between">
+        <div>
+            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+                {% if object %}Editar Ponto de Entrada{% else %}Novo Ponto de Entrada{% endif %}
+            </h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                Configure os parâmetros de identificação da catraca / terminal físico.
+            </p>
+        </div>
+        <div class="flex items-center gap-3">
+            <button
+                type="button"
+                onclick="alternarTemaAdmin()"
+                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
+            >
+                <span class="dark:hidden">🌙 Modo Escuro</span>
+                <span class="hidden dark:inline">☀️ Modo Claro</span>
+            </button>
+            <a href="{% url 'core:admin_pontos' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
+                &larr; Voltar à Lista
+            </a>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm">
+        <form method="POST" class="space-y-6">
+            {% csrf_token %}
+
+            {% if form.errors %}
+            <div class="p-4 bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-800 rounded-2xl text-rose-800 dark:text-rose-300 text-sm space-y-1">
+                <span class="font-bold block">Por favor, corrija os erros abaixo:</span>
+                {% for field in form %}
+                    {% for error in field.errors %}
+                        <div>• {{ field.label }}: {{ error }}</div>
+                    {% endfor %}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-1.5">Código Único (Slug)</label>
+                    {{ form.codigo }}
+                    <span class="text-xs text-slate-500 block mt-1">Identificador de URL sem espaços (ex: catraca-01, entrada-sul)</span>
+                </div>
+
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-700 dark:text-slate-300 mb-1.5">Nome de Identificação</label>
+                    {{ form.nome }}
+                    <span class="text-xs text-slate-500 block mt-1">Nome amigável exibido nas telas (ex: Catraca 01 - Principal)</span>
+                </div>
+
+                <div class="pt-2">
+                    <label class="flex items-center gap-3.5 p-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-900 transition-colors">
+                        {{ form.ativo }}
+                        <div>
+                            <span class="font-bold text-slate-900 dark:text-white block text-sm">Ponto Ativo para Operação</span>
+                            <span class="text-xs text-slate-500 dark:text-slate-400">Se desmarcado, operadores não poderão abrir nem validar entradas nesta catraca.</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <div class="pt-4 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
+                <a href="{% url 'core:admin_pontos' %}" class="px-5 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-2xl text-sm transition-colors">
+                    Cancelar
+                </a>
+                <button type="submit" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl text-sm transition-colors shadow-md">
+                    {% if object %}Salvar Alterações{% else %}Cadastrar Ponto{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

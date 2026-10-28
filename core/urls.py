@@ -1,9 +1,14 @@
+from django.contrib.auth import views as auth_views
 from django.urls import path
 from core import views
 
 app_name = "core"
 
 urlpatterns = [
+    # Autenticação
+    path("login/", auth_views.LoginView.as_view(template_name="auth/login.html"), name="login"),
+    path("logout/", auth_views.LogoutView.as_view(next_page="core:login"), name="logout"),
+
     # Geral / Portal Inicial
     path("", views.HomePortalView.as_view(), name="portal"),
 
@@ -32,4 +37,13 @@ urlpatterns = [
     path("administracao/super-log/exportar-csv/", views.ExportarSuperLogCSVView.as_view(), name="exportar_super_log_csv"),
     path("api/v1/administracao/turno/", views.AlterarStatusTurnoAPIView.as_view(), name="api_alterar_turno"),
     path("api/v1/administracao/live-metrics/", views.LiveMetricsAPIView.as_view(), name="api_live_metrics"),
+
+    # Gestão de Funcionários & Pontos (Admin)
+    path("administracao/funcionarios/", views.FuncionarioListView.as_view(), name="admin_funcionarios"),
+    path("administracao/funcionarios/novo/", views.FuncionarioCreateView.as_view(), name="admin_funcionario_create"),
+    path("administracao/funcionarios/<int:pk>/editar/", views.FuncionarioUpdateView.as_view(), name="admin_funcionario_update"),
+    path("administracao/pontos/", views.PontoDeEntradaAdminListView.as_view(), name="admin_pontos"),
+    path("administracao/pontos/novo/", views.PontoDeEntradaCreateView.as_view(), name="admin_ponto_create"),
+    path("administracao/pontos/<int:pk>/editar/", views.PontoDeEntradaUpdateView.as_view(), name="admin_ponto_update"),
+    path("administracao/pontos/<int:pk>/toggle/", views.PontoDeEntradaToggleStatusView.as_view(), name="admin_ponto_toggle"),
 ]

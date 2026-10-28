@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Pontos de Entrada & Catracas - Administração Bandex{% endblock %}
+
+{% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+    <div class="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight">Pontos de Entrada & Catracas</h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Gerencie os terminais de catraca físicos, telas duplas de operação e visores do estudante.</p>
+        </div>
+        <div class="flex items-center gap-3">
+            <button
+                type="button"
+                onclick="alternarTemaAdmin()"
+                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
+            >
+                <span class="dark:hidden">🌙 Modo Escuro</span>
+                <span class="hidden dark:inline">☀️ Modo Claro</span>
+            </button>
+            <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
+                &larr; Voltar ao Painel
+            </a>
+            <a href="{% url 'core:admin_ponto_create' %}" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors shadow-sm flex items-center gap-1.5">
+                <span>+</span> Novo Ponto de Entrada
+            </a>
+        </div>
+    </div>
+
+    <!-- Grid de Catracas -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for ponto in pontos %}
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-4">
+                    <span class="font-mono text-xs font-bold px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        {{ ponto.codigo }}
+                    </span>
+                    <div>
+                        {% if ponto.ativo %}
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                                ATIVO
+                            </span>
+                        {% else %}
+                            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300">
+                                DESATIVADO
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <h3 class="text-xl font-bold text-slate-900 dark:text-white mb-2">{{ ponto.nome }}</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-6">
+                    Cadastrado no sistema e integrado com BroadcastChannel e sincronização dual-screen.
+                </p>
+
+                <!-- Links Rápidos das Telas -->
+                <div class="space-y-2 mb-6 p-3 bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800/80 rounded-2xl text-xs">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-500 dark:text-slate-400">Tela do Operador:</span>
+                        <a href="{% url 'core:portaria_operador' ponto.codigo %}" target="_blank" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
+                            Abrir &nearr;
+                        </a>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-500 dark:text-slate-400">Visor do Estudante:</span>
+                        <a href="{% url 'core:portaria_visor' ponto.codigo %}" target="_blank" class="font-bold text-sky-600 dark:text-sky-400 hover:underline">
+                            Abrir &nearr;
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botões de Ação -->
+            <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                <a href="{% url 'core:admin_ponto_update' ponto.pk %}" class="flex-1 text-center py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors">
+                    Editar Dados
+                </a>
+                <form action="{% url 'core:admin_ponto_toggle' ponto.pk %}" method="POST" class="inline">
+                    {% csrf_token %}
+                    <button type="submit" class="px-3 py-2 rounded-xl text-xs font-bold transition-colors {% if ponto.ativo %}bg-rose-100 hover:bg-rose-200 dark:bg-rose-950 text-rose-700 dark:text-rose-300{% else %}bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300{% endif %}">
+                        {% if ponto.ativo %}Desativar{% else %}Ativar{% endif %}
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-span-3 text-center py-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl">
+            <p class="text-slate-500">Nenhum ponto de entrada cadastrado.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

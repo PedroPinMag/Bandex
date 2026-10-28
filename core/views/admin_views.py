@@ -7,22 +7,31 @@ from django.urls import reverse_lazy
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
-from django.views.generic import TemplateView, ListView, DetailView, CreateView
+from django.views.generic import TemplateView, ListView, DetailView, CreateView, UpdateView
 from django.utils import timezone
 
-from core.forms import CardapioRefeicaoForm, ComponenteCardapioForm
+from core.forms import (
+    CardapioRefeicaoForm,
+    ComponenteCardapioForm,
+    FuncionarioCreateForm,
+    FuncionarioUpdateForm,
+    PontoDeEntradaForm,
+)
 from core.models import (
     ConfiguracaoOperacional,
     CardapioRefeicao,
     ComponenteCardapio,
     Estudante,
     LogAcessoBandejao,
+    PerfilFuncionario,
+    PontoDeEntrada,
 )
+from core.permissions import PermissaoAdminMixin
 from core.services.analytics_service import AnalyticsService
 from core.services.menu_service import MenuService
 
 
-class AdminDashboardLiveView(TemplateView):
+class AdminDashboardLiveView(PermissaoAdminMixin, TemplateView):
     template_name = "administracao/dashboard_live.html"
 
     def get_context_data(self, **kwargs):
@@ -34,7 +43,7 @@ class AdminDashboardLiveView(TemplateView):
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class AlterarStatusTurnoAPIView(View):
+class AlterarStatusTurnoAPIView(PermissaoAdminMixin, View):
     def post(self, request, *args, **kwargs):
         try:
             if request.content_type == "application/json":
@@ -42,7 +51,7 @@ class AlterarStatusTurnoAPIView(View):
             else:
                 data = request.POST
 
-            acao = data.get("acao")  # "ABRIR_CAFE", "ABRIR_ALMOCO", "ABRIR_JANTAR", "FECHAR_TODOS", "TOGGLE_EMERGENCIA"
+            acao = data.get("acao")
             config, _ = ConfiguracaoOperacional.objects.get_or_create(pk=1)
 
             if acao == "ABRIR_CAFE":
@@ -85,13 +94,13 @@ class AlterarStatusTurnoAPIView(View):
             return JsonResponse({"error": str(e)}, status=500)
 
 
-class LiveMetricsAPIView(View):
+class LiveMetricsAPIView(PermissaoAdminMixin, View):
     def get(self, request, *args, **kwargs):
         metricas = AnalyticsService.obter_metricas_tempo_real()
         return JsonResponse(metricas)
 
 
-class CardapioListCreateView(View):
+class CardapioListCreateView(PermissaoAdminMixin, View):
     template_name = "administracao/cardapios_list.html"
 
     def get(self, request, *args, **kwargs):
@@ -124,7 +133,7 @@ class CardapioListCreateView(View):
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class ComponenteCreateView(CreateView):
+class ComponenteCreateView(PermissaoAdminMixin, CreateView):
     model = ComponenteCardapio
     form_class = ComponenteCardapioForm
 
@@ -148,7 +157,7 @@ class ComponenteCreateView(CreateView):
         return redirect("core:admin_cardapios")
 
 
-class AnaliseAlunosListView(ListView):
+class AnaliseAlunosListView(PermissaoAdminMixin, ListView):
     model = Estudante
     template_name = "administracao/analise_alunos.html"
     context_object_name = "estudantes"
@@ -176,7 +185,7 @@ class AnaliseAlunosListView(ListView):
         return context
 
 
-class DossieAlunoDetailView(DetailView):
+class DossieAlunoDetailView(PermissaoAdminMixin, DetailView):
     model = Estudante
     template_name = "administracao/dossie_aluno.html"
     context_object_name = "estudante"
@@ -189,7 +198,7 @@ class DossieAlunoDetailView(DetailView):
         return context
 
 
-class SuperLogAuditoriaView(ListView):
+class SuperLogAuditoriaView(PermissaoAdminMixin, ListView):
     model = LogAcessoBandejao
     template_name = "administracao/super_log.html"
     context_object_name = "logs"
@@ -228,7 +237,7 @@ class SuperLogAuditoriaView(ListView):
         return context
 
 
-class ExportarSuperLogCSVView(View):
+class ExportarSuperLogCSVView(PermissaoAdminMixin, View):
     def get(self, request, *args, **kwargs):
         qs = LogAcessoBandejao.objects.all().order_by("-data_hora")
 
@@ -261,3 +270,87 @@ class ExportarSuperLogCSVView(View):
         timestamp = timezone.now().strftime("%Y%m%d_%H%M%S")
         response["Content-Disposition"] = f'attachment; filename="super_log_bandex_{timestamp}.csv"'
         return response
+
+
+# ==============================================================================
+# GESTÃO DE FUNCIONÁRIOS (ADMINISTRAÇÃO)
+# ==============================================================================
+
+class FuncionarioListView(PermissaoAdminMixin, ListView):
+    model = PerfilFuncionario
+    template_name = "administracao/funcionarios_list.html"
+    context_object_name = "funcionarios"
+
+    def get_queryset(self):
+        return PerfilFuncionario.objects.select_related("user").order_by("nome_completo")
+
+
+class FuncionarioCreateView(PermissaoAdminMixin, CreateView):
+    model = PerfilFuncionario
+    form_class = FuncionarioCreateForm
+    template_name = "administracao/funcionario_form.html"
+    success_url = reverse_lazy("core:admin_funcionarios")
+
+    def form_valid(self, form):
+        funcionario = form.save()
+        messages.success(self.request, f"Funcionário '{funcionario.nome_completo}' cadastrado com sucesso!")
+        return redirect(self.success_url)
+
+
+class FuncionarioUpdateView(PermissaoAdminMixin, UpdateView):
+    model = PerfilFuncionario
+    form_class = FuncionarioUpdateForm
+    template_name = "administracao/funcionario_form.html"
+    success_url = reverse_lazy("core:admin_funcionarios")
+
+    def form_valid(self, form):
+        funcionario = form.save()
+        messages.success(self.request, f"Cadastro de '{funcionario.nome_completo}' atualizado com sucesso!")
+        return redirect(self.success_url)
+
+
+# ==============================================================================
+# GESTÃO DE PONTOS DE ENTRADA / CATRACAS (ADMINISTRAÇÃO)
+# ==============================================================================
+
+class PontoDeEntradaAdminListView(PermissaoAdminMixin, ListView):
+    model = PontoDeEntrada
+    template_name = "administracao/pontos_list.html"
+    context_object_name = "pontos"
+
+    def get_queryset(self):
+        return PontoDeEntrada.objects.all().order_by("codigo")
+
+
+class PontoDeEntradaCreateView(PermissaoAdminMixin, CreateView):
+    model = PontoDeEntrada
+    form_class = PontoDeEntradaForm
+    template_name = "administracao/ponto_form.html"
+    success_url = reverse_lazy("core:admin_pontos")
+
+    def form_valid(self, form):
+        ponto = form.save()
+        messages.success(self.request, f"Ponto de entrada '{ponto.nome}' cadastrado com sucesso!")
+        return redirect(self.success_url)
+
+
+class PontoDeEntradaUpdateView(PermissaoAdminMixin, UpdateView):
+    model = PontoDeEntrada
+    form_class = PontoDeEntradaForm
+    template_name = "administracao/ponto_form.html"
+    success_url = reverse_lazy("core:admin_pontos")
+
+    def form_valid(self, form):
+        ponto = form.save()
+        messages.success(self.request, f"Ponto de entrada '{ponto.nome}' atualizado com sucesso!")
+        return redirect(self.success_url)
+
+
+class PontoDeEntradaToggleStatusView(PermissaoAdminMixin, View):
+    def post(self, request, pk, *args, **kwargs):
+        ponto = get_object_or_404(PontoDeEntrada, pk=pk)
+        ponto.ativo = not ponto.ativo
+        ponto.save()
+        status_txt = "ativada" if ponto.ativo else "desativada"
+        messages.success(request, f"Catraca '{ponto.nome}' {status_txt}!")
+        return redirect("core:admin_pontos")

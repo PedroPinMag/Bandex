@@ -12,10 +12,11 @@ from django.views.generic import ListView, CreateView, UpdateView, DetailView
 
 from core.forms import EstudanteForm
 from core.models import Estudante, TransacaoFinanceira
+from core.permissions import PermissaoCentralMixin, funcionario_pode_central
 from core.services.credit_service import CreditService
 
 
-class CentralCreditosHubView(ListView):
+class CentralCreditosHubView(PermissaoCentralMixin, ListView):
     model = Estudante
     template_name = "central/index.html"
     context_object_name = "estudantes"
@@ -36,7 +37,7 @@ class CentralCreditosHubView(ListView):
         return context
 
 
-class EstudanteCreateView(CreateView):
+class EstudanteCreateView(PermissaoCentralMixin, CreateView):
     model = Estudante
     form_class = EstudanteForm
     template_name = "central/form_estudante.html"
@@ -54,7 +55,7 @@ class EstudanteCreateView(CreateView):
         return redirect("core:cartao_qr", pk=estudante.pk)
 
 
-class EstudanteUpdateView(UpdateView):
+class EstudanteUpdateView(PermissaoCentralMixin, UpdateView):
     model = Estudante
     form_class = EstudanteForm
     template_name = "central/form_estudante.html"
@@ -72,7 +73,7 @@ class EstudanteUpdateView(UpdateView):
         return redirect("core:central_hub")
 
 
-class CartaoQRCodeView(DetailView):
+class CartaoQRCodeView(PermissaoCentralMixin, DetailView):
     model = Estudante
     template_name = "central/cartao_qr.html"
     context_object_name = "estudante"
@@ -87,6 +88,9 @@ class CartaoQRCodeView(DetailView):
 @method_decorator(csrf_exempt, name="dispatch")
 class AdicionarSaldoAPIView(View):
     def post(self, request, *args, **kwargs):
+        if not funcionario_pode_central(request.user):
+            return JsonResponse({"error": "Acesso não autorizado para operadores sem permissão da Central."}, status=403)
+
         try:
             if request.content_type == "application/json":
                 data = json.loads(request.body.decode("utf-8"))
@@ -132,6 +136,9 @@ class AdicionarSaldoAPIView(View):
 
 class ConsultarEstudanteAPIView(View):
     def get(self, request, matricula, *args, **kwargs):
+        if not (funcionario_pode_central(request.user) or request.user.is_authenticated):
+            return JsonResponse({"error": "Acesso restrito."}, status=403)
+
         estudante = Estudante.objects.filter(matricula=str(matricula).strip()).first()
         if not estudante:
             return JsonResponse({"encontrado": False, "mensagem": f"Matrícula '{matricula}' não encontrada."}, status=404)

@@ -1,6 +1,133 @@
 from django import forms
-from core.models import Estudante, ComponenteCardapio, CardapioRefeicao
+from django.contrib.auth.models import User
+from core.models import Estudante, ComponenteCardapio, CardapioRefeicao, PerfilFuncionario, PontoDeEntrada
 from core.validators import validar_matricula_estrita
+
+
+class FuncionarioCreateForm(forms.ModelForm):
+    username = forms.CharField(
+        label="Nome de Usuário (Login)",
+        widget=forms.TextInput(attrs={
+            "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white font-mono",
+            "placeholder": "Ex: operador1, maria.caixa",
+        }),
+    )
+    password = forms.CharField(
+        label="Senha de Acesso",
+        widget=forms.PasswordInput(attrs={
+            "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
+            "placeholder": "Defina a senha do funcionário",
+        }),
+    )
+
+    class Meta:
+        model = PerfilFuncionario
+        fields = [
+            "nome_completo",
+            "pode_acessar_catraca",
+            "pode_acessar_central",
+            "pode_acessar_admin",
+            "ativo",
+        ]
+        widgets = {
+            "nome_completo": forms.TextInput(attrs={
+                "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
+                "placeholder": "Nome completo do funcionário",
+            }),
+            "pode_acessar_catraca": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+            "pode_acessar_central": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+            "pode_acessar_admin": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+            "ativo": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+        }
+
+    def clean_username(self):
+        uname = self.cleaned_data.get("username", "").strip()
+        if User.objects.filter(username=uname).exists():
+            raise forms.ValidationError("Este nome de usuário já está cadastrado no sistema.")
+        return uname
+
+    def save(self, commit=True):
+        username = self.cleaned_data["username"]
+        password = self.cleaned_data["password"]
+        user = User.objects.create_user(username=username, password=password)
+        perfil = super().save(commit=False)
+        perfil.user = user
+        if commit:
+            perfil.save()
+        return perfil
+
+
+class FuncionarioUpdateForm(forms.ModelForm):
+    nova_senha = forms.CharField(
+        required=False,
+        label="Alterar Senha (deixe em branco para manter a atual)",
+        widget=forms.PasswordInput(attrs={
+            "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
+            "placeholder": "Nova senha (opcional)",
+        }),
+    )
+
+    class Meta:
+        model = PerfilFuncionario
+        fields = [
+            "nome_completo",
+            "pode_acessar_catraca",
+            "pode_acessar_central",
+            "pode_acessar_admin",
+            "ativo",
+        ]
+        widgets = {
+            "nome_completo": forms.TextInput(attrs={
+                "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
+            }),
+            "pode_acessar_catraca": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+            "pode_acessar_central": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+            "pode_acessar_admin": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+            "ativo": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+        }
+
+    def save(self, commit=True):
+        perfil = super().save(commit=commit)
+        nova_senha = self.cleaned_data.get("nova_senha")
+        if nova_senha:
+            perfil.user.set_password(nova_senha)
+            perfil.user.save()
+        return perfil
+
+
+class PontoDeEntradaForm(forms.ModelForm):
+    class Meta:
+        model = PontoDeEntrada
+        fields = ["codigo", "nome", "ativo"]
+        widgets = {
+            "codigo": forms.TextInput(attrs={
+                "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white font-mono",
+                "placeholder": "Ex: catraca-04, entrada-sul",
+            }),
+            "nome": forms.TextInput(attrs={
+                "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
+                "placeholder": "Ex: Catraca 04 - Entrada Leste",
+            }),
+            "ativo": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+        }
 
 
 class EstudanteForm(forms.ModelForm):
@@ -21,34 +148,34 @@ class EstudanteForm(forms.ModelForm):
         ]
         widgets = {
             "matricula": forms.TextInput(attrs={
-                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 font-mono text-lg font-bold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                "class": "w-full h-16 px-5 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 font-mono text-xl font-bold focus:border-zinc-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/20",
                 "maxlength": "11",
                 "pattern": "^[0-9]{1,11}$",
                 "placeholder": "Ex: 1 ou 00000000001",
             }),
             "nome_completo": forms.TextInput(attrs={
-                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 text-base font-semibold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base font-bold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
                 "placeholder": "Nome completo do estudante",
             }),
             "pronome": forms.TextInput(attrs={
-                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 text-base font-semibold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base font-bold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
                 "placeholder": "Ex: Ele/Dele, Ela/Dela",
             }),
             "categoria": forms.Select(attrs={
-                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 text-base font-semibold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base font-bold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
             }),
             "status_elegibilidade": forms.Select(attrs={
-                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 text-base font-semibold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base font-bold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
             }),
             "motivo_inelegibilidade": forms.TextInput(attrs={
-                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 text-base focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
-                "placeholder": "Opcional: motivo do trancamento, conclusão, etc.",
+                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                "placeholder": "Opcional: motivo do trancamento, etc.",
             }),
             "permite_dois_almocos_por_janta": forms.CheckboxInput(attrs={
-                "class": "w-6 h-6 text-emerald-600 bg-white border-2 border-zinc-400 rounded-lg focus:ring-emerald-500",
+                "class": "w-7 h-7 text-emerald-600 bg-white border-2 border-zinc-400 rounded-xl",
             }),
             "permite_duas_jantas_por_almoco": forms.CheckboxInput(attrs={
-                "class": "w-6 h-6 text-emerald-600 bg-white border-2 border-zinc-400 rounded-lg focus:ring-emerald-500",
+                "class": "w-7 h-7 text-emerald-600 bg-white border-2 border-zinc-400 rounded-xl",
             }),
         }
 

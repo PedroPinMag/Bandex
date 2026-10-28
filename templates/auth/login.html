@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Entrar no Sistema - Bandex{% endblock %}
+
+{% block navbar %}
+<!-- Navbar simplificada no login -->
+<header class="bg-white border-b border-zinc-200 py-4">
+    <div class="max-w-4xl mx-auto px-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-zinc-900 flex items-center justify-center font-black text-white text-xl">
+                B
+            </div>
+            <span class="font-black text-xl text-zinc-950 tracking-tight">BANDEX</span>
+        </div>
+        <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">Acesso de Funcionários</span>
+    </div>
+</header>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto px-4 py-16 sm:py-24">
+    <div class="bg-white border-2 border-zinc-300 rounded-3xl p-8 sm:p-10 shadow-lg text-center">
+        <div class="w-20 h-20 rounded-full bg-zinc-100 border-2 border-zinc-900 mx-auto flex items-center justify-center text-4xl mb-6 shadow-sm">
+            🔑
+        </div>
+
+        <h1 class="text-3xl font-black text-zinc-950 tracking-tight mb-2">Acesso Funcionário</h1>
+        <p class="text-sm font-semibold text-zinc-500 mb-8">Digite seu usuário e senha para entrar no sistema.</p>
+
+        <form method="POST" class="space-y-6 text-left">
+            {% csrf_token %}
+
+            {% if form.errors %}
+            <div class="p-4 bg-red-50 border-2 border-red-300 text-red-900 rounded-2xl text-xs font-bold">
+                Usuário ou senha incorretos. Tente novamente.
+            </div>
+            {% endif %}
+
+            <div>
+                <label class="block text-xs uppercase font-black text-zinc-600 tracking-wider mb-2">Usuário</label>
+                <input
+                    type="text"
+                    name="username"
+                    autofocus
+                    required
+                    autocomplete="username"
+                    placeholder="Seu usuário..."
+                    class="w-full h-16 px-5 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 font-mono text-xl font-bold focus:border-zinc-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/20"
+                >
+            </div>
+
+            <div>
+                <label class="block text-xs uppercase font-black text-zinc-600 tracking-wider mb-2">Senha</label>
+                <input
+                    type="password"
+                    name="password"
+                    required
+                    autocomplete="current-password"
+                    placeholder="Sua senha..."
+                    class="w-full h-16 px-5 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-xl font-bold focus:border-zinc-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/20"
+                >
+            </div>
+
+            <button
+                type="submit"
+                class="w-full h-18 py-5 bg-zinc-900 hover:bg-emerald-600 text-white font-black text-lg rounded-2xl transition-all shadow-md active:scale-98 flex items-center justify-center gap-2 mt-4"
+            >
+                ENTRAR NO SISTEMA &rarr;
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

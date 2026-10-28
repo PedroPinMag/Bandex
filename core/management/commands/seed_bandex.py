@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -20,6 +21,7 @@ from core.models import (
     Estudante,
     TransacaoFinanceira,
     LogAcessoBandejao,
+    PerfilFuncionario,
 )
 from core.services.menu_service import MenuService
 
@@ -29,6 +31,57 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         self.stdout.write(self.style.NOTICE("Iniciando seed do sistema Bandex..."))
+
+        # 0. Funcionários e Usuários de Teste (RBAC)
+        self.stdout.write("- Criando Usuários e Perfis de Funcionários...")
+
+        # Admin Geral
+        user_admin, created_adm = User.objects.get_or_create(username="admin", defaults={"is_staff": True, "is_superuser": True})
+        if created_adm:
+            user_admin.set_password("admin123")
+            user_admin.save()
+        perfil_admin, _ = PerfilFuncionario.objects.get_or_create(
+            user=user_admin,
+            defaults={
+                "nome_completo": "Administrador Geral",
+                "pode_acessar_catraca": True,
+                "pode_acessar_central": True,
+                "pode_acessar_admin": True,
+                "ativo": True,
+            },
+        )
+
+        # Operador de Catraca (apenas Entrada no Bandejão)
+        user_op, created_op = User.objects.get_or_create(username="operador")
+        if created_op:
+            user_op.set_password("operador123")
+            user_op.save()
+        perfil_op, _ = PerfilFuncionario.objects.get_or_create(
+            user=user_op,
+            defaults={
+                "nome_completo": "João Portaria (Operador)",
+                "pode_acessar_catraca": True,
+                "pode_acessar_central": False,
+                "pode_acessar_admin": False,
+                "ativo": True,
+            },
+        )
+
+        # Operador de Caixa (apenas Central de Créditos)
+        user_caixa, created_cx = User.objects.get_or_create(username="caixa")
+        if created_cx:
+            user_caixa.set_password("caixa123")
+            user_caixa.save()
+        perfil_caixa, _ = PerfilFuncionario.objects.get_or_create(
+            user=user_caixa,
+            defaults={
+                "nome_completo": "Maria Tesouraria (Caixa)",
+                "pode_acessar_catraca": False,
+                "pode_acessar_central": True,
+                "pode_acessar_admin": False,
+                "ativo": True,
+            },
+        )
 
         # 1. Pontos de Entrada / Catracas
         self.stdout.write("- Criando Pontos de Entrada (Catracas)...")
@@ -363,4 +416,4 @@ class Command(BaseCommand):
                 cardapio_snapshot=None,
             )
 
-        self.stdout.write(self.style.SUCCESS("✓ Seed do Bandex executado com sucesso! O sistema está pronto para uso."))
+        self.stdout.write(self.style.SUCCESS("✓ Seed do Bandex executado com sucesso! Usuários: admin/admin123, operador/operador123, caixa/caixa123."))

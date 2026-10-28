@@ -48,23 +48,54 @@
                     </div>
                     <div>
                         <span class="font-black text-lg text-zinc-950 tracking-tight">BANDEX</span>
-                        <span class="hidden sm:inline-block text-[11px] text-emerald-800 font-bold px-2 py-0.5 ml-2 bg-emerald-100 rounded-full">RESTAURANTE UNIVERSITÁRIO</span>
+                        <span class="hidden sm:inline-block text-[11px] text-emerald-800 font-bold px-2 py-0.5 ml-2 bg-emerald-100 rounded-full">RU</span>
                     </div>
                 </a>
             </div>
 
-            <!-- Navegação Rápida entre Módulos com Botões Grandes e Diretos -->
-            <nav class="flex items-center gap-2 text-sm font-semibold">
-                <a href="{% url 'core:portaria_seletor' %}" class="px-3.5 py-2 rounded-xl text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 transition-colors">
-                    1. Catracas
+            <!-- Navegação Rápida com Filtro Estrito de Permissões -->
+            <div class="flex items-center gap-2 sm:gap-4">
+                {% if user.is_authenticated %}
+                <nav class="flex items-center gap-1 sm:gap-2 text-sm font-semibold">
+                    {% if pode_catraca %}
+                    <a href="{% url 'core:portaria_seletor' %}" class="px-3 py-2 rounded-xl text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 transition-colors">
+                        Catracas
+                    </a>
+                    {% endif %}
+
+                    {% if pode_central %}
+                    <a href="{% url 'core:central_hub' %}" class="px-3 py-2 rounded-xl text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 transition-colors">
+                        Central Créditos
+                    </a>
+                    {% endif %}
+
+                    {% if pode_admin %}
+                    <a href="{% url 'core:admin_dashboard' %}" class="px-3 py-2 rounded-xl text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 transition-colors">
+                        Administração
+                    </a>
+                    {% endif %}
+                </nav>
+
+                <div class="h-6 w-px bg-zinc-200 mx-1 hidden sm:block"></div>
+
+                <!-- Perfil & Botão Tátil de Sair -->
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-zinc-600 hidden md:inline px-2.5 py-1 bg-zinc-100 rounded-lg">
+                        👤 {{ funcionario_nome }}
+                    </span>
+                    <form method="POST" action="{% url 'core:logout' %}" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-black bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors">
+                            Sair
+                        </button>
+                    </form>
+                </div>
+                {% else %}
+                <a href="{% url 'core:login' %}" class="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white font-bold rounded-xl text-xs transition-colors">
+                    Entrar no Sistema &rarr;
                 </a>
-                <a href="{% url 'core:central_hub' %}" class="px-3.5 py-2 rounded-xl text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 transition-colors">
-                    2. Central de Créditos
-                </a>
-                <a href="{% url 'core:admin_dashboard' %}" class="px-3.5 py-2 rounded-xl text-zinc-700 hover:text-zinc-950 hover:bg-zinc-100 transition-colors">
-                    3. Administração
-                </a>
-            </nav>
+                {% endif %}
+            </div>
         </div>
     </header>
     {% endblock %}

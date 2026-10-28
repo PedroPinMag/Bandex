@@ -1,16 +1,23 @@
 import json
 from decimal import Decimal
+from django.contrib.auth.models import User
 from django.test import TestCase, Client
 from django.urls import reverse
 
 from core.constants import CategoriaEstudante, TipoRefeicao
-from core.models import Estudante, PontoDeEntrada, ConfiguracaoOperacional, LogAcessoBandejao
+from core.models import (
+    Estudante,
+    PontoDeEntrada,
+    ConfiguracaoOperacional,
+    LogAcessoBandejao,
+    PerfilFuncionario,
+)
 
 
 class ViewsIntegrationTestCase(TestCase):
     def setUp(self):
         self.client = Client()
-        self.ponto = PontoDeEntrada.objects.create(codigo="catraca-teste", nome="Catraca Teste")
+        self.ponto = PontoDeEntrada.objects.create(codigo="catraca-teste", nome="Catraca Teste", ativo=True)
         self.config, _ = ConfiguracaoOperacional.objects.get_or_create(pk=1)
         self.config.almoco_aberto = True
         self.config.save()
@@ -22,12 +29,81 @@ class ViewsIntegrationTestCase(TestCase):
             saldo=Decimal("0.00"),
         )
 
-    def test_portal_view(self):
+        # Usuário Admin
+        self.admin_user = User.objects.create_superuser(username="admin_test", password="123")
+        self.admin_perfil = PerfilFuncionario.objects.create(
+            user=self.admin_user,
+            nome_completo="Admin Master",
+            pode_acessar_catraca=True,
+            pode_acessar_central=True,
+            pode_acessar_admin=True,
+            ativo=True,
+        )
+
+        # Usuário Operador de Catraca
+        self.op_user = User.objects.create_user(username="op_test", password="123")
+        self.op_perfil = PerfilFuncionario.objects.create(
+            user=self.op_user,
+            nome_completo="Operador Portaria",
+            pode_acessar_catraca=True,
+            pode_acessar_central=False,
+            pode_acessar_admin=False,
+            ativo=True,
+        )
+
+        # Usuário Caixa da Central
+        self.caixa_user = User.objects.create_user(username="caixa_test", password="123")
+        self.caixa_perfil = PerfilFuncionario.objects.create(
+            user=self.caixa_user,
+            nome_completo="Caixa Guichê",
+            pode_acessar_catraca=False,
+            pode_acessar_central=True,
+            pode_acessar_admin=False,
+            ativo=True,
+        )
+
+    def test_unauthenticated_redirects_to_login(self):
+        # Acesso deslogado ao portal redireciona para login
+        resp = self.client.get(reverse("core:portal"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("core:login"), resp.url)
+
+        # Acesso deslogado ao operador redireciona para login
+        resp_op = self.client.get(reverse("core:portaria_operador", kwargs={"codigo_ponto": "catraca-teste"}))
+        self.assertEqual(resp_op.status_code, 302)
+
+        # Visor do estudante é público (segunda tela de quiosque na catraca)
+        resp_visor = self.client.get(reverse("core:portaria_visor", kwargs={"codigo_ponto": "catraca-teste"}))
+        self.assertEqual(resp_visor.status_code, 200)
+
+    def test_portal_view_rbac_filtering(self):
+        # Operador de catraca: vê apenas Catraca no portal
+        self.client.force_login(self.op_user)
         resp = self.client.get(reverse("core:portal"))
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Bandex")
+        self.assertContains(resp, "Entrada no Bandejão")
+        self.assertNotContains(resp, "Central de Créditos")
+        self.assertNotContains(resp, "PAINEL ADMIN")
 
-    def test_portaria_views(self):
+        # Caixa da central: vê apenas Central de Créditos no portal
+        self.client.force_login(self.caixa_user)
+        resp = self.client.get(reverse("core:portal"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, "Entrada no Bandejão")
+        self.assertContains(resp, "Central de Créditos")
+        self.assertNotContains(resp, "PAINEL ADMIN")
+
+        # Admin: vê todos os módulos
+        self.client.force_login(self.admin_user)
+        resp = self.client.get(reverse("core:portal"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Entrada no Bandejão")
+        self.assertContains(resp, "Central de Créditos")
+        self.assertContains(resp, "PAINEL ADMIN")
+
+    def test_portaria_views_permission(self):
+        self.client.force_login(self.op_user)
+
         # Seletor de pontos
         resp_seletor = self.client.get(reverse("core:portaria_seletor"))
         self.assertEqual(resp_seletor.status_code, 200)
@@ -37,9 +113,10 @@ class ViewsIntegrationTestCase(TestCase):
         resp_op = self.client.get(reverse("core:portaria_operador", kwargs={"codigo_ponto": "catraca-teste"}))
         self.assertEqual(resp_op.status_code, 200)
 
-        # Tela 2: Monitor do Estudante
-        resp_visor = self.client.get(reverse("core:portaria_visor", kwargs={"codigo_ponto": "catraca-teste"}))
-        self.assertEqual(resp_visor.status_code, 200)
+        # Caixa tentando acessar operador deve ser bloqueado (302/403)
+        self.client.force_login(self.caixa_user)
+        resp_op_caixa = self.client.get(reverse("core:portaria_operador", kwargs={"codigo_ponto": "catraca-teste"}))
+        self.assertIn(resp_op_caixa.status_code, [302, 403])
 
     def test_api_validar_entrada_post(self):
         payload = {
@@ -57,7 +134,9 @@ class ViewsIntegrationTestCase(TestCase):
         self.assertEqual(data["estudante"]["matricula"], "00000000001")
 
     def test_central_hub_e_recarga_api(self):
-        # Hub
+        self.client.force_login(self.caixa_user)
+
+        # Hub da Central
         resp_hub = self.client.get(reverse("core:central_hub"))
         self.assertEqual(resp_hub.status_code, 200)
         self.assertContains(resp_hub, "00000000001")
@@ -78,17 +157,33 @@ class ViewsIntegrationTestCase(TestCase):
         self.assertTrue(data["sucesso"])
         self.assertEqual(data["saldo_atual"], "25.00")
 
-    def test_admin_dashboard_e_live_metrics(self):
+    def test_admin_dashboard_e_gestao(self):
+        self.client.force_login(self.admin_user)
+
+        # Dashboard Live
         resp_dash = self.client.get(reverse("core:admin_dashboard"))
         self.assertEqual(resp_dash.status_code, 200)
 
+        # Live metrics
         resp_metrics = self.client.get(reverse("core:api_live_metrics"))
         self.assertEqual(resp_metrics.status_code, 200)
         data = resp_metrics.json()
         self.assertIn("totais", data)
         self.assertIn("por_turno", data)
 
+        # Gestão de Funcionários
+        resp_func = self.client.get(reverse("core:admin_funcionarios"))
+        self.assertEqual(resp_func.status_code, 200)
+        self.assertContains(resp_func, "Operador Portaria")
+
+        # Gestão de Pontos de Entrada / Catracas
+        resp_pontos = self.client.get(reverse("core:admin_pontos"))
+        self.assertEqual(resp_pontos.status_code, 200)
+        self.assertContains(resp_pontos, "Catraca Teste")
+
     def test_super_log_e_exportacao_csv(self):
+        self.client.force_login(self.admin_user)
+
         # Gera 1 log
         self.client.post(
             reverse("core:api_validar_entrada"),

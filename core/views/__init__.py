@@ -24,6 +24,13 @@ from .admin_views import (
     DossieAlunoDetailView,
     SuperLogAuditoriaView,
     ExportarSuperLogCSVView,
+    FuncionarioListView,
+    FuncionarioCreateView,
+    FuncionarioUpdateView,
+    PontoDeEntradaAdminListView,
+    PontoDeEntradaCreateView,
+    PontoDeEntradaUpdateView,
+    PontoDeEntradaToggleStatusView,
 )
 
 __all__ = [
@@ -48,4 +55,11 @@ __all__ = [
     "DossieAlunoDetailView",
     "SuperLogAuditoriaView",
     "ExportarSuperLogCSVView",
+    "FuncionarioListView",
+    "FuncionarioCreateView",
+    "FuncionarioUpdateView",
+    "PontoDeEntradaAdminListView",
+    "PontoDeEntradaCreateView",
+    "PontoDeEntradaUpdateView",
+    "PontoDeEntradaToggleStatusView",
 ]
