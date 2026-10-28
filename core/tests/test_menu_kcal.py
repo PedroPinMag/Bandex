@@ -331,3 +331,85 @@ class MenuKcalTestCase(TestCase):
         self.assertTrue(resp_del.json()["sucesso"])
         modelo_obj.refresh_from_db()
         self.assertFalse(modelo_obj.ativo)
+
+    def test_ingredientes_por_porcao_componente_e_snapshot(self):
+        """
+        Verifica se cada elemento da refeição possui ingredientes descritos por porção,
+        e se o snapshot e o to_dict preservam essas informações na íntegra.
+        """
+        self.acomp1.ingredientes = "60g de arroz agulhinha cru, 0.5ml de azeite, 1.5g de alho, 0.3g de sal"
+        self.acomp1.save(update_fields=["ingredientes"])
+
+        self.proteina.ingredientes = "130g de peito de frango limpo, 1g de alho, 0.5ml de azeite, 0.4g de sal"
+        self.proteina.save(update_fields=["ingredientes"])
+
+        hoje = timezone.localtime(timezone.now()).date()
+        cardapio = MenuService.salvar_ou_atualizar_cardapio(
+            data_refeicao=hoje,
+            tipo_refeicao=TipoRefeicao.ALMOCO,
+            proteina_principal=self.proteina,
+            opcao_vegana=self.vegano,
+            guarnicao=self.guarnicao,
+            bebida=self.bebida,
+            fruta=self.fruta,
+            acompanhamentos=[self.acomp1],
+            saladas=[self.salada1],
+        )
+
+        snapshot = cardapio.gerar_snapshot_json()
+        self.assertIn("ingredientes", snapshot["proteina_principal"])
+        self.assertEqual(snapshot["proteina_principal"]["ingredientes"], self.proteina.ingredientes)
+        self.assertIn("ingredientes", snapshot["acompanhamentos"][0])
+        self.assertEqual(snapshot["acompanhamentos"][0]["ingredientes"], self.acomp1.ingredientes)
+
+        # Teste no modelo pré-programado
+        modelo = RefeicaoPreProgramada.objects.create(
+            nome="Modelo Teste Ingredientes",
+            tipo_refeicao_padrao=TipoRefeicao.ALMOCO,
+            proteina_principal=self.proteina,
+            opcao_vegana=self.vegano,
+            guarnicao=self.guarnicao,
+        )
+        modelo.acompanhamentos.set([self.acomp1])
+        dict_m = modelo.to_dict()
+        self.assertIn("ingredientes", dict_m["proteina_principal"])
+        self.assertEqual(dict_m["proteina_principal"]["ingredientes"], self.proteina.ingredientes)
+
+    def test_ingredientes_nas_apis_busca_e_rapido(self):
+        """
+        Verifica se a API de busca retorna os ingredientes e se a API de cadastro rápido
+        aceita e salva os ingredientes de uma porção.
+        """
+        self.client.force_login(self.admin)
+
+        self.proteina.ingredientes = "130g peito de frango, 0.5ml azeite, 0.4g sal"
+        self.proteina.save(update_fields=["ingredientes"])
+
+        # 1. API busca
+        resp_busca = self.client.get(reverse("core:api_componentes_busca") + "?tipo=PROTEINA&q=frango")
+        self.assertEqual(resp_busca.status_code, 200)
+        items = resp_busca.json()["componentes"]
+        self.assertTrue(len(items) >= 1)
+        item_frango = next(it for it in items if it["id"] == self.proteina.id)
+        self.assertEqual(item_frango["ingredientes"], "130g peito de frango, 0.5ml azeite, 0.4g sal")
+
+        # 2. API cadastro rápido com ingredientes
+        payload_novo = {
+            "nome": "Arroz de Couve-Flor",
+            "tipo": "ACOMPANHAMENTO",
+            "valor_energetico_kcal": 45.0,
+            "ingredientes": "100g de couve-flor ralada, 0.5ml de azeite, 1g de alho, 0.2g de sal",
+        }
+        resp_novo = self.client.post(
+            reverse("core:api_componentes_rapido"),
+            data=json.dumps(payload_novo),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_novo.status_code, 200)
+        data = resp_novo.json()
+        self.assertTrue(data["sucesso"])
+        self.assertEqual(data["componente"]["ingredientes"], payload_novo["ingredientes"])
+
+        # Verifica persistência no banco
+        comp_db = ComponenteCardapio.objects.get(nome="Arroz de Couve-Flor")
+        self.assertEqual(comp_db.ingredientes, payload_novo["ingredientes"])

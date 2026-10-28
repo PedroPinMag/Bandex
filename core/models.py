@@ -210,6 +210,12 @@ class ComponenteCardapio(models.Model):
         decimal_places=2,
         help_text="Calorias (kcal) por porção padrão servida.",
     )
+    ingredientes = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="Ingredientes por Porção",
+        help_text="Ingredientes necessários por porção padrão servida (ex: 0.5ml de azeite, 60g de arroz cru, 0.3g de sal, 1.5g de alho).",
+    )
     vezes_utilizado = models.PositiveIntegerField(default=0)
     ultima_utilizacao = models.DateField(null=True, blank=True)
     ativo = models.BooleanField(default=True)
@@ -356,18 +362,18 @@ class CardapioRefeicao(models.Model):
 
     def gerar_snapshot_json(self) -> dict:
         bebidas_list = [
-            {"nome": item.nome, "kcal": str(item.valor_energetico_kcal)}
+            {"nome": item.nome, "kcal": str(item.valor_energetico_kcal), "ingredientes": item.ingredientes}
             for item in self.bebidas.all()
         ]
         if not bebidas_list and self.bebida:
-            bebidas_list = [{"nome": self.bebida.nome, "kcal": str(self.bebida.valor_energetico_kcal)}]
+            bebidas_list = [{"nome": self.bebida.nome, "kcal": str(self.bebida.valor_energetico_kcal), "ingredientes": self.bebida.ingredientes}]
 
         sobremesas_list = [
-            {"nome": item.nome, "kcal": str(item.valor_energetico_kcal)}
+            {"nome": item.nome, "kcal": str(item.valor_energetico_kcal), "ingredientes": item.ingredientes}
             for item in self.sobremesas.all()
         ]
         if not sobremesas_list and self.fruta:
-            sobremesas_list = [{"nome": self.fruta.nome, "kcal": str(self.fruta.valor_energetico_kcal)}]
+            sobremesas_list = [{"nome": self.fruta.nome, "kcal": str(self.fruta.valor_energetico_kcal), "ingredientes": self.fruta.ingredientes}]
 
         snapshot = {
             "cardapio_id": self.pk,
@@ -377,32 +383,36 @@ class CardapioRefeicao(models.Model):
             "proteina_principal": {
                 "nome": self.proteina_principal.nome,
                 "kcal": str(self.proteina_principal.valor_energetico_kcal),
+                "ingredientes": self.proteina_principal.ingredientes,
             },
             "opcao_vegana": {
                 "nome": self.opcao_vegana.nome,
                 "kcal": str(self.opcao_vegana.valor_energetico_kcal),
+                "ingredientes": self.opcao_vegana.ingredientes,
             },
             "guarnicao": {
                 "nome": self.guarnicao.nome,
                 "kcal": str(self.guarnicao.valor_energetico_kcal),
+                "ingredientes": self.guarnicao.ingredientes,
             },
             "acompanhamentos": [
-                {"nome": item.nome, "kcal": str(item.valor_energetico_kcal)}
+                {"nome": item.nome, "kcal": str(item.valor_energetico_kcal), "ingredientes": item.ingredientes}
                 for item in self.acompanhamentos.all()
             ],
             "saladas": [
-                {"nome": item.nome, "kcal": str(item.valor_energetico_kcal)}
+                {"nome": item.nome, "kcal": str(item.valor_energetico_kcal), "ingredientes": item.ingredientes}
                 for item in self.saladas.all()
             ],
             "bebidas": bebidas_list,
             "sobremesas": sobremesas_list,
-            "bebida": bebidas_list[0] if bebidas_list else {"nome": "-", "kcal": "0.00"},
-            "fruta": sobremesas_list[0] if sobremesas_list else {"nome": "-", "kcal": "0.00"},
+            "bebida": bebidas_list[0] if bebidas_list else {"nome": "-", "kcal": "0.00", "ingredientes": ""},
+            "fruta": sobremesas_list[0] if sobremesas_list else {"nome": "-", "kcal": "0.00", "ingredientes": ""},
         }
         if self.proteina_secundaria:
             snapshot["proteina_secundaria"] = {
                 "nome": self.proteina_secundaria.nome,
                 "kcal": str(self.proteina_secundaria.valor_energetico_kcal),
+                "ingredientes": self.proteina_secundaria.ingredientes,
             }
         return snapshot
 
@@ -513,36 +523,40 @@ class RefeicaoPreProgramada(models.Model):
                 "id": self.proteina_principal.pk,
                 "nome": self.proteina_principal.nome,
                 "kcal": float(self.proteina_principal.valor_energetico_kcal),
+                "ingredientes": self.proteina_principal.ingredientes,
             } if self.proteina_principal else None,
             "proteina_secundaria": {
                 "id": self.proteina_secundaria.pk,
                 "nome": self.proteina_secundaria.nome,
                 "kcal": float(self.proteina_secundaria.valor_energetico_kcal),
+                "ingredientes": self.proteina_secundaria.ingredientes,
             } if self.proteina_secundaria else None,
             "opcao_vegana": {
                 "id": self.opcao_vegana.pk,
                 "nome": self.opcao_vegana.nome,
                 "kcal": float(self.opcao_vegana.valor_energetico_kcal),
+                "ingredientes": self.opcao_vegana.ingredientes,
             } if self.opcao_vegana else None,
             "guarnicao": {
                 "id": self.guarnicao.pk,
                 "nome": self.guarnicao.nome,
                 "kcal": float(self.guarnicao.valor_energetico_kcal),
+                "ingredientes": self.guarnicao.ingredientes,
             } if self.guarnicao else None,
             "acompanhamentos": [
-                {"id": a.pk, "nome": a.nome, "kcal": float(a.valor_energetico_kcal)}
+                {"id": a.pk, "nome": a.nome, "kcal": float(a.valor_energetico_kcal), "ingredientes": a.ingredientes}
                 for a in self.acompanhamentos.all()
             ],
             "saladas": [
-                {"id": s.pk, "nome": s.nome, "kcal": float(s.valor_energetico_kcal)}
+                {"id": s.pk, "nome": s.nome, "kcal": float(s.valor_energetico_kcal), "ingredientes": s.ingredientes}
                 for s in self.saladas.all()
             ],
             "bebidas": [
-                {"id": b.pk, "nome": b.nome, "kcal": float(b.valor_energetico_kcal)}
+                {"id": b.pk, "nome": b.nome, "kcal": float(b.valor_energetico_kcal), "ingredientes": b.ingredientes}
                 for b in self.bebidas.all()
             ],
             "sobremesas": [
-                {"id": f.pk, "nome": f.nome, "kcal": float(f.valor_energetico_kcal)}
+                {"id": f.pk, "nome": f.nome, "kcal": float(f.valor_energetico_kcal), "ingredientes": f.ingredientes}
                 for f in self.sobremesas.all()
             ],
         }

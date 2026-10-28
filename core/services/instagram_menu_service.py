@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Optional, List, Tuple
 from PIL import Image, ImageDraw, ImageFont
 
-from core.constants import TipoRefeicao, TipoComponenteCardapio
+from core.constants import TipoRefeicao, TipoComponenteCardapio, obter_ingredientes_padrao
 from core.models import CardapioRefeicao, ComponenteCardapio
 from core.services.menu_service import MenuService
 
@@ -457,8 +457,15 @@ class InstagramMenuService:
             c, _ = ComponenteCardapio.objects.get_or_create(
                 nome=nome,
                 tipo=tipo,
-                defaults={"valor_energetico_kcal": kcal, "ativo": True},
+                defaults={
+                    "valor_energetico_kcal": kcal,
+                    "ingredientes": obter_ingredientes_padrao(nome, tipo),
+                    "ativo": True,
+                },
             )
+            if not c.ingredientes:
+                c.ingredientes = obter_ingredientes_padrao(nome, tipo)
+                c.save(update_fields=["ingredientes"])
             return c
 
         for i, config_dia in enumerate(semana_cardapios):

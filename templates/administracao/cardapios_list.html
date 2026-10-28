@@ -197,6 +197,89 @@
                             </p>
                         </div>
                     </div>
+
+                    <!-- Ficha Técnica de Ingredientes por Porção -->
+                    <details class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs group">
+                        <summary class="cursor-pointer font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 flex items-center justify-between text-[11px] select-none py-1">
+                            <span class="flex items-center gap-1.5">
+                                <span>📋</span>
+                                <span>Ingredientes por Porção</span>
+                            </span>
+                            <span class="text-[10px] text-slate-400 font-mono group-open:rotate-180 transition-transform">▼</span>
+                        </summary>
+                        <div class="mt-2.5 p-3 bg-slate-50 dark:bg-slate-950/60 rounded-xl space-y-2 border border-slate-200/70 dark:border-slate-800/70 text-[11px]">
+                            {% if c.proteina_principal.ingredientes %}
+                            <div>
+                                <span class="font-bold text-slate-800 dark:text-slate-200 block">{{ c.proteina_principal.nome }}:</span>
+                                <span class="font-mono text-slate-600 dark:text-slate-400 block text-[10px]">{{ c.proteina_principal.ingredientes }}</span>
+                            </div>
+                            {% endif %}
+                            {% if c.proteina_secundaria and c.proteina_secundaria.ingredientes %}
+                            <div>
+                                <span class="font-bold text-slate-800 dark:text-slate-200 block">{{ c.proteina_secundaria.nome }}:</span>
+                                <span class="font-mono text-slate-600 dark:text-slate-400 block text-[10px]">{{ c.proteina_secundaria.ingredientes }}</span>
+                            </div>
+                            {% endif %}
+                            {% if c.opcao_vegana.ingredientes %}
+                            <div>
+                                <span class="font-bold text-emerald-700 dark:text-emerald-400 block">{{ c.opcao_vegana.nome }} (Vegano):</span>
+                                <span class="font-mono text-slate-600 dark:text-slate-400 block text-[10px]">{{ c.opcao_vegana.ingredientes }}</span>
+                            </div>
+                            {% endif %}
+                            {% if c.guarnicao.ingredientes %}
+                            <div>
+                                <span class="font-bold text-slate-800 dark:text-slate-200 block">{{ c.guarnicao.nome }}:</span>
+                                <span class="font-mono text-slate-600 dark:text-slate-400 block text-[10px]">{{ c.guarnicao.ingredientes }}</span>
+                            </div>
+                            {% endif %}
+                            {% for a in c.acompanhamentos.all %}
+                                {% if a.ingredientes %}
+                                <div>
+                                    <span class="font-bold text-slate-800 dark:text-slate-200 block">{{ a.nome }}:</span>
+                                    <span class="font-mono text-slate-600 dark:text-slate-400 block text-[10px]">{{ a.ingredientes }}</span>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                            {% for s in c.saladas.all %}
+                                {% if s.ingredientes %}
+                                <div>
+                                    <span class="font-bold text-slate-800 dark:text-slate-200 block">{{ s.nome }}:</span>
+                                    <span class="font-mono text-slate-600 dark:text-slate-400 block text-[10px]">{{ s.ingredientes }}</span>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                            {% for b in c.bebidas.all %}
+                                {% if b.ingredientes %}
+                                <div>
+                                    <span class="font-bold text-slate-800 dark:text-slate-200 block">{{ b.nome }}:</span>
+                                    <span class="font-mono text-slate-600 dark:text-slate-400 block text-[10px]">{{ b.ingredientes }}</span>
+                                </div>
+                                {% endif %}
+                            {% empty %}
+                                {% if c.bebida and c.bebida.ingredientes %}
+                                <div>
+                                    <span class="font-bold text-slate-800 dark:text-slate-200 block">{{ c.bebida.nome }}:</span>
+                                    <span class="font-mono text-slate-600 dark:text-slate-400 block text-[10px]">{{ c.bebida.ingredientes }}</span>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                            {% for sob in c.sobremesas.all %}
+                                {% if sob.ingredientes %}
+                                <div>
+                                    <span class="font-bold text-slate-800 dark:text-slate-200 block">{{ sob.nome }}:</span>
+                                    <span class="font-mono text-slate-600 dark:text-slate-400 block text-[10px]">{{ sob.ingredientes }}</span>
+                                </div>
+                                {% endif %}
+                            {% empty %}
+                                {% if c.fruta and c.fruta.ingredientes %}
+                                <div>
+                                    <span class="font-bold text-slate-800 dark:text-slate-200 block">{{ c.fruta.nome }}:</span>
+                                    <span class="font-mono text-slate-600 dark:text-slate-400 block text-[10px]">{{ c.fruta.ingredientes }}</span>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    </details>
                 </div>
 
                 <!-- Ações -->

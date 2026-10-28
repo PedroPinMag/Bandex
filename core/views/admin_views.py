@@ -173,6 +173,7 @@ class CardapioCadastrarView(PermissaoAdminMixin, View):
                 "tipo": c.tipo,
                 "tipo_display": c.get_tipo_display(),
                 "kcal": float(c.valor_energetico_kcal),
+                "ingredientes": c.ingredientes or "",
             }
             for c in componentes
         ]
@@ -197,42 +198,46 @@ class CardapioCadastrarView(PermissaoAdminMixin, View):
                 "id": cardapio_edit.proteina_principal.pk,
                 "nome": cardapio_edit.proteina_principal.nome,
                 "kcal": float(cardapio_edit.proteina_principal.valor_energetico_kcal),
+                "ingredientes": cardapio_edit.proteina_principal.ingredientes or "",
             } if cardapio_edit and cardapio_edit.proteina_principal else None,
             "proteina_secundaria": {
                 "id": cardapio_edit.proteina_secundaria.pk,
                 "nome": cardapio_edit.proteina_secundaria.nome,
                 "kcal": float(cardapio_edit.proteina_secundaria.valor_energetico_kcal),
+                "ingredientes": cardapio_edit.proteina_secundaria.ingredientes or "",
             } if cardapio_edit and cardapio_edit.proteina_secundaria else None,
             "opcao_vegana": {
                 "id": cardapio_edit.opcao_vegana.pk,
                 "nome": cardapio_edit.opcao_vegana.nome,
                 "kcal": float(cardapio_edit.opcao_vegana.valor_energetico_kcal),
+                "ingredientes": cardapio_edit.opcao_vegana.ingredientes or "",
             } if cardapio_edit and cardapio_edit.opcao_vegana else None,
             "guarnicao": {
                 "id": cardapio_edit.guarnicao.pk,
                 "nome": cardapio_edit.guarnicao.nome,
                 "kcal": float(cardapio_edit.guarnicao.valor_energetico_kcal),
+                "ingredientes": cardapio_edit.guarnicao.ingredientes or "",
             } if cardapio_edit and cardapio_edit.guarnicao else None,
             "acompanhamentos": [
-                {"id": a.pk, "nome": a.nome, "kcal": float(a.valor_energetico_kcal)}
+                {"id": a.pk, "nome": a.nome, "kcal": float(a.valor_energetico_kcal), "ingredientes": a.ingredientes or ""}
                 for a in cardapio_edit.acompanhamentos.all()
             ] if cardapio_edit else [],
             "saladas": [
-                {"id": s.pk, "nome": s.nome, "kcal": float(s.valor_energetico_kcal)}
+                {"id": s.pk, "nome": s.nome, "kcal": float(s.valor_energetico_kcal), "ingredientes": s.ingredientes or ""}
                 for s in cardapio_edit.saladas.all()
             ] if cardapio_edit else [],
             "bebidas": [
-                {"id": b.pk, "nome": b.nome, "kcal": float(b.valor_energetico_kcal)}
+                {"id": b.pk, "nome": b.nome, "kcal": float(b.valor_energetico_kcal), "ingredientes": b.ingredientes or ""}
                 for b in cardapio_edit.bebidas.all()
             ] if cardapio_edit and cardapio_edit.bebidas.exists() else (
-                [{"id": cardapio_edit.bebida.pk, "nome": cardapio_edit.bebida.nome, "kcal": float(cardapio_edit.bebida.valor_energetico_kcal)}]
+                [{"id": cardapio_edit.bebida.pk, "nome": cardapio_edit.bebida.nome, "kcal": float(cardapio_edit.bebida.valor_energetico_kcal), "ingredientes": cardapio_edit.bebida.ingredientes or ""}]
                 if cardapio_edit and cardapio_edit.bebida else []
             ),
             "sobremesas": [
-                {"id": f.pk, "nome": f.nome, "kcal": float(f.valor_energetico_kcal)}
+                {"id": f.pk, "nome": f.nome, "kcal": float(f.valor_energetico_kcal), "ingredientes": f.ingredientes or ""}
                 for f in cardapio_edit.sobremesas.all()
             ] if cardapio_edit and cardapio_edit.sobremesas.exists() else (
-                [{"id": cardapio_edit.fruta.pk, "nome": cardapio_edit.fruta.nome, "kcal": float(cardapio_edit.fruta.valor_energetico_kcal)}]
+                [{"id": cardapio_edit.fruta.pk, "nome": cardapio_edit.fruta.nome, "kcal": float(cardapio_edit.fruta.valor_energetico_kcal), "ingredientes": cardapio_edit.fruta.ingredientes or ""}]
                 if cardapio_edit and cardapio_edit.fruta else []
             ),
         }
@@ -333,6 +338,7 @@ class ComponenteBuscaAPIView(PermissaoAdminMixin, View):
                 "tipo": c.tipo,
                 "tipo_display": c.get_tipo_display(),
                 "kcal": float(c.valor_energetico_kcal),
+                "ingredientes": c.ingredientes or "",
             }
             for c in qs.order_by("-vezes_utilizado", "nome")[:20]
         ]
@@ -355,6 +361,7 @@ class ComponenteRapidoAPIView(PermissaoAdminMixin, View):
             nome = str(data.get("nome", "")).strip()
             tipo = str(data.get("tipo", "")).strip()
             kcal = data.get("valor_energetico_kcal")
+            ingredientes = str(data.get("ingredientes", "")).strip()
 
             if not nome:
                 return JsonResponse({"error": "O nome do item é obrigatório."}, status=400)
@@ -366,10 +373,16 @@ class ComponenteRapidoAPIView(PermissaoAdminMixin, View):
             comp, created = ComponenteCardapio.objects.get_or_create(
                 nome=nome,
                 tipo=tipo,
-                defaults={"valor_energetico_kcal": Decimal(str(kcal)), "ativo": True},
+                defaults={
+                    "valor_energetico_kcal": Decimal(str(kcal)),
+                    "ingredientes": ingredientes,
+                    "ativo": True,
+                },
             )
             if not created:
                 comp.valor_energetico_kcal = Decimal(str(kcal))
+                if ingredientes:
+                    comp.ingredientes = ingredientes
                 comp.ativo = True
                 comp.save()
 
@@ -382,6 +395,7 @@ class ComponenteRapidoAPIView(PermissaoAdminMixin, View):
                     "tipo": comp.tipo,
                     "tipo_display": comp.get_tipo_display(),
                     "kcal": float(comp.valor_energetico_kcal),
+                    "ingredientes": comp.ingredientes or "",
                 },
             })
         except Exception as e:
@@ -497,6 +511,7 @@ class ComponenteCreateView(PermissaoAdminMixin, CreateView):
                 "nome": comp.nome,
                 "tipo": comp.tipo,
                 "kcal": str(comp.valor_energetico_kcal),
+                "ingredientes": comp.ingredientes or "",
             })
         messages.success(self.request, f"Componente '{comp.nome}' adicionado com sucesso!")
         return redirect("core:admin_cardapios")

@@ -240,11 +240,14 @@
                     </label>
                     <template x-if="form.proteina_principal">
                         <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 rounded-2xl flex items-center justify-between">
-                            <div>
+                            <div class="flex-1 pr-2">
                                 <span class="font-bold text-slate-900 dark:text-white block text-sm" x-text="form.proteina_principal.nome"></span>
                                 <span class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400" x-text="`${form.proteina_principal.kcal} kcal`"></span>
+                                <template x-if="form.proteina_principal.ingredientes">
+                                    <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-mono italic bg-white/70 dark:bg-slate-900/70 p-1.5 rounded-lg border border-slate-200 dark:border-slate-800" x-text="`Ingredientes: ${form.proteina_principal.ingredientes}`"></p>
+                                </template>
                             </div>
-                            <button type="button" @click="form.proteina_principal = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100">✕</button>
+                            <button type="button" @click="form.proteina_principal = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100 shrink-0">✕</button>
                         </div>
                     </template>
                     <template x-if="!form.proteina_principal">
@@ -260,8 +263,13 @@
                             <div x-show="dropdownAberto === 'proteina_principal'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                                 <template x-for="item in listaResultados['proteina_principal'] || []" :key="item.id">
                                     <div @click="selecionarItem('proteina_principal', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
-                                        <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
-                                        <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                        <div class="flex-1 pr-2">
+                                            <span class="font-bold text-slate-900 dark:text-white block" x-text="item.nome"></span>
+                                            <template x-if="item.ingredientes">
+                                                <span class="text-[10px] text-slate-500 dark:text-slate-400 font-mono block truncate" x-text="item.ingredientes"></span>
+                                            </template>
+                                        </div>
+                                        <span class="font-mono text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
                                     </div>
                                 </template>
                                 <div @click="abrirModalPersonalizado('proteina_principal', 'PROTEINA', busca.proteina_principal)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
@@ -280,11 +288,14 @@
                     </label>
                     <template x-if="form.proteina_secundaria">
                         <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 rounded-2xl flex items-center justify-between">
-                            <div>
+                            <div class="flex-1 pr-2">
                                 <span class="font-bold text-slate-900 dark:text-white block text-sm" x-text="form.proteina_secundaria.nome"></span>
                                 <span class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400" x-text="`${form.proteina_secundaria.kcal} kcal`"></span>
+                                <template x-if="form.proteina_secundaria.ingredientes">
+                                    <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-mono italic bg-white/70 dark:bg-slate-900/70 p-1.5 rounded-lg border border-slate-200 dark:border-slate-800" x-text="`Ingredientes: ${form.proteina_secundaria.ingredientes}`"></p>
+                                </template>
                             </div>
-                            <button type="button" @click="form.proteina_secundaria = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100">✕</button>
+                            <button type="button" @click="form.proteina_secundaria = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100 shrink-0">✕</button>
                         </div>
                     </template>
                     <template x-if="!form.proteina_secundaria">
@@ -300,8 +311,13 @@
                             <div x-show="dropdownAberto === 'proteina_secundaria'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                                 <template x-for="item in listaResultados['proteina_secundaria'] || []" :key="item.id">
                                     <div @click="selecionarItem('proteina_secundaria', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
-                                        <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
-                                        <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                        <div class="flex-1 pr-2">
+                                            <span class="font-bold text-slate-900 dark:text-white block" x-text="item.nome"></span>
+                                            <template x-if="item.ingredientes">
+                                                <span class="text-[10px] text-slate-500 dark:text-slate-400 font-mono block truncate" x-text="item.ingredientes"></span>
+                                            </template>
+                                        </div>
+                                        <span class="font-mono text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
                                     </div>
                                 </template>
                                 <div @click="abrirModalPersonalizado('proteina_secundaria', 'PROTEINA', busca.proteina_secundaria)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
@@ -320,11 +336,14 @@
                     </label>
                     <template x-if="form.opcao_vegana">
                         <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 rounded-2xl flex items-center justify-between">
-                            <div>
+                            <div class="flex-1 pr-2">
                                 <span class="font-bold text-slate-900 dark:text-white block text-sm" x-text="form.opcao_vegana.nome"></span>
                                 <span class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400" x-text="`${form.opcao_vegana.kcal} kcal`"></span>
+                                <template x-if="form.opcao_vegana.ingredientes">
+                                    <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-mono italic bg-white/70 dark:bg-slate-900/70 p-1.5 rounded-lg border border-slate-200 dark:border-slate-800" x-text="`Ingredientes: ${form.opcao_vegana.ingredientes}`"></p>
+                                </template>
                             </div>
-                            <button type="button" @click="form.opcao_vegana = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100">✕</button>
+                            <button type="button" @click="form.opcao_vegana = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100 shrink-0">✕</button>
                         </div>
                     </template>
                     <template x-if="!form.opcao_vegana">
@@ -340,8 +359,13 @@
                             <div x-show="dropdownAberto === 'opcao_vegana'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                                 <template x-for="item in listaResultados['opcao_vegana'] || []" :key="item.id">
                                     <div @click="selecionarItem('opcao_vegana', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
-                                        <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
-                                        <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                        <div class="flex-1 pr-2">
+                                            <span class="font-bold text-slate-900 dark:text-white block" x-text="item.nome"></span>
+                                            <template x-if="item.ingredientes">
+                                                <span class="text-[10px] text-slate-500 dark:text-slate-400 font-mono block truncate" x-text="item.ingredientes"></span>
+                                            </template>
+                                        </div>
+                                        <span class="font-mono text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
                                     </div>
                                 </template>
                                 <div @click="abrirModalPersonalizado('opcao_vegana', 'VEGANO', busca.opcao_vegana)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
@@ -365,11 +389,14 @@
             <div class="max-w-md">
                 <template x-if="form.guarnicao">
                     <div class="p-3 bg-emerald-50 dark:bg-emerald-950/40 border-2 border-emerald-500 rounded-2xl flex items-center justify-between">
-                        <div>
+                        <div class="flex-1 pr-2">
                             <span class="font-bold text-slate-900 dark:text-white block text-sm" x-text="form.guarnicao.nome"></span>
                             <span class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400" x-text="`${form.guarnicao.kcal} kcal`"></span>
+                            <template x-if="form.guarnicao.ingredientes">
+                                <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-mono italic bg-white/70 dark:bg-slate-900/70 p-1.5 rounded-lg border border-slate-200 dark:border-slate-800" x-text="`Ingredientes: ${form.guarnicao.ingredientes}`"></p>
+                            </template>
                         </div>
-                        <button type="button" @click="form.guarnicao = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100">✕</button>
+                        <button type="button" @click="form.guarnicao = null" class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 text-rose-600 font-bold flex items-center justify-center hover:bg-rose-100 shrink-0">✕</button>
                     </div>
                 </template>
                 <template x-if="!form.guarnicao">
@@ -385,8 +412,13 @@
                         <div x-show="dropdownAberto === 'guarnicao'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                             <template x-for="item in listaResultados['guarnicao'] || []" :key="item.id">
                                 <div @click="selecionarItem('guarnicao', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
-                                    <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
-                                    <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                    <div class="flex-1 pr-2">
+                                        <span class="font-bold text-slate-900 dark:text-white block" x-text="item.nome"></span>
+                                        <template x-if="item.ingredientes">
+                                            <span class="text-[10px] text-slate-500 dark:text-slate-400 font-mono block truncate" x-text="item.ingredientes"></span>
+                                        </template>
+                                    </div>
+                                    <span class="font-mono text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
                                 </div>
                             </template>
                             <div @click="abrirModalPersonalizado('guarnicao', 'GUARNICAO', busca.guarnicao)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
@@ -419,10 +451,15 @@
                     <!-- Chips Selecionados -->
                     <div class="flex flex-wrap gap-2 min-h-10">
                         <template x-for="(item, idx) in form.acompanhamentos" :key="item.id">
-                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
-                                <span x-text="item.nome"></span>
-                                <span class="font-mono text-[10px] text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
-                                <button type="button" @click="removerMultiItem('acompanhamentos', idx)" class="text-rose-500 hover:text-rose-700 ml-1">✕</button>
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white" :title="item.ingredientes ? `Ingredientes: ${item.ingredientes}` : ''">
+                                <div>
+                                    <span x-text="item.nome"></span>
+                                    <template x-if="item.ingredientes">
+                                        <span class="block text-[10px] font-normal text-slate-500 dark:text-slate-400 max-w-[220px] truncate" x-text="item.ingredientes"></span>
+                                    </template>
+                                </div>
+                                <span class="font-mono text-[10px] text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
+                                <button type="button" @click="removerMultiItem('acompanhamentos', idx)" class="text-rose-500 hover:text-rose-700 ml-1 shrink-0">✕</button>
                             </span>
                         </template>
                     </div>
@@ -440,8 +477,13 @@
                         <div x-show="dropdownAberto === 'acompanhamentos'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                             <template x-for="item in listaResultados['acompanhamentos'] || []" :key="item.id">
                                 <div @click="adicionarMultiItem('acompanhamentos', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
-                                    <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
-                                    <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                    <div class="flex-1 pr-2">
+                                        <span class="font-bold text-slate-900 dark:text-white block" x-text="item.nome"></span>
+                                        <template x-if="item.ingredientes">
+                                            <span class="text-[10px] text-slate-500 dark:text-slate-400 font-mono block truncate" x-text="item.ingredientes"></span>
+                                        </template>
+                                    </div>
+                                    <span class="font-mono text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
                                 </div>
                             </template>
                             <div @click="abrirModalPersonalizado('acompanhamentos', 'ACOMPANHAMENTO', busca.acompanhamentos)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
@@ -464,10 +506,15 @@
                     <!-- Chips Selecionados -->
                     <div class="flex flex-wrap gap-2 min-h-10">
                         <template x-for="(item, idx) in form.saladas" :key="item.id">
-                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
-                                <span x-text="item.nome"></span>
-                                <span class="font-mono text-[10px] text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
-                                <button type="button" @click="removerMultiItem('saladas', idx)" class="text-rose-500 hover:text-rose-700 ml-1">✕</button>
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white" :title="item.ingredientes ? `Ingredientes: ${item.ingredientes}` : ''">
+                                <div>
+                                    <span x-text="item.nome"></span>
+                                    <template x-if="item.ingredientes">
+                                        <span class="block text-[10px] font-normal text-slate-500 dark:text-slate-400 max-w-[220px] truncate" x-text="item.ingredientes"></span>
+                                    </template>
+                                </div>
+                                <span class="font-mono text-[10px] text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
+                                <button type="button" @click="removerMultiItem('saladas', idx)" class="text-rose-500 hover:text-rose-700 ml-1 shrink-0">✕</button>
                             </span>
                         </template>
                     </div>
@@ -485,8 +532,13 @@
                         <div x-show="dropdownAberto === 'saladas'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                             <template x-for="item in listaResultados['saladas'] || []" :key="item.id">
                                 <div @click="adicionarMultiItem('saladas', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
-                                    <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
-                                    <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                    <div class="flex-1 pr-2">
+                                        <span class="font-bold text-slate-900 dark:text-white block" x-text="item.nome"></span>
+                                        <template x-if="item.ingredientes">
+                                            <span class="text-[10px] text-slate-500 dark:text-slate-400 font-mono block truncate" x-text="item.ingredientes"></span>
+                                        </template>
+                                    </div>
+                                    <span class="font-mono text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
                                 </div>
                             </template>
                             <div @click="abrirModalPersonalizado('saladas', 'SALADA', busca.saladas)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
@@ -518,10 +570,15 @@
 
                     <div class="flex flex-wrap gap-2 min-h-10">
                         <template x-for="(item, idx) in form.bebidas" :key="item.id">
-                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
-                                <span x-text="item.nome"></span>
-                                <span class="font-mono text-[10px] text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
-                                <button type="button" @click="removerMultiItem('bebidas', idx)" class="text-rose-500 hover:text-rose-700 ml-1">✕</button>
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white" :title="item.ingredientes ? `Ingredientes: ${item.ingredientes}` : ''">
+                                <div>
+                                    <span x-text="item.nome"></span>
+                                    <template x-if="item.ingredientes">
+                                        <span class="block text-[10px] font-normal text-slate-500 dark:text-slate-400 max-w-[220px] truncate" x-text="item.ingredientes"></span>
+                                    </template>
+                                </div>
+                                <span class="font-mono text-[10px] text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
+                                <button type="button" @click="removerMultiItem('bebidas', idx)" class="text-rose-500 hover:text-rose-700 ml-1 shrink-0">✕</button>
                             </span>
                         </template>
                     </div>
@@ -538,8 +595,13 @@
                         <div x-show="dropdownAberto === 'bebidas'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                             <template x-for="item in listaResultados['bebidas'] || []" :key="item.id">
                                 <div @click="adicionarMultiItem('bebidas', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
-                                    <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
-                                    <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                    <div class="flex-1 pr-2">
+                                        <span class="font-bold text-slate-900 dark:text-white block" x-text="item.nome"></span>
+                                        <template x-if="item.ingredientes">
+                                            <span class="text-[10px] text-slate-500 dark:text-slate-400 font-mono block truncate" x-text="item.ingredientes"></span>
+                                        </template>
+                                    </div>
+                                    <span class="font-mono text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
                                 </div>
                             </template>
                             <div @click="abrirModalPersonalizado('bebidas', 'BEBIDA', busca.bebidas)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
@@ -561,10 +623,15 @@
 
                     <div class="flex flex-wrap gap-2 min-h-10">
                         <template x-for="(item, idx) in form.sobremesas" :key="item.id">
-                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white">
-                                <span x-text="item.nome"></span>
-                                <span class="font-mono text-[10px] text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
-                                <button type="button" @click="removerMultiItem('sobremesas', idx)" class="text-rose-500 hover:text-rose-700 ml-1">✕</button>
+                            <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white" :title="item.ingredientes ? `Ingredientes: ${item.ingredientes}` : ''">
+                                <div>
+                                    <span x-text="item.nome"></span>
+                                    <template x-if="item.ingredientes">
+                                        <span class="block text-[10px] font-normal text-slate-500 dark:text-slate-400 max-w-[220px] truncate" x-text="item.ingredientes"></span>
+                                    </template>
+                                </div>
+                                <span class="font-mono text-[10px] text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
+                                <button type="button" @click="removerMultiItem('sobremesas', idx)" class="text-rose-500 hover:text-rose-700 ml-1 shrink-0">✕</button>
                             </span>
                         </template>
                     </div>
@@ -581,8 +648,13 @@
                         <div x-show="dropdownAberto === 'sobremesas'" class="absolute left-0 right-0 top-16 bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-30 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                             <template x-for="item in listaResultados['sobremesas'] || []" :key="item.id">
                                 <div @click="adicionarMultiItem('sobremesas', item)" class="p-3 hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer flex justify-between items-center text-xs">
-                                    <span class="font-bold text-slate-900 dark:text-white" x-text="item.nome"></span>
-                                    <span class="font-mono text-emerald-600 font-bold" x-text="`${item.kcal} kcal`"></span>
+                                    <div class="flex-1 pr-2">
+                                        <span class="font-bold text-slate-900 dark:text-white block" x-text="item.nome"></span>
+                                        <template x-if="item.ingredientes">
+                                            <span class="text-[10px] text-slate-500 dark:text-slate-400 font-mono block truncate" x-text="item.ingredientes"></span>
+                                        </template>
+                                    </div>
+                                    <span class="font-mono text-emerald-600 font-bold shrink-0" x-text="`${item.kcal} kcal`"></span>
                                 </div>
                             </template>
                             <div @click="abrirModalPersonalizado('sobremesas', 'FRUTA', busca.sobremesas)" class="p-3 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 font-black hover:bg-blue-100 dark:hover:bg-blue-900/60 cursor-pointer flex items-center gap-2 text-xs">
@@ -678,6 +750,16 @@
                         placeholder="Ex: 240.0"
                         class="w-full h-12 px-4 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm font-semibold"
                     >
+                </div>
+
+                <div>
+                    <label class="block text-xs uppercase font-bold text-slate-500 dark:text-slate-400 mb-1.5">Ingredientes por Porção</label>
+                    <textarea
+                        rows="3"
+                        x-model="novoItem.ingredientes"
+                        placeholder="Ex: 0.5ml de azeite, 60g de arroz cru, 0.3g de sal, 1.5g de alho"
+                        class="w-full p-3 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-xs font-medium"
+                    ></textarea>
                 </div>
 
                 <div class="pt-4 flex justify-end gap-2">
@@ -838,10 +920,11 @@ function cardapioApp() {
         modalAberto: false,
         campoDestinoModal: null,
         novoItem: {
-            nome: '',
-            tipo: 'PROTEINA',
-            kcal: '',
-        },
+                nome: '',
+                tipo: 'PROTEINA',
+                kcal: '',
+                ingredientes: '',
+            },
 
         // Modal 2: Salvar modelo pré-programado
         modalSalvarModeloAberto: false,
@@ -1039,6 +1122,7 @@ function cardapioApp() {
                 nome: textoDigitado || '',
                 tipo: tipo,
                 kcal: '',
+                ingredientes: '',
             };
             this.modalAberto = true;
             this.dropdownAberto = null;
@@ -1058,6 +1142,7 @@ function cardapioApp() {
                         nome: this.novoItem.nome,
                         tipo: this.novoItem.tipo,
                         valor_energetico_kcal: this.novoItem.kcal,
+                        ingredientes: this.novoItem.ingredientes || '',
                     }),
                 });
                 const data = await resp.json();

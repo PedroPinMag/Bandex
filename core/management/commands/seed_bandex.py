@@ -5,6 +5,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from core.constants import (
+    obter_ingredientes_padrao,
     CategoriaEstudante,
     StatusElegibilidade,
     TipoRefeicao,
@@ -151,8 +152,15 @@ class Command(BaseCommand):
             comp, _ = ComponenteCardapio.objects.get_or_create(
                 nome=nome,
                 tipo=tipo,
-                defaults={"valor_energetico_kcal": Decimal(kcal), "ativo": True},
+                defaults={
+                    "valor_energetico_kcal": Decimal(kcal),
+                    "ingredientes": obter_ingredientes_padrao(nome, tipo),
+                    "ativo": True,
+                },
             )
+            if not comp.ingredientes:
+                comp.ingredientes = obter_ingredientes_padrao(nome, tipo)
+                comp.save(update_fields=["ingredientes"])
             componentes_map[nome] = comp
 
         # 4. Cardápios de Hoje (Café, Almoço e Jantar)

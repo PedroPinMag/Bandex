@@ -188,7 +188,7 @@ class EstudanteForm(forms.ModelForm):
 class ComponenteCardapioForm(forms.ModelForm):
     class Meta:
         model = ComponenteCardapio
-        fields = ["nome", "tipo", "valor_energetico_kcal"]
+        fields = ["nome", "tipo", "valor_energetico_kcal", "ingredientes"]
         widgets = {
             "nome": forms.TextInput(attrs={
                 "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
@@ -201,6 +201,11 @@ class ComponenteCardapioForm(forms.ModelForm):
                 "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
                 "step": "0.1",
                 "placeholder": "Kcal por porção",
+            }),
+            "ingredientes": forms.Textarea(attrs={
+                "class": "w-full px-4 py-3 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white text-sm",
+                "rows": 3,
+                "placeholder": "Ex: 0.5ml de azeite, 60g arroz cru, 0.3g sal, 1.5g alho",
             }),
         }
 
