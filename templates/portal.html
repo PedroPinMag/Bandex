@@ -1,77 +1,77 @@
 {% extends "base.html" %}
 
-{% block title %}Bandex - Painel Central de Acesso{% endblock %}
+{% block title %}Bandex - Início{% endblock %}
 
 {% block content %}
-<div class="max-w-6xl mx-auto px-4 py-10 sm:py-16">
-    <div class="text-center max-w-3xl mx-auto mb-12">
-        <h1 class="text-4xl sm:text-5xl font-black text-white tracking-tight">
-            Sistema de Gestão & Bilhetagem <span class="text-emerald-400">Bandex</span>
+<div class="max-w-6xl mx-auto px-4 py-12 sm:py-20">
+    <div class="text-center max-w-3xl mx-auto mb-14">
+        <h1 class="text-4xl sm:text-6xl font-black text-zinc-950 tracking-tight">
+            Restaurante Universitário <span class="text-emerald-600">Bandex</span>
         </h1>
-        <p class="mt-4 text-lg text-slate-400 leading-relaxed">
-            Controle de fluxo de entrada em dois monitores, gestão biométrica/fotográfica de estudantes e auditoria em tempo real para Restaurantes Universitários.
+        <p class="mt-4 text-xl text-zinc-600 font-medium leading-relaxed">
+            Controle de entrada físico em duas telas, emissão de cartões e auditoria em tempo real.
         </p>
 
-        <!-- Status do Turno Atual -->
-        <div class="mt-6 inline-flex items-center gap-3 px-5 py-2.5 rounded-full bg-slate-900 border border-slate-800 shadow-xl">
-            <span class="w-3 h-3 rounded-full {% if turno_ativo %}bg-emerald-400 animate-pulse{% else %}bg-red-500{% endif %}"></span>
-            <span class="text-sm font-semibold text-slate-200">
+        <!-- Status do Turno Atual com Badge Limpo -->
+        <div class="mt-8 inline-flex items-center gap-3 px-6 py-3 rounded-full bg-zinc-100 border border-zinc-300 shadow-sm">
+            <span class="w-3.5 h-3.5 rounded-full {% if turno_ativo %}bg-emerald-500 animate-pulse{% else %}bg-red-500{% endif %}"></span>
+            <span class="text-sm font-bold text-zinc-800">
                 Turno Atual:
-                {% if turno_ativo == 'CAFE' %}<strong class="text-emerald-400">CAFÉ DA MANHÃ (R$ 0,70)</strong>
-                {% elif turno_ativo == 'ALMOCO' %}<strong class="text-emerald-400">ALMOÇO (R$ 1,45)</strong>
-                {% elif turno_ativo == 'JANTAR' %}<strong class="text-emerald-400">JANTAR (R$ 1,45)</strong>
-                {% else %}<strong class="text-red-400">REFEIÇÃO FECHADA / BLOQUEADA</strong>{% endif %}
+                {% if turno_ativo == 'CAFE' %}<strong class="text-emerald-700">Café da Manhã (R$ 0,70)</strong>
+                {% elif turno_ativo == 'ALMOCO' %}<strong class="text-emerald-700">Almoço (R$ 1,45)</strong>
+                {% elif turno_ativo == 'JANTAR' %}<strong class="text-emerald-700">Jantar (R$ 1,45)</strong>
+                {% else %}<strong class="text-red-700">Fechado / Bloqueado</strong>{% endif %}
             </span>
         </div>
     </div>
 
-    <!-- Grid dos 3 Módulos Principais -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
+    <!-- Grid dos 3 Módulos com Botões Grandes e Diretos -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
         <!-- Módulo 1 -->
-        <div class="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 rounded-3xl p-6 sm:p-8 flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 shadow-xl">
+        <div class="bg-white border-2 border-zinc-200 hover:border-zinc-900 rounded-3xl p-8 flex flex-col justify-between transition-all duration-200 hover:shadow-xl group">
             <div>
-                <div class="w-14 h-14 rounded-2xl bg-emerald-950 border border-emerald-800 text-emerald-400 flex items-center justify-center text-2xl font-black mb-6">
+                <div class="w-16 h-16 rounded-2xl bg-zinc-900 text-white flex items-center justify-center text-3xl font-black mb-6">
                     1
                 </div>
-                <h2 class="text-2xl font-bold text-white mb-2">Entrada no Bandejão</h2>
-                <p class="text-slate-400 text-sm leading-relaxed mb-6">
-                    Terminal de catraca com suporte a <strong>duas telas</strong> simultâneas (monitor do funcionário + visor virado para o estudante), leitura ultra-rápida de QR Code e cobrança instantânea.
+                <h2 class="text-2xl font-black text-zinc-950 mb-3">Entrada no Bandejão</h2>
+                <p class="text-zinc-600 text-base leading-relaxed mb-8">
+                    Operação em duas telas simultâneas com leitura de QR Code, tela do estudante de alto impacto e débito imediato.
                 </p>
             </div>
-            <a href="{% url 'core:portaria_seletor' %}" class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold rounded-xl text-center transition-colors">
-                Abrir Catraca &rarr;
+            <a href="{% url 'core:portaria_seletor' %}" class="w-full h-16 bg-zinc-900 group-hover:bg-emerald-600 text-white font-black text-base rounded-2xl flex items-center justify-center gap-2 transition-all shadow-md">
+                ABRIR CATRACAS &rarr;
             </a>
         </div>
 
         <!-- Módulo 2 -->
-        <div class="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 rounded-3xl p-6 sm:p-8 flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 shadow-xl">
+        <div class="bg-white border-2 border-zinc-200 hover:border-zinc-900 rounded-3xl p-8 flex flex-col justify-between transition-all duration-200 hover:shadow-xl group">
             <div>
-                <div class="w-14 h-14 rounded-2xl bg-sky-950 border border-sky-800 text-sky-400 flex items-center justify-center text-2xl font-black mb-6">
+                <div class="w-16 h-16 rounded-2xl bg-zinc-900 text-white flex items-center justify-center text-3xl font-black mb-6">
                     2
                 </div>
-                <h2 class="text-2xl font-bold text-white mb-2">Central de Créditos</h2>
-                <p class="text-slate-400 text-sm leading-relaxed mb-6">
-                    Cadastro completo de estudantes com <strong>Webcam</strong> ao vivo, controle de vínculo (Geral, Bolsista, Alojado), emissão de cartões com QR Code e adição de saldo com comprovante.
+                <h2 class="text-2xl font-black text-zinc-950 mb-3">Central de Créditos</h2>
+                <p class="text-zinc-600 text-base leading-relaxed mb-8">
+                    Cadastro de estudantes com foto via Webcam ao vivo, consulta de saldo, recarga com comprovante e impressão de cartões.
                 </p>
             </div>
-            <a href="{% url 'core:central_hub' %}" class="w-full py-3.5 px-4 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl text-center transition-colors">
-                Acessar Central &rarr;
+            <a href="{% url 'core:central_hub' %}" class="w-full h-16 bg-zinc-900 group-hover:bg-sky-600 text-white font-black text-base rounded-2xl flex items-center justify-center gap-2 transition-all shadow-md">
+                ACESSAR CENTRAL &rarr;
             </a>
         </div>
 
         <!-- Módulo 3 -->
-        <div class="bg-slate-900 border border-slate-800 hover:border-emerald-500/50 rounded-3xl p-6 sm:p-8 flex flex-col justify-between transition-all duration-200 hover:-translate-y-1 shadow-xl">
+        <div class="bg-white border-2 border-zinc-200 hover:border-zinc-900 rounded-3xl p-8 flex flex-col justify-between transition-all duration-200 hover:shadow-xl group">
             <div>
-                <div class="w-14 h-14 rounded-2xl bg-purple-950 border border-purple-800 text-purple-400 flex items-center justify-center text-2xl font-black mb-6">
+                <div class="w-16 h-16 rounded-2xl bg-zinc-900 text-white flex items-center justify-center text-3xl font-black mb-6">
                     3
                 </div>
-                <h2 class="text-2xl font-bold text-white mb-2">Administração & BI</h2>
-                <p class="text-slate-400 text-sm leading-relaxed mb-6">
-                    Painel em tempo real, controle de turnos, montagem de cardápio com <strong>cálculo de calorias</strong>, análise aluno a aluno e o <strong>Log Gigante</strong> para análise de dados.
+                <h2 class="text-2xl font-black text-zinc-950 mb-3">Administração & BI</h2>
+                <p class="text-zinc-600 text-base leading-relaxed mb-8">
+                    Painel em tempo real, chaveamento de turnos, montagem de cardápio com calorias, dossiê do estudante e Super Log de dados.
                 </p>
             </div>
-            <a href="{% url 'core:admin_dashboard' %}" class="w-full py-3.5 px-4 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl text-center transition-colors">
-                Painel Administrativo &rarr;
+            <a href="{% url 'core:admin_dashboard' %}" class="w-full h-16 bg-zinc-900 group-hover:bg-purple-600 text-white font-black text-base rounded-2xl flex items-center justify-center gap-2 transition-all shadow-md">
+                PAINEL ADMIN &rarr;
             </a>
         </div>
     </div>

@@ -2,34 +2,46 @@
 
 {% block title %}Análise Aluno a Aluno - Administração Bandex{% endblock %}
 
+{% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
+
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-8">
     <div class="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-3xl font-black text-white tracking-tight">Análise Detalhada Aluno a Aluno</h1>
-            <p class="text-slate-400 text-sm mt-1">Dossiê comportamental de consumo, horários de entrada, trocas e calorias acumuladas.</p>
+            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight">Análise Detalhada Aluno a Aluno</h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Dossiê comportamental de consumo, horários de entrada, trocas e calorias acumuladas.</p>
         </div>
-        <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-xs transition-colors">
-            &larr; Voltar ao Painel
-        </a>
+        <div class="flex items-center gap-3">
+            <button
+                type="button"
+                onclick="alternarTemaAdmin()"
+                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
+            >
+                <span class="dark:hidden">🌙 Modo Escuro</span>
+                <span class="hidden dark:inline">☀️ Modo Claro</span>
+            </button>
+            <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
+                &larr; Voltar ao Painel
+            </a>
+        </div>
     </div>
 
     <!-- Filtros de Busca -->
-    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 mb-8 shadow-xl">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 mb-8 shadow-sm">
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div class="sm:col-span-2">
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Matrícula ou Nome</label>
+                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Matrícula ou Nome</label>
                 <input
                     type="text"
                     name="q"
                     value="{{ q }}"
                     placeholder="Buscar por matrícula exata ou parte do nome..."
-                    class="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm"
+                    class="w-full h-12 px-4 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm"
                 >
             </div>
             <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Categoria</label>
-                <select name="categoria" class="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm">
+                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Categoria</label>
+                <select name="categoria" class="w-full h-12 px-4 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white text-sm">
                     <option value="">Todas as categorias</option>
                     <option value="GERAL" {% if categoria_filtro == 'GERAL' %}selected{% endif %}>Geral (Pagante)</option>
                     <option value="BOLSISTA" {% if categoria_filtro == 'BOLSISTA' %}selected{% endif %}>Bolsista</option>
@@ -37,7 +49,7 @@
                 </select>
             </div>
             <div class="flex items-end">
-                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold rounded-xl text-sm transition-colors">
+                <button type="submit" class="w-full h-12 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-sm transition-colors shadow">
                     Filtrar Alunos
                 </button>
             </div>
@@ -45,61 +57,61 @@
     </div>
 
     <!-- Tabela de Alunos com Acesso ao Dossiê -->
-    <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-sm">
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-sm">
                 <thead>
-                    <tr class="border-b border-slate-800 text-xs font-bold text-slate-400 uppercase tracking-wider bg-slate-950/40">
-                        <th class="py-3 px-6">Foto</th>
-                        <th class="py-3 px-6">Matrícula</th>
-                        <th class="py-3 px-6">Nome Completo</th>
-                        <th class="py-3 px-6">Vínculo</th>
-                        <th class="py-3 px-6">Status</th>
-                        <th class="py-3 px-6">Saldo</th>
-                        <th class="py-3 px-6 text-right">Relatório Completo</th>
+                    <tr class="border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider bg-slate-50 dark:bg-slate-950/40">
+                        <th class="py-4 px-6">Foto</th>
+                        <th class="py-4 px-6">Matrícula</th>
+                        <th class="py-4 px-6">Nome Completo</th>
+                        <th class="py-4 px-6">Vínculo</th>
+                        <th class="py-4 px-6">Status</th>
+                        <th class="py-4 px-6">Saldo</th>
+                        <th class="py-4 px-6 text-right">Relatório Completo</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800">
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                     {% for est in estudantes %}
-                    <tr class="hover:bg-slate-800/40 transition-colors">
-                        <td class="py-3 px-6">
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                        <td class="py-4 px-6">
                             {% if est.foto %}
-                            <img src="{{ est.foto.url }}" class="w-10 h-10 object-cover rounded-xl border border-slate-700">
+                            <img src="{{ est.foto.url }}" class="w-11 h-11 object-cover rounded-xl border border-slate-300 dark:border-slate-700">
                             {% else %}
-                            <div class="w-10 h-10 bg-slate-800 rounded-xl flex items-center justify-center text-slate-500 text-xs font-bold">
+                            <div class="w-11 h-11 bg-slate-200 dark:bg-slate-800 rounded-xl flex items-center justify-center text-slate-500 text-xs font-bold">
                                 S/F
                             </div>
                             {% endif %}
                         </td>
-                        <td class="py-3 px-6 font-mono font-bold text-emerald-400">{{ est.matricula }}</td>
-                        <td class="py-3 px-6 font-semibold text-white">
+                        <td class="py-4 px-6 font-mono font-bold text-emerald-700 dark:text-emerald-400">{{ est.matricula }}</td>
+                        <td class="py-4 px-6 font-semibold text-slate-950 dark:text-white">
                             {{ est.nome_completo }}
-                            <span class="text-xs text-slate-400 block font-normal">{{ est.pronome }}</span>
+                            <span class="text-xs text-slate-500 dark:text-slate-400 block font-normal">{{ est.pronome }}</span>
                         </td>
-                        <td class="py-3 px-6">
-                            <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-800 text-slate-300">
+                        <td class="py-4 px-6">
+                            <span class="px-3 py-1 text-xs rounded-full font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                                 {{ est.get_categoria_display }}
                             </span>
                         </td>
-                        <td class="py-3 px-6">
-                            <span class="px-2.5 py-1 text-xs font-semibold rounded-full
-                                {% if est.status_elegibilidade == 'ATIVO' %}bg-emerald-950 text-emerald-400 border border-emerald-800
-                                {% else %}bg-red-950 text-red-400 border border-red-800{% endif %}">
+                        <td class="py-4 px-6">
+                            <span class="px-3 py-1 text-xs rounded-full font-bold
+                                {% if est.status_elegibilidade == 'ATIVO' %}bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800
+                                {% else %}bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-400 border border-red-300 dark:border-red-800{% endif %}">
                                 {{ est.get_status_elegibilidade_display }}
                             </span>
                         </td>
-                        <td class="py-3 px-6 font-mono font-bold text-white">
+                        <td class="py-4 px-6 font-mono font-bold text-slate-950 dark:text-white">
                             {% if est.is_isento %}Isento{% else %}R$ {{ est.saldo }}{% endif %}
                         </td>
-                        <td class="py-3 px-6 text-right">
-                            <a href="{% url 'core:dossie_aluno' pk=est.pk %}" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black rounded-xl text-xs transition-colors inline-block">
+                        <td class="py-4 px-6 text-right">
+                            <a href="{% url 'core:dossie_aluno' pk=est.pk %}" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors inline-block shadow">
                                 Ver Dossiê &rarr;
                             </a>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7" class="py-12 text-center text-slate-500">
+                        <td colspan="7" class="py-12 text-center text-slate-500 font-bold">
                             Nenhum estudante encontrado com os filtros selecionados.
                         </td>
                     </tr>

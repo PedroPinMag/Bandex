@@ -3,41 +3,49 @@
 {% block title %}Central de Créditos & Perfil - Bandex{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 py-8" x-data="centralCreditos()">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+<div class="max-w-7xl mx-auto px-4 py-10" x-data="centralCreditos()">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6 mb-10 border-b border-zinc-200 pb-6">
         <div>
-            <h1 class="text-3xl font-black text-white tracking-tight">Central de Créditos & Estudantes</h1>
-            <p class="text-slate-400 text-sm mt-1">Cadastro fotográfico com Webcam, recarga com comprovante e gestão de perfis.</p>
+            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 tracking-tight">Central de Créditos & Perfil</h1>
+            <p class="text-zinc-600 text-base mt-1">Cadastro de estudantes com foto via Webcam, consulta e recarga com comprovante.</p>
         </div>
         <div class="flex gap-3">
-            <a href="{% url 'core:estudante_create' %}" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-bold rounded-xl text-sm transition-colors flex items-center gap-2 shadow-lg shadow-emerald-600/20">
-                <span>➕</span> Novo Estudante (Webcam)
+            <a href="{% url 'core:estudante_create' %}" class="h-14 px-8 bg-zinc-900 hover:bg-emerald-600 text-white font-black text-sm rounded-2xl transition-all flex items-center gap-2 shadow-md">
+                <span>➕</span> NOVO ESTUDANTE (WEBCAM)
             </a>
         </div>
     </div>
 
-    <!-- Barra de Busca Rápida e Recarga -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        <!-- Caixa de Busca -->
-        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
-            <h2 class="text-xs uppercase font-bold text-slate-400 tracking-wider mb-3">Buscar Estudante por Matrícula ou Nome</h2>
-            <form method="GET" class="flex gap-3">
-                <input
-                    type="text"
-                    name="q"
-                    value="{{ q }}"
-                    placeholder="Digite a matrícula exata (ex: 00000000001) ou parte do nome..."
-                    class="flex-1 px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-white font-mono placeholder-slate-600 focus:outline-none focus:border-emerald-500"
-                >
-                <button type="submit" class="px-6 py-3 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-sm transition-colors">
-                    Buscar
-                </button>
-            </form>
+    <!-- Barra de Busca Rápida e Recarga Direta -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-10">
+        <!-- Caixa de Busca Ampla -->
+        <div class="lg:col-span-2 bg-white border-2 border-zinc-300 rounded-3xl p-8 shadow-sm flex flex-col justify-between">
+            <div>
+                <h2 class="text-xs uppercase font-black text-zinc-500 tracking-wider mb-3">Buscar Estudante por Matrícula ou Nome</h2>
+                <form method="GET" class="flex flex-col sm:flex-row gap-3">
+                    <input
+                        type="text"
+                        name="q"
+                        value="{{ q }}"
+                        placeholder="Digite a matrícula exata (ex: 00000000001) ou nome..."
+                        class="flex-1 h-16 px-5 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 font-mono text-xl placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
+                    >
+                    <button type="submit" class="h-16 px-10 bg-zinc-900 hover:bg-zinc-800 text-white font-black text-base rounded-2xl transition-colors shrink-0">
+                        BUSCAR
+                    </button>
+                </form>
+            </div>
+            <p class="text-xs text-zinc-500 font-medium mt-4">
+                * A busca por matrícula respeita zeros à esquerda: '1' pesquisa apenas o estudante com matrícula '1'.
+            </p>
         </div>
 
-        <!-- Terminal Rápido de Recarga com Código de Documento -->
-        <div class="bg-slate-900 border border-emerald-800/60 rounded-3xl p-6 shadow-xl">
-            <h2 class="text-xs uppercase font-bold text-emerald-400 tracking-wider mb-3">Recarga Rápida de Saldo</h2>
+        <!-- Terminal de Recarga Direta com Botão Grande -->
+        <div class="bg-white border-2 border-emerald-600 rounded-3xl p-8 shadow-sm">
+            <h2 class="text-xs uppercase font-black text-emerald-800 tracking-wider mb-4 flex items-center justify-between">
+                <span>Recarga Rápida de Saldo</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full">Exige Comprovante</span>
+            </h2>
             <form @submit.prevent="submeterRecarga" class="space-y-3">
                 <div>
                     <input
@@ -45,7 +53,7 @@
                         x-model="recarga.matricula"
                         placeholder="Matrícula exata..."
                         required
-                        class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm font-mono placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                        class="w-full h-12 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 font-mono font-bold text-base placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
                     >
                 </div>
                 <div class="grid grid-cols-2 gap-2">
@@ -56,98 +64,98 @@
                         x-model="recarga.valor"
                         placeholder="Valor R$..."
                         required
-                        class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                        class="w-full h-12 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 font-bold text-base placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
                     >
                     <input
                         type="text"
                         x-model="recarga.codigo_documento"
-                        placeholder="Cód. Documento (GRU/PIX)..."
+                        placeholder="Cód. Documento (GRU)..."
                         required
-                        class="w-full px-3.5 py-2 bg-slate-950 border border-slate-700 rounded-xl text-white text-sm placeholder-slate-600 focus:outline-none focus:border-emerald-500"
+                        class="w-full h-12 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 font-bold text-sm placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
                     >
                 </div>
                 <button
                     type="submit"
                     :disabled="carregando"
-                    class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-slate-950 font-bold rounded-xl text-sm transition-colors"
+                    class="w-full h-14 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black text-base rounded-2xl transition-all shadow-md mt-2"
                 >
-                    <span x-show="!carregando">Confirmar Recarga</span>
+                    <span x-show="!carregando">CONFIRMAR RECARGA</span>
                     <span x-show="carregando">Processando...</span>
                 </button>
             </form>
 
-            <div x-show="mensagemSucesso" class="mt-3 p-3 bg-emerald-950/80 border border-emerald-700 text-emerald-300 rounded-xl text-xs" x-text="mensagemSucesso"></div>
-            <div x-show="mensagemErro" class="mt-3 p-3 bg-red-950/80 border border-red-700 text-red-300 rounded-xl text-xs" x-text="mensagemErro"></div>
+            <div x-show="mensagemSucesso" class="mt-4 p-3 bg-emerald-50 border-2 border-emerald-400 text-emerald-900 rounded-2xl text-xs font-bold" x-text="mensagemSucesso"></div>
+            <div x-show="mensagemErro" class="mt-4 p-3 bg-red-50 border-2 border-red-400 text-red-900 rounded-2xl text-xs font-bold" x-text="mensagemErro"></div>
         </div>
     </div>
 
-    <!-- Tabela de Estudantes -->
-    <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
-        <div class="px-6 py-4 border-b border-slate-800 flex justify-between items-center">
-            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Estudantes Cadastrados</h3>
-            <span class="text-xs text-slate-400">{{ estudantes|length }} resultados</span>
+    <!-- Tabela de Estudantes em Fundo Branco Limpo -->
+    <div class="bg-white border-2 border-zinc-200 rounded-3xl overflow-hidden shadow-sm">
+        <div class="px-8 py-5 border-b border-zinc-200 flex justify-between items-center bg-zinc-50">
+            <h3 class="text-xs font-black text-zinc-700 uppercase tracking-wider">Estudantes Cadastrados</h3>
+            <span class="text-xs font-bold text-zinc-500">{{ estudantes|length }} registros</span>
         </div>
         <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full text-left border-collapse text-sm">
                 <thead>
-                    <tr class="border-b border-slate-800 text-xs font-bold text-slate-400 uppercase tracking-wider bg-slate-950/40">
-                        <th class="py-3 px-6">Foto</th>
-                        <th class="py-3 px-6">Matrícula</th>
-                        <th class="py-3 px-6">Nome Completo</th>
-                        <th class="py-3 px-6">Categoria</th>
-                        <th class="py-3 px-6">Elegibilidade</th>
-                        <th class="py-3 px-6">Saldo</th>
-                        <th class="py-3 px-6 text-right">Ações</th>
+                    <tr class="border-b border-zinc-200 text-xs font-black text-zinc-500 uppercase tracking-wider bg-white">
+                        <th class="py-4 px-6">Foto</th>
+                        <th class="py-4 px-6">Matrícula</th>
+                        <th class="py-4 px-6">Nome Completo</th>
+                        <th class="py-4 px-6">Categoria</th>
+                        <th class="py-4 px-6">Elegibilidade</th>
+                        <th class="py-4 px-6">Saldo</th>
+                        <th class="py-4 px-6 text-right">Ações</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-800 text-sm">
+                <tbody class="divide-y divide-zinc-200">
                     {% for est in estudantes %}
-                    <tr class="hover:bg-slate-800/40 transition-colors">
-                        <td class="py-3 px-6">
+                    <tr class="hover:bg-zinc-50 transition-colors">
+                        <td class="py-4 px-6">
                             {% if est.foto %}
-                            <img src="{{ est.foto.url }}" class="w-10 h-10 object-cover rounded-lg border border-slate-700">
+                            <img src="{{ est.foto.url }}" class="w-12 h-12 object-cover rounded-xl border border-zinc-300">
                             {% else %}
-                            <div class="w-10 h-10 bg-slate-800 rounded-lg flex items-center justify-center text-slate-500 font-bold text-xs">
+                            <div class="w-12 h-12 bg-zinc-200 rounded-xl flex items-center justify-center text-zinc-600 font-bold text-xs">
                                 S/F
                             </div>
                             {% endif %}
                         </td>
-                        <td class="py-3 px-6 font-mono font-bold text-emerald-400">{{ est.matricula }}</td>
-                        <td class="py-3 px-6 font-semibold text-white">
+                        <td class="py-4 px-6 font-mono font-black text-base text-zinc-950">{{ est.matricula }}</td>
+                        <td class="py-4 px-6 font-bold text-zinc-950">
                             {{ est.nome_completo }}
-                            <span class="text-xs text-slate-400 block font-normal">Pronome: {{ est.pronome }}</span>
+                            <span class="text-xs text-zinc-500 block font-normal">Pronome: {{ est.pronome }}</span>
                         </td>
-                        <td class="py-3 px-6">
-                            <span class="px-2.5 py-1 text-xs rounded-full font-semibold
-                                {% if est.categoria == 'BOLSISTA' %}bg-sky-950 text-sky-400 border border-sky-800
-                                {% elif est.categoria == 'ALOJADO' %}bg-purple-950 text-purple-400 border border-purple-800
-                                {% else %}bg-slate-800 text-slate-300{% endif %}">
+                        <td class="py-4 px-6">
+                            <span class="px-3 py-1 text-xs rounded-full font-bold
+                                {% if est.categoria == 'BOLSISTA' %}bg-sky-100 text-sky-800
+                                {% elif est.categoria == 'ALOJADO' %}bg-purple-100 text-purple-800
+                                {% else %}bg-zinc-100 text-zinc-800{% endif %}">
                                 {{ est.get_categoria_display }}
                             </span>
                         </td>
-                        <td class="py-3 px-6">
-                            <span class="px-2.5 py-1 text-xs rounded-full font-semibold
-                                {% if est.status_elegibilidade == 'ATIVO' %}bg-emerald-950 text-emerald-400 border border-emerald-800
-                                {% else %}bg-red-950 text-red-400 border border-red-800{% endif %}">
+                        <td class="py-4 px-6">
+                            <span class="px-3 py-1 text-xs rounded-full font-bold
+                                {% if est.status_elegibilidade == 'ATIVO' %}bg-emerald-100 text-emerald-800
+                                {% else %}bg-red-100 text-red-800{% endif %}">
                                 {{ est.get_status_elegibilidade_display }}
                             </span>
                         </td>
-                        <td class="py-3 px-6 font-mono font-bold {% if est.is_isento %}text-slate-400{% else %}text-white{% endif %}">
+                        <td class="py-4 px-6 font-mono font-black text-base text-zinc-950">
                             {% if est.is_isento %}Isento (R$ 0,00){% else %}R$ {{ est.saldo }}{% endif %}
                         </td>
-                        <td class="py-3 px-6 text-right space-x-2">
-                            <a href="{% url 'core:cartao_qr' pk=est.pk %}" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-bold rounded-lg text-slate-200 transition-colors inline-block">
+                        <td class="py-4 px-6 text-right space-x-2">
+                            <a href="{% url 'core:cartao_qr' pk=est.pk %}" class="h-10 px-4 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold rounded-xl transition-colors inline-flex items-center">
                                 Cartão QR
                             </a>
-                            <a href="{% url 'core:estudante_update' pk=est.pk %}" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-bold rounded-lg text-slate-200 transition-colors inline-block">
+                            <a href="{% url 'core:estudante_update' pk=est.pk %}" class="h-10 px-4 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center">
                                 Editar
                             </a>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7" class="py-12 text-center text-slate-500">
-                            Nenhum estudante encontrado. Cadastre o primeiro estudante clicando em "Novo Estudante".
+                        <td colspan="7" class="py-16 text-center text-zinc-500 font-bold">
+                            Nenhum estudante encontrado. Cadastre um novo estudante no botão superior.
                         </td>
                     </tr>
                     {% endfor %}

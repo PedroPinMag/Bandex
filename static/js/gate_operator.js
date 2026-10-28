@@ -1,5 +1,5 @@
 /**
- * Gate Operator Logic (Tela 1 - Operador da Catraca)
+ * Gate Operator Logic (Tela 1 - Operador da Catraca) - Tema Claro Minimalista
  */
 document.addEventListener("DOMContentLoaded", () => {
     const pontoCodigo = window.BANDEX_PONTO_CODIGO;
@@ -19,12 +19,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if (event.data && event.data.tipo === "PONG") {
             if (monitorStatus) {
                 monitorStatus.textContent = "Conectado";
-                monitorStatus.className = "px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800";
+                monitorStatus.className = "text-emerald-700 font-bold";
             }
         }
     };
 
-    // Mantém o input de leitura de QR Code focado permanentemente
+    // Mantém o input de leitura focado permanentemente
     function focarInput() {
         if (qrInput && document.activeElement !== qrInput) {
             qrInput.focus();
@@ -93,23 +93,23 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!resultContainer) return;
 
         const liberado = data.acesso_liberado;
-        const bgCor = liberado ? "bg-emerald-950/80 border-emerald-600" : "bg-red-950/80 border-red-600";
-        const badgeCor = liberado ? "bg-emerald-500 text-slate-950" : "bg-red-500 text-white";
-        const badgeTexto = liberado ? "LIBERAR CATRACA" : "ACESSO IMPEDIDO";
+        const molduraCor = liberado ? "border-emerald-600 bg-emerald-50/40" : "border-red-600 bg-red-50/40";
+        const badgeCor = liberado ? "bg-emerald-600 text-white" : "bg-red-600 text-white";
+        const badgeTexto = liberado ? "ACESSO LIBERADO" : "ACESSO BLOQUEADO";
 
-        let fotoHtml = `<div class="w-28 h-28 rounded-xl bg-slate-800 flex items-center justify-center text-slate-500 text-3xl font-bold border border-slate-700">?</div>`;
+        let fotoHtml = `<div class="w-32 h-32 rounded-2xl bg-zinc-200 flex items-center justify-center text-zinc-500 text-3xl font-bold border border-zinc-300 shrink-0">?</div>`;
         if (data.estudante && data.estudante.foto_url) {
-            fotoHtml = `<img src="${data.estudante.foto_url}" class="w-28 h-28 object-cover rounded-xl border border-slate-700 shadow-md">`;
+            fotoHtml = `<img src="${data.estudante.foto_url}" class="w-32 h-32 object-cover rounded-2xl border-2 border-zinc-300 shadow-md shrink-0">`;
         }
 
-        let alunoInfo = `<p class="text-slate-400">Estudante não identificado</p>`;
+        let alunoInfo = `<p class="text-zinc-600 font-bold text-lg">Estudante não identificado</p>`;
         if (data.estudante && data.estudante.nome_completo) {
             alunoInfo = `
-                <h3 class="text-xl font-bold text-white">${data.estudante.nome_completo} <span class="text-sm font-normal text-slate-400">(${data.estudante.pronome || "Não informado"})</span></h3>
-                <p class="font-mono text-emerald-400 text-base mt-0.5">Matrícula: <strong>${data.estudante.matricula}</strong></p>
+                <h3 class="text-2xl font-black text-zinc-950">${data.estudante.nome_completo} <span class="text-sm font-normal text-zinc-500">(${data.estudante.pronome || "Não informado"})</span></h3>
+                <p class="font-mono text-zinc-900 text-lg mt-1">Matrícula: <strong class="font-black text-emerald-800 text-xl">${data.estudante.matricula}</strong></p>
                 <div class="flex gap-2 mt-2">
-                    <span class="px-2 py-0.5 text-xs rounded bg-slate-800 text-slate-300 font-medium">${data.estudante.categoria_display || data.estudante.categoria}</span>
-                    <span class="px-2 py-0.5 text-xs rounded bg-slate-800 text-slate-300 font-medium">${data.estudante.status_elegibilidade_display || data.estudante.status_elegibilidade}</span>
+                    <span class="px-3 py-1 text-xs rounded-lg bg-white border border-zinc-300 font-bold text-zinc-800">${data.estudante.categoria_display || data.estudante.categoria}</span>
+                    <span class="px-3 py-1 text-xs rounded-lg bg-white border border-zinc-300 font-bold text-zinc-800">${data.estudante.status_elegibilidade_display || data.estudante.status_elegibilidade}</span>
                 </div>
             `;
         }
@@ -118,14 +118,14 @@ document.addEventListener("DOMContentLoaded", () => {
         if (data.financeiro) {
             const deb = data.financeiro.isento ? "ISENTO (R$ 0,00)" : `R$ ${data.financeiro.valor_debitado}`;
             financeiroInfo = `
-                <div class="grid grid-cols-2 gap-3 mt-4 pt-3 border-t border-slate-800 text-sm">
-                    <div>
-                        <span class="text-slate-400 block text-xs">Valor Cobrado</span>
-                        <span class="font-bold text-white text-base">${deb}</span>
+                <div class="grid grid-cols-2 gap-4 mt-6 pt-4 border-t-2 border-zinc-200 text-sm">
+                    <div class="bg-white p-3 rounded-xl border border-zinc-200 shadow-sm">
+                        <span class="text-zinc-500 block text-xs font-bold uppercase">Valor Cobrado</span>
+                        <span class="font-black text-zinc-950 text-xl">${deb}</span>
                     </div>
-                    <div>
-                        <span class="text-slate-400 block text-xs">Saldo Restante</span>
-                        <span class="font-bold ${data.financeiro.isento ? "text-slate-400" : "text-emerald-400"} text-base">
+                    <div class="bg-white p-3 rounded-xl border border-zinc-200 shadow-sm">
+                        <span class="text-zinc-500 block text-xs font-bold uppercase">Saldo Atualizado</span>
+                        <span class="font-black ${data.financeiro.isento ? "text-zinc-500" : "text-emerald-700"} text-xl">
                             ${data.financeiro.saldo_atual ? `R$ ${data.financeiro.saldo_atual}` : "N/A"}
                         </span>
                     </div>
@@ -134,20 +134,20 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         resultContainer.innerHTML = `
-            <div class="p-6 rounded-2xl border-2 ${bgCor} transition-all duration-200">
-                <div class="flex items-center justify-between mb-4">
-                    <span class="px-4 py-1.5 rounded-lg text-sm font-black tracking-wide ${badgeCor}">${badgeTexto}</span>
-                    <span class="text-xs font-mono text-slate-400">${data.horario_formatado || ""}</span>
+            <div class="p-8 rounded-3xl border-4 ${molduraCor} transition-all duration-200 shadow-lg">
+                <div class="flex items-center justify-between mb-6">
+                    <span class="px-5 py-2 rounded-xl text-base font-black tracking-wide ${badgeCor}">${badgeTexto}</span>
+                    <span class="text-sm font-mono font-bold text-zinc-500">${data.horario_formatado || ""}</span>
                 </div>
-                <div class="flex gap-4 items-start">
+                <div class="flex flex-col sm:flex-row gap-6 items-start">
                     ${fotoHtml}
                     <div class="flex-1">
                         ${alunoInfo}
                     </div>
                 </div>
-                <div class="mt-4 p-3 rounded-lg bg-slate-900/90 text-sm">
-                    <p class="font-medium ${liberado ? "text-emerald-300" : "text-red-300"}">${data.mensagem}</p>
-                    ${data.foi_refeicao_troca ? `<p class="text-xs text-amber-300 mt-1 font-semibold">⚠️ REFEIÇÃO DE TROCA REGISTRADA (2ª ENTRADA)</p>` : ""}
+                <div class="mt-6 p-4 rounded-2xl bg-white border border-zinc-200 shadow-sm text-base">
+                    <p class="font-black ${liberado ? "text-emerald-800" : "text-red-800"}">${data.mensagem}</p>
+                    ${data.foi_refeicao_troca ? `<p class="text-xs text-amber-800 mt-2 font-black uppercase">⚠️ REFEIÇÃO DE TROCA REGISTRADA (2ª ENTRADA NO TURNO)</p>` : ""}
                 </div>
                 ${financeiroInfo}
             </div>
@@ -158,27 +158,25 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!historyList) return;
         const liberado = data.acesso_liberado;
         const icon = liberado ? "✓" : "✗";
-        const colorClass = liberado ? "text-emerald-400 border-emerald-900" : "text-red-400 border-red-900";
+        const colorClass = liberado ? "text-emerald-700 bg-emerald-50 border-emerald-300" : "text-red-700 bg-red-50 border-red-300";
         const mat = (data.estudante && data.estudante.matricula) || data.matricula_lida || "???";
 
         const item = document.createElement("li");
-        item.className = `p-3 bg-slate-900/60 border ${colorClass} rounded-xl text-xs flex justify-between items-center`;
+        item.className = `p-3.5 border-2 ${colorClass} rounded-2xl text-xs flex justify-between items-center font-semibold`;
         item.innerHTML = `
-            <div class="flex items-center gap-2">
-                <span class="font-bold text-sm">${icon}</span>
-                <span class="font-mono font-bold text-white">${mat}</span>
+            <div class="flex items-center gap-2.5">
+                <span class="font-black text-base">${icon}</span>
+                <span class="font-mono font-black text-sm text-zinc-900">${mat}</span>
             </div>
-            <span class="text-slate-400 font-mono">${data.horario_formatado || ""}</span>
+            <span class="text-zinc-600 font-mono text-xs">${data.horario_formatado || ""}</span>
         `;
         historyList.prepend(item);
 
-        // Limita a 10 itens
         while (historyList.children.length > 10) {
             historyList.removeChild(historyList.lastChild);
         }
     }
 
-    // Botão para abrir o monitor do aluno
     const btnOpenMonitor = document.getElementById("btn-open-monitor");
     if (btnOpenMonitor) {
         btnOpenMonitor.addEventListener("click", () => {

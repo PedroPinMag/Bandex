@@ -1,58 +1,58 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="pt-BR" class="h-full bg-slate-950 text-white">
+<html lang="pt-BR" class="h-full bg-white text-zinc-950">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Visor do Estudante - {{ ponto.nome }} | Bandex</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@700;900&display=swap');
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
         .font-mono { font-family: 'JetBrains Mono', monospace; }
     </style>
 </head>
-<body class="h-full w-full overflow-hidden select-none bg-slate-950 text-white">
-    <!-- Tela de Espera (Idle State) -->
-    <div id="screen-idle" class="h-full w-full flex flex-col justify-between p-10 md:p-16">
+<body class="h-full w-full overflow-hidden select-none bg-white text-zinc-950">
+    <!-- Tela de Espera Minimalista Branca (Idle State) -->
+    <div id="screen-idle" class="h-full w-full flex flex-col justify-between p-12 md:p-20 bg-white">
         <!-- Topo: Identificação e Refeição Ativa -->
         <div class="flex justify-between items-start">
             <div>
-                <span class="text-emerald-400 font-mono text-sm tracking-widest font-bold uppercase block mb-1">
+                <span class="text-zinc-500 font-mono text-sm tracking-widest font-black uppercase block mb-1">
                     RU &bull; {{ ponto.nome }}
                 </span>
-                <h1 class="text-3xl md:text-5xl font-black text-white tracking-tight">
+                <h1 class="text-3xl md:text-5xl font-black text-zinc-950 tracking-tight">
                     {% if turno_ativo == 'CAFE' %}CAFÉ DA MANHÃ (R$ 0,70)
                     {% elif turno_ativo == 'ALMOCO' %}ALMOÇO (R$ 1,45)
                     {% elif turno_ativo == 'JANTAR' %}JANTAR (R$ 1,45)
-                    {% else %}<span class="text-red-500">CATRACA BLOQUEADA / FECHADO</span>{% endif %}
+                    {% else %}<span class="text-red-600">CATRACA BLOQUEADA / FECHADO</span>{% endif %}
                 </h1>
             </div>
 
             {% if cardapio %}
-            <div class="bg-slate-900 border border-slate-800 px-6 py-4 rounded-3xl text-right">
-                <span class="text-slate-400 text-xs uppercase tracking-wider block">Calorias da Refeição</span>
-                <span class="text-3xl font-black text-emerald-400">{{ cardapio.calorias_totais }} <span class="text-sm font-normal text-slate-400">kcal</span></span>
+            <div class="bg-zinc-100 border-2 border-zinc-300 px-8 py-5 rounded-3xl text-right">
+                <span class="text-zinc-500 text-xs font-black uppercase tracking-wider block">Calorias da Refeição</span>
+                <span class="text-4xl font-black text-zinc-950">{{ cardapio.calorias_totais }} <span class="text-base font-bold text-zinc-500">kcal</span></span>
             </div>
             {% endif %}
         </div>
 
-        <!-- Centro: Instrução Gigante com Pulso Suave -->
+        <!-- Centro: Instrução Monumental com Ícone Limpo -->
         <div class="text-center my-auto">
-            <div class="w-32 h-32 md:w-44 md:h-44 mx-auto mb-8 rounded-full bg-emerald-950/60 border-2 border-emerald-500/40 flex items-center justify-center text-5xl md:text-7xl animate-pulse shadow-2xl shadow-emerald-500/10">
-                📲
+            <div class="w-40 h-40 md:w-52 md:h-52 mx-auto mb-10 rounded-full bg-zinc-100 border-4 border-zinc-900 flex items-center justify-center text-6xl md:text-8xl shadow-sm">
+                💳
             </div>
-            <h2 class="text-4xl md:text-7xl font-black tracking-tight text-white mb-4">
-                APROXIME O QR CODE
+            <h2 class="text-5xl md:text-8xl font-black tracking-tight text-zinc-950 mb-6">
+                APROXIME O SEU CARTÃO
             </h2>
-            <p class="text-xl md:text-3xl text-slate-400 font-medium max-w-2xl mx-auto">
-                Posicione o QR Code do seu cartão sob o leitor óptico
+            <p class="text-2xl md:text-4xl text-zinc-600 font-bold max-w-3xl mx-auto">
+                Posicione o QR Code sob o leitor óptico
             </p>
         </div>
 
         <!-- Rodapé -->
-        <div class="text-center text-slate-600 text-xs md:text-sm font-medium">
-            Bandex &bull; Sistema Integrado de Controle de Entrada &bull; Pressione F11 para Tela Cheia
+        <div class="text-center text-zinc-400 text-sm font-semibold tracking-wide">
+            Restaurante Universitário &bull; Pressione F11 para Tela Cheia
         </div>
     </div>
 

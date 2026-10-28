@@ -4,49 +4,47 @@
 {% block title %}Operador - {{ ponto.nome }} | Bandex{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 py-6">
-    <!-- Barra Superior de Controle do Ponto -->
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-            <span class="w-3.5 h-3.5 rounded-full {% if turno_ativo %}bg-emerald-400 animate-pulse{% else %}bg-red-500{% endif %}"></span>
+<div class="max-w-7xl mx-auto px-4 py-8">
+    <!-- Barra Superior de Controle com Fundo Branco Limpo -->
+    <div class="bg-white border-2 border-zinc-200 rounded-3xl p-6 mb-8 flex flex-wrap items-center justify-between gap-6 shadow-sm">
+        <div class="flex items-center gap-4">
+            <span class="w-4 h-4 rounded-full {% if turno_ativo %}bg-emerald-500 animate-pulse{% else %}bg-red-500{% endif %} shrink-0"></span>
             <div>
-                <h1 class="text-lg font-black text-white tracking-tight flex items-center gap-2">
+                <h1 class="text-2xl font-black text-zinc-950 tracking-tight flex items-center gap-3">
                     {{ ponto.nome }}
-                    <span class="text-xs font-mono font-normal text-slate-400">({{ ponto.codigo }})</span>
+                    <span class="text-xs font-mono font-black px-2.5 py-1 rounded-md bg-zinc-100 text-zinc-800 border border-zinc-300">{{ ponto.codigo }}</span>
                 </h1>
-                <p class="text-xs text-slate-400">
+                <p class="text-sm text-zinc-600 font-semibold mt-0.5">
                     Turno:
-                    {% if turno_ativo == 'CAFE' %}<strong class="text-emerald-400 font-bold">Café da Manhã (R$ 0,70)</strong>
-                    {% elif turno_ativo == 'ALMOCO' %}<strong class="text-emerald-400 font-bold">Almoço (R$ 1,45)</strong>
-                    {% elif turno_ativo == 'JANTAR' %}<strong class="text-emerald-400 font-bold">Jantar (R$ 1,45)</strong>
-                    {% else %}<strong class="text-red-400 font-bold">FECHADO / BLOQUEADO</strong>{% endif %}
+                    {% if turno_ativo == 'CAFE' %}<strong class="text-emerald-700">Café da Manhã (R$ 0,70)</strong>
+                    {% elif turno_ativo == 'ALMOCO' %}<strong class="text-emerald-700">Almoço (R$ 1,45)</strong>
+                    {% elif turno_ativo == 'JANTAR' %}<strong class="text-emerald-700">Jantar (R$ 1,45)</strong>
+                    {% else %}<strong class="text-red-700">Fechado / Bloqueado</strong>{% endif %}
                 </p>
             </div>
         </div>
 
-        <div class="flex items-center gap-3">
-            <div class="flex items-center gap-2 text-xs">
-                <span class="text-slate-400">Monitor Aluno:</span>
-                <span id="monitor-status" class="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-800 text-slate-400 border border-slate-700">
-                    Aguardando...
-                </span>
+        <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2 text-xs font-bold text-zinc-600 bg-zinc-100 px-3 py-1.5 rounded-xl border border-zinc-200">
+                <span>Monitor Estudante:</span>
+                <span id="monitor-status" class="text-zinc-500">Aguardando...</span>
             </div>
-            <button id="btn-open-monitor" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow">
-                <span>🖥️</span> Abrir 2ª Tela (Monitor do Aluno)
+            <button id="btn-open-monitor" class="h-12 px-6 bg-zinc-900 hover:bg-zinc-800 text-white rounded-2xl text-xs font-black tracking-wide transition-all shadow flex items-center gap-2">
+                <span>🖥️</span> ABRIR 2ª TELA (ESTUDANTE)
             </button>
         </div>
     </div>
 
-    <!-- Grade Principal: Leitura + Painel de Decisão + Histórico Lateral -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <!-- Grade Principal: Leitura Gigante + Painel de Decisão + Histórico Lateral -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <!-- Coluna da Esquerda / Centro: Campo de Leitura e Resultado -->
-        <div class="lg:col-span-2 space-y-6">
-            <!-- Caixa de Leitura Rápida -->
-            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl">
-                <label for="qr-input" class="block text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">
-                    Leitor de Cartão / Entrada de Matrícula (Foco Automático Permanente)
+        <div class="lg:col-span-2 space-y-8">
+            <!-- Caixa de Leitura Rápida Gigante -->
+            <div class="bg-white border-2 border-zinc-300 rounded-3xl p-8 shadow-sm">
+                <label for="qr-input" class="block text-xs uppercase font-black text-zinc-500 tracking-wider mb-3">
+                    Leitura de Cartão / Entrada de Matrícula (Foco Permanente)
                 </label>
-                <form id="qr-form" class="relative">
+                <form id="qr-form" class="flex flex-col sm:flex-row gap-3">
                     <input
                         type="text"
                         id="qr-input"
@@ -54,41 +52,41 @@
                         inputmode="numeric"
                         autofocus
                         autocomplete="off"
-                        placeholder="Aproxime o QR Code ou digite a matrícula (ex: 00000000001)..."
-                        class="w-full text-2xl font-mono font-bold tracking-wider py-4 pl-5 pr-32 bg-slate-950 border-2 border-emerald-500/50 rounded-2xl text-white placeholder-slate-600 focus:outline-none focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/20 shadow-inner"
+                        placeholder="Aproxime o cartão ou digite..."
+                        class="flex-1 h-20 text-3xl font-mono font-black tracking-wider px-6 bg-white border-2 border-zinc-900 rounded-2xl text-zinc-950 placeholder-zinc-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/30"
                     >
                     <button
                         type="submit"
-                        class="absolute right-2 top-2 bottom-2 px-6 bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black rounded-xl text-sm transition-all"
+                        class="h-20 px-10 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-lg rounded-2xl transition-all shadow-md shrink-0 flex items-center justify-center"
                     >
-                        VALIDAR
+                        VALIDAR ENTRADA
                     </button>
                 </form>
-                <p class="text-xs text-slate-500 mt-3 flex items-center justify-between">
-                    <span>* Zeros à esquerda são significativos: "1" é rigorosamente diferente de "00000000001".</span>
-                    <span class="text-emerald-400/80 font-mono">Pressione Enter</span>
-                </p>
+                <div class="flex justify-between items-center text-xs font-semibold text-zinc-500 mt-3">
+                    <span>* Zeros à esquerda são preservados: "1" é rigorosamente diferente de "00000000001".</span>
+                    <span class="text-zinc-700 font-mono">Pressione Enter</span>
+                </div>
             </div>
 
-            <!-- Painel de Decisão em Destaque -->
+            <!-- Painel de Decisão em Destaque Minimalista -->
             <div id="operator-result">
-                <div class="p-12 text-center bg-slate-900/50 border border-slate-800/80 rounded-3xl text-slate-500">
-                    <div class="w-16 h-16 rounded-full bg-slate-800/80 mx-auto flex items-center justify-center text-2xl mb-3">
+                <div class="p-16 text-center bg-zinc-50 border-2 border-dashed border-zinc-300 rounded-3xl text-zinc-500">
+                    <div class="w-20 h-20 rounded-full bg-zinc-200 mx-auto flex items-center justify-center text-3xl mb-4">
                         📷
                     </div>
-                    <p class="font-bold text-base text-slate-400">Aguardando leitura do cartão do estudante...</p>
-                    <p class="text-xs text-slate-500 mt-1">O resultado e a autorização da catraca aparecerão aqui e na 2ª tela simultaneamente.</p>
+                    <p class="font-black text-lg text-zinc-700">Aguardando aproximação do cartão do estudante...</p>
+                    <p class="text-xs text-zinc-500 mt-1">O resultado de autorização e foto aparecerão instantaneamente aqui e na tela do estudante.</p>
                 </div>
             </div>
         </div>
 
         <!-- Coluna da Direita: Últimas Leituras da Catraca -->
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 flex flex-col h-full shadow-xl">
-            <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider mb-4 flex items-center justify-between">
+        <div class="bg-white border-2 border-zinc-200 rounded-3xl p-6 flex flex-col h-full shadow-sm">
+            <h2 class="text-xs font-black text-zinc-500 uppercase tracking-wider mb-4 flex items-center justify-between">
                 <span>Últimas Leituras Desta Catraca</span>
-                <span class="text-xs font-mono text-slate-500">Tempo Real</span>
+                <span class="font-mono text-zinc-400">Tempo Real</span>
             </h2>
-            <ul id="history-list" class="space-y-2 flex-1 overflow-y-auto max-h-[500px]">
+            <ul id="history-list" class="space-y-2 flex-1 overflow-y-auto max-h-[550px]">
                 <!-- Inserido dinamicamente via gate_operator.js -->
             </ul>
         </div>
