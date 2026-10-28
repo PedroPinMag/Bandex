@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse_lazy
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.csrf import csrf_exempt
@@ -82,6 +83,7 @@ class CartaoQRCodeView(PermissaoCentralMixin, DetailView):
         context = super().get_context_data(**kwargs)
         estudante = self.object
         context["qr_base64"] = CreditService.gerar_qrcode_cartao_base64(estudante.matricula)
+        context["data_emissao"] = timezone.localtime(timezone.now()).strftime("%d/%m/%Y às %H:%M")
         return context
 
 

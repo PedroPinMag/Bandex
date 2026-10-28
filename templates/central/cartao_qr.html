@@ -1,62 +1,190 @@
 {% extends "base.html" %}
 
-{% block title %}Cartão do Estudante - {{ estudante.matricula }} | Bandex{% endblock %}
+{% block title %}Carteirinha Térmica (80mm) - {{ estudante.matricula }} | Bandex{% endblock %}
 
 {% block content %}
-<div class="max-w-2xl mx-auto px-4 py-12">
-    <div class="mb-8 flex justify-between items-center no-print">
-        <a href="{% url 'core:central_hub' %}" class="text-sm font-bold text-zinc-600 hover:text-zinc-950">&larr; Voltar à Central</a>
-        <button onclick="window.print()" class="h-12 px-6 bg-zinc-900 hover:bg-zinc-800 text-white font-black rounded-2xl text-xs flex items-center gap-2 shadow transition-all">
-            <span>🖨️</span> IMPRIMIR CARTÃO
-        </button>
+<div class="max-w-xl mx-auto px-4 py-8">
+    <!-- Barra de Controle Não Impressa -->
+    <div class="mb-6 flex flex-col sm:flex-row justify-between items-center gap-4 no-print bg-zinc-50 border border-zinc-200 p-4 rounded-2xl">
+        <a href="{% url 'core:central_hub' %}" class="h-11 px-4 bg-white border border-zinc-300 hover:bg-zinc-100 text-zinc-800 font-bold rounded-xl text-xs flex items-center gap-2 transition-all shadow-sm">
+            &larr; Voltar à Central
+        </a>
+        <div class="flex items-center gap-2">
+            <button onclick="window.print()" class="h-11 px-6 bg-zinc-950 hover:bg-zinc-800 text-white font-black rounded-xl text-xs flex items-center gap-2 shadow-md hover:shadow-lg transition-all active:scale-95">
+                <span>🖨️</span> IMPRIMIR CARTEIRINHA TÉRMICA (80mm)
+            </button>
+        </div>
     </div>
 
-    <!-- Crachá / Cartão para Impressão Minimalista Branco -->
-    <div class="bg-white text-zinc-950 rounded-3xl p-10 shadow-lg border-2 border-zinc-300 flex flex-col items-center text-center relative overflow-hidden print:shadow-none print:border print:m-0 print:p-6">
-        <!-- Tarja Superior -->
-        <div class="w-full bg-zinc-900 py-3.5 -mt-10 -mx-10 px-10 mb-8 text-white flex justify-between items-center">
-            <span class="font-black text-xs tracking-widest uppercase">RESTAURANTE UNIVERSITÁRIO &bull; BANDEX</span>
-            <span class="text-xs font-bold px-3 py-1 bg-white/10 rounded-full">{{ estudante.get_categoria_display }}</span>
-        </div>
+    <div class="no-print text-center text-xs text-zinc-500 mb-6 font-medium">
+        <span>ℹ️ Formato calibrado para bobina contínua de 80mm (ESC/POS). Ao imprimir, selecione o tamanho de papel de 80mm na sua impressora térmica.</span>
+    </div>
 
-        <!-- Foto e QR Code -->
-        <div class="flex flex-col sm:flex-row items-center gap-8 my-4">
-            <div class="w-40 h-40 rounded-2xl overflow-hidden border-2 border-zinc-300 shadow-sm bg-zinc-100 flex items-center justify-center shrink-0">
-                {% if estudante.foto %}
-                <img src="{{ estudante.foto.url }}" class="w-full h-full object-cover">
-                {% else %}
-                <span class="text-zinc-400 text-sm font-bold">Sem Foto</span>
+    <!-- PREVIEW E CONTEÚDO IMPRESSO: Tíquete Térmico 80mm -->
+    <div class="flex justify-center">
+        <div class="ticket-wrapper bg-white text-black p-4 border-2 border-black rounded-xl shadow-lg w-[320px] max-w-[320px] print:w-[72mm] print:max-w-[72mm] print:border-none print:shadow-none print:p-0 print:m-0 flex flex-col items-center text-center font-sans">
+            
+            <!-- Cabeçalho Térmico -->
+            <div class="w-full text-center pb-2">
+                <h1 class="text-2xl font-black tracking-tight text-black uppercase leading-none">BANDEX</h1>
+                <p class="text-[11px] font-extrabold tracking-wider text-black uppercase mt-1">RESTAURANTE UNIVERSITÁRIO</p>
+                <div class="inline-block mt-1 px-2.5 py-0.5 bg-black text-white text-[10px] font-black uppercase tracking-wider rounded">
+                    CARTEIRINHA DO ESTUDANTE
+                </div>
+            </div>
+
+            <!-- Separador Tracejado Térmico -->
+            <div class="w-full border-t-2 border-dashed border-black my-2"></div>
+
+            <!-- Categoria / Tipo -->
+            <div class="w-full py-1">
+                <span class="text-xs font-black uppercase tracking-wide border border-black px-2 py-0.5">
+                    [ {{ estudante.get_categoria_display|upper }} ]
+                </span>
+                {% if estudante.is_isento %}
+                <div class="text-[10px] font-black uppercase text-black mt-1">★ BENEFÍCIO: ISENÇÃO TOTAL ★</div>
                 {% endif %}
             </div>
 
-            <div class="w-40 h-40 p-2 bg-white rounded-2xl border-2 border-zinc-300 shadow-sm flex items-center justify-center shrink-0">
-                <img src="{{ qr_base64 }}" alt="QR Code Matrícula" class="w-full h-full object-contain">
+            <!-- Foto do Estudante (Otimizada em Escala de Cinza de Alto Contraste para Cabeça Térmica) -->
+            <div class="my-2 flex justify-center">
+                {% if estudante.foto %}
+                <div class="w-28 h-28 border-2 border-black overflow-hidden bg-white p-0.5">
+                    <img src="{{ estudante.foto.url }}" alt="Foto {{ estudante.nome_completo }}" class="ticket-photo w-full h-full object-cover">
+                </div>
+                {% else %}
+                <div class="w-28 h-28 border-2 border-dashed border-black flex flex-col items-center justify-center p-2 text-center bg-zinc-50">
+                    <span class="text-xl">👤</span>
+                    <span class="text-[10px] font-bold uppercase mt-1 leading-tight text-black">SEM FOTO CADASTRADA</span>
+                </div>
+                {% endif %}
             </div>
-        </div>
 
-        <h2 class="text-2xl sm:text-3xl font-black text-zinc-950 uppercase tracking-tight mt-4">
-            {{ estudante.nome_completo }}
-        </h2>
-        <p class="text-sm text-zinc-500 font-semibold mt-1">
-            Pronome: {{ estudante.pronome }}
-        </p>
+            <!-- Nome do Estudante -->
+            <div class="w-full px-1">
+                <h2 class="text-base font-black uppercase tracking-tight text-black leading-snug break-words">
+                    {{ estudante.nome_completo }}
+                </h2>
+                {% if estudante.pronome %}
+                <p class="text-[11px] font-bold text-black mt-0.5">
+                    Pronome: {{ estudante.pronome }}
+                </p>
+                {% endif %}
+            </div>
 
-        <!-- Matrícula Exata em Destaque -->
-        <div class="mt-6 px-8 py-3 bg-zinc-100 border-2 border-zinc-300 rounded-2xl">
-            <span class="text-xs text-zinc-500 block uppercase font-black tracking-wider">Matrícula Exata</span>
-            <span class="text-3xl font-mono font-black text-zinc-950 tracking-wider">{{ estudante.matricula }}</span>
-        </div>
+            <!-- Box Matrícula Exata (Monospace, preservando zeros à esquerda) -->
+            <div class="w-full my-2.5 px-2 py-1.5 border-2 border-black bg-white">
+                <div class="text-[9px] font-extrabold tracking-widest uppercase text-black">MATRÍCULA EXATA</div>
+                <div class="text-xl font-mono font-black tracking-wider text-black leading-none mt-1">
+                    {{ estudante.matricula }}
+                </div>
+            </div>
 
-        <div class="mt-8 text-xs text-zinc-500 max-w-sm font-medium">
-            Cartão pessoal e intransferível. Aproxime o QR Code do leitor óptico da catraca para liberar o acesso ao Restaurante Universitário.
+            <!-- Separador Tracejado -->
+            <div class="w-full border-t-2 border-dashed border-black my-1"></div>
+
+            <!-- QR Code para Leitura na Catraca -->
+            <div class="w-full flex flex-col items-center my-2">
+                <div class="text-[10px] font-black tracking-wider uppercase text-black mb-1">
+                    ▲ APROXIME NO LEITOR DA CATRACA ▲
+                </div>
+                <div class="p-1 border-2 border-black bg-white inline-block">
+                    <img src="{{ qr_base64 }}" alt="QR Code Matrícula {{ estudante.matricula }}" class="w-40 h-40 max-w-[160px] max-h-[160px] object-contain block image-rendering-pixelated">
+                </div>
+                <div class="text-[9px] font-bold uppercase text-black mt-1 tracking-wider">
+                    LEITOR ÓPTICO 2D
+                </div>
+            </div>
+
+            <!-- Separador Tracejado -->
+            <div class="w-full border-t-2 border-dashed border-black my-1.5"></div>
+
+            <!-- Metadados do Recibo / Carteirinha -->
+            <div class="w-full text-[10px] font-mono text-left px-1 space-y-0.5 text-black">
+                <div class="flex justify-between">
+                    <span class="font-bold">STATUS:</span>
+                    <span class="font-black">{% if estudante.is_elegivel %}ATIVO / ELEGÍVEL{% else %}SUSPENSO{% endif %}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="font-bold">EMISSÃO:</span>
+                    <span>{{ data_emissao }}</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="font-bold">VIA:</span>
+                    <span>1ª VIA TÉRMICA</span>
+                </div>
+            </div>
+
+            <!-- Aviso Legal / Termo de Uso -->
+            <div class="w-full text-[9px] font-medium text-black mt-2 text-justify leading-tight border-t border-black pt-1.5">
+                Documento de identificação institucional para acesso aos Restaurantes Universitários. Uso estritamente pessoal e intransferível.
+            </div>
+
+            <!-- Linha de Corte da Guilhotina Térmica -->
+            <div class="w-full text-[10px] font-mono font-bold text-center mt-3 pt-1 border-t-2 border-dotted border-black">
+                ✄ - - - - - - - - - CORTE AQUI - - - - - - - - - ✄
+            </div>
+
         </div>
     </div>
 </div>
 
 <style>
+/* Regras de Visualização em Tela e Renderização Nítida */
+.ticket-photo {
+    filter: grayscale(100%) contrast(125%);
+    -webkit-filter: grayscale(100%) contrast(125%);
+}
+
+.image-rendering-pixelated {
+    image-rendering: -moz-crisp-edges;
+    image-rendering: crisp-edges;
+    image-rendering: pixelated;
+}
+
+/* Configuração Estrita de Impressão Térmica 80mm */
+@page {
+    size: 80mm auto;
+    margin: 0;
+}
+
 @media print {
-    body { background-color: white !important; color: black !important; }
-    header, footer, .no-print { display: none !important; }
+    html, body {
+        width: 80mm !important;
+        min-width: 80mm !important;
+        max-width: 80mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        background-color: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    header, footer, nav, .no-print {
+        display: none !important;
+    }
+
+    main {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 80mm !important;
+    }
+
+    .ticket-wrapper {
+        width: 72mm !important;
+        max-width: 72mm !important;
+        margin: 0 auto !important;
+        padding: 3mm 1mm 6mm 1mm !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+    }
+
+    .ticket-photo {
+        filter: grayscale(100%) contrast(140%) !important;
+        -webkit-filter: grayscale(100%) contrast(140%) !important;
+    }
 }
 </style>
 {% endblock %}

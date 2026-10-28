@@ -1,14 +1,17 @@
 from decimal import Decimal
+from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.test import TestCase, Client
+from django.urls import reverse
 
 from core.constants import CategoriaEstudante, TipoTransacao
-from core.models import Estudante, TransacaoFinanceira
+from core.models import Estudante, TransacaoFinanceira, PerfilFuncionario
 from core.services.credit_service import CreditService
 
 
 class CreditServiceTestCase(TestCase):
     def setUp(self):
+        self.client = Client()
         self.estudante = Estudante.objects.create(
             matricula="500",
             nome_completo="Aluno Recarga",
@@ -60,3 +63,25 @@ class CreditServiceTestCase(TestCase):
     def test_geracao_qrcode_cartao_base64(self):
         qr_b64 = CreditService.gerar_qrcode_cartao_base64("00000000001")
         self.assertTrue(qr_b64.startswith("data:image/png;base64,"))
+
+    def test_carteirinha_termica_80mm_view(self):
+        user = User.objects.create_user(username="caixa_termica", password="123")
+        PerfilFuncionario.objects.create(
+            user=user,
+            nome_completo="Operador Caixa",
+            pode_acessar_central=True,
+            ativo=True,
+        )
+        self.client.force_login(user)
+        url = reverse("core:cartao_qr", kwargs={"pk": self.estudante.pk})
+        resp = self.client.get(url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "80mm")
+        self.assertContains(resp, "BANDEX")
+        self.assertContains(resp, "RESTAURANTE UNIVERSITÁRIO")
+        self.assertContains(resp, "CARTEIRINHA DO ESTUDANTE")
+        self.assertContains(resp, "MATRÍCULA EXATA")
+        self.assertContains(resp, "500")
+        self.assertContains(resp, "CORTE AQUI")
+        self.assertIn("qr_base64", resp.context)
+        self.assertIn("data_emissao", resp.context)
