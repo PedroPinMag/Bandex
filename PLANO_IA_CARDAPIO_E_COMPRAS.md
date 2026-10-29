@@ -550,24 +550,24 @@ timeline
 ---
 
 ### Fase 1: Normalização da Base de Dados e Fichas Técnicas
-- [ ] Criar app Django `compras_ia` ou acoplar a `core`.
-- [ ] Implementar os modelos `Insumo`, `ComponenteIngrediente` e `CalendarioAcademico`.
-- [ ] Executar script de migração para converter as strings textuais atuais do campo `ComponenteCardapio.ingredientes` em registros relacionais estruturados em `ComponenteIngrediente`.
-- [ ] Cadastrar valores de referência de Fator de Correção (FC) e Fator de Cocção (FCoc) para todos os insumos básicos da tabela TACO/IBGE.
+- [x] Criar app Django `compras_ia` ou acoplar a `core`.
+- [x] Implementar os modelos `Insumo`, `ComponenteIngrediente` e `CalendarioAcademico`.
+- [x] Executar script de migração para converter as strings textuais atuais do campo `ComponenteCardapio.ingredientes` em registros relacionais estruturados em `ComponenteIngrediente`.
+- [x] Cadastrar valores de referência de Fator de Correção (FC) e Fator de Cocção (FCoc) para todos os insumos básicos da tabela TACO/IBGE.
 
 ### Fase 2: Data Mart Analítico & Rollup de Catracas
-- [ ] Criar a tabela `MetricaConsumoRefeicao`.
-- [ ] Implementar script de backfill retroativo: ler a tabela `LogAcessoBandejao` desde a criação do sistema e consolidar os turnos históricos passados na nova tabela analítica.
-- [ ] Configurar job diário assíncrono (ou sinal Django `post_save` ao fechar o turno) para atualizar as métricas consolidadas instantaneamente.
+- [x] Criar a tabela `MetricaConsumoRefeicao`.
+- [x] Implementar script de backfill retroativo: ler a tabela `LogAcessoBandejao` desde a criação do sistema e consolidar os turnos históricos passados na nova tabela analítica.
+- [x] Configurar job diário assíncrono (ou sinal Django `post_save` ao fechar o turno) para atualizar as métricas consolidadas instantaneamente.
 
 ### Fase 3: Treinamento e Validação do Modelo de Previsão
-- [ ] Criar pipeline de treino com scikit-learn e LightGBM utilizando divisão temporal (*Time-Series Split / Walk-Forward Validation*) para evitar *data leakage*.
-- [ ] Avaliar métricas de erro: WAPE (*Weighted Absolute Percentage Error*), MAE e MAPE.
-- [ ] Salvar artefato do modelo serializado (`.joblib` ou `.onnx`) com versionamento estruturado.
+- [x] Criar pipeline de treino com scikit-learn e LightGBM utilizando divisão temporal (*Time-Series Split / Walk-Forward Validation*) para evitar *data leakage*.
+- [x] Avaliar métricas de erro: WAPE (*Weighted Absolute Percentage Error*), MAE e MAPE.
+- [x] Salvar artefato do modelo serializado (`.joblib` ou `.onnx`) com versionamento estruturado.
 
-### Fase 4: Otimizador de Cardápio com Google OR-Tools
-- [ ] Implementar o serviço `MenuOptimizationSolver` que recebe o horizonte de planejamento (7 ou 30 dias) e aplica o solver MILP.
-- [ ] Criar tela no painel administrativo onde o nutricionista clica em **"Sugerir Cardápio com IA"**, podendo revisar, editar ou aprovar a grade sugerida.
+### Fase 4: Otimizador de Cardápio com Google OR-Tools / HiGHS MILP
+- [x] Implementar o serviço `MenuOptimizationSolver` que recebe o horizonte de planejamento (7 ou 30 dias) e aplica o solver MILP.
+- [x] Criar tela no painel administrativo onde o nutricionista clica em **"Sugerir Cardápio com IA"**, podendo revisar, editar ou aprovar a grade sugerida.
 
 ### Fase 5: Módulo de Compras & Gestão de Suprimentos
 - [ ] Desenvolver visualizador de lista de compras semanal/mensal agrupado por fornecedor/categoria de insumo.

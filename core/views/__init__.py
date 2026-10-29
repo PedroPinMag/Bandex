@@ -41,6 +41,9 @@ from .admin_views import (
     PontoDeEntradaCreateView,
     PontoDeEntradaUpdateView,
     PontoDeEntradaToggleStatusView,
+    MenuOptimizationView,
+    MenuOptimizationGenerateAPIView,
+    MenuOptimizationApproveAPIView,
 )
 
 __all__ = [
@@ -82,4 +85,7 @@ __all__ = [
     "PontoDeEntradaCreateView",
     "PontoDeEntradaUpdateView",
     "PontoDeEntradaToggleStatusView",
+    "MenuOptimizationView",
+    "MenuOptimizationGenerateAPIView",
+    "MenuOptimizationApproveAPIView",
 ]

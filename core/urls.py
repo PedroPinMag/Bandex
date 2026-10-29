@@ -32,6 +32,7 @@ urlpatterns = [
     path("administracao/cardapios/", views.CardapioListCreateView.as_view(), name="admin_cardapios"),
     path("administracao/cardapios/novo/", views.CardapioCadastrarView.as_view(), name="admin_cardapio_novo"),
     path("administracao/cardapios/<int:pk>/editar/", views.CardapioCadastrarView.as_view(), name="admin_cardapio_editar"),
+    path("administracao/cardapios/otimizador-ia/", views.MenuOptimizationView.as_view(), name="admin_cardapios_ia"),
     path("administracao/cardapios/instagram/", views.InstagramCardapioGeneratorView.as_view(), name="admin_instagram_generator"),
     path("administracao/cardapios/instagram/imagem/", views.InstagramCardapioImagemStreamView.as_view(), name="admin_instagram_imagem"),
     path("administracao/cardapios/instagram/zip/", views.InstagramCardapioZipStreamView.as_view(), name="admin_instagram_zip"),
@@ -48,6 +49,8 @@ urlpatterns = [
     path("api/v1/administracao/modelos-cardapio/novo/", views.RefeicaoPreProgramadaSalvarAPIView.as_view(), name="api_modelo_salvar"),
     path("api/v1/administracao/modelos-cardapio/<int:pk>/excluir/", views.RefeicaoPreProgramadaExcluirAPIView.as_view(), name="api_modelo_excluir"),
     path("api/v1/administracao/cardapios/instagram/seed-semana/", views.InstagramCardapioSeedSemanaAPIView.as_view(), name="api_instagram_seed_semana"),
+    path("api/v1/administracao/cardapios/otimizar-ia/", views.MenuOptimizationGenerateAPIView.as_view(), name="api_cardapios_otimizar_ia"),
+    path("api/v1/administracao/cardapios/aprovar-ia/", views.MenuOptimizationApproveAPIView.as_view(), name="api_cardapios_aprovar_ia"),
 
     # Gestão de Funcionários & Pontos (Admin)
     path("administracao/funcionarios/", views.FuncionarioListView.as_view(), name="admin_funcionarios"),

@@ -34,6 +34,7 @@ from core.permissions import PermissaoAdminMixin
 from core.services.analytics_service import AnalyticsService
 from core.services.menu_service import MenuService
 from core.services.instagram_menu_service import InstagramMenuService, DIAS_SEMANA_PT
+from core.services.menu_optimization_service import MenuOptimizationSolver
 
 
 class AdminDashboardLiveView(PermissaoAdminMixin, TemplateView):
@@ -879,3 +880,126 @@ class InstagramCardapioSeedSemanaAPIView(PermissaoAdminMixin, View):
             })
         except Exception as e:
             return JsonResponse({"error": f"Erro ao gerar cardápios da semana: {str(e)}"}, status=500)
+
+
+class MenuOptimizationView(PermissaoAdminMixin, TemplateView):
+    """
+    Tela administrativa para Sugestão e Otimização de Cardápio com IA (Fase 4 MILP).
+    Permite ao nutricionista configurar o horizonte (7 ou 30 dias), restrições,
+    gerar a grade ótima com HiGHS e revisar/editar/aprovar antes de persistir.
+    """
+    template_name = "administracao/otimizador_cardapio_ia.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        hoje = timezone.localtime(timezone.now()).date()
+
+        dias_ate_segunda = (7 - hoje.weekday()) % 7
+        if dias_ate_segunda == 0:
+            dias_ate_segunda = 7
+        proxima_segunda = hoje + timedelta(days=dias_ate_segunda)
+        fim_semana = proxima_segunda + timedelta(days=6)
+        fim_mes = proxima_segunda + timedelta(days=29)
+
+        componentes = list(ComponenteCardapio.objects.filter(ativo=True).order_by("nome"))
+        componentes_json = [
+            {
+                "id": c.pk,
+                "nome": c.nome,
+                "tipo": c.tipo,
+                "tipo_display": c.get_tipo_display(),
+                "categoria_proteica": c.categoria_proteica or "",
+                "metodo_cocao": c.metodo_cocao or "",
+                "kcal": float(c.valor_energetico_kcal),
+                "ingredientes": c.ingredientes or "",
+            }
+            for c in componentes
+        ]
+
+        context.update({
+            "hoje": hoje,
+            "data_inicio_sugerida": proxima_segunda.isoformat(),
+            "data_fim_7d_sugerida": fim_semana.isoformat(),
+            "data_fim_30d_sugerida": fim_mes.isoformat(),
+            "componentes_json": json.dumps(componentes_json),
+            "tipos_refeicao": TipoRefeicao.choices,
+        })
+        return context
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class MenuOptimizationGenerateAPIView(PermissaoAdminMixin, View):
+    """
+    API assíncrona para executar a otimização MILP do cardápio via SciPy HiGHS.
+    """
+    def post(self, request, *args, **kwargs):
+        try:
+            if request.content_type == "application/json":
+                data = json.loads(request.body.decode("utf-8"))
+            else:
+                data = request.POST
+
+            data_inicio_str = data.get("data_inicio")
+            data_fim_str = data.get("data_fim")
+            dias = int(data.get("dias", 7))
+            turnos = data.get("turnos") or [TipoRefeicao.ALMOCO, TipoRefeicao.JANTAR]
+            apenas_dias_uteis = bool(data.get("apenas_dias_uteis", False))
+            kcal_min = float(data.get("kcal_min", 750.0))
+            kcal_max = float(data.get("kcal_max", 1200.0))
+            custo_max = float(data.get("custo_max")) if data.get("custo_max") else 16.0
+            cooldown_dias = int(data.get("cooldown_proteina_dias", 4))
+            evitar_cocao = bool(data.get("evitar_cocao_consecutiva", True))
+
+            if data_inicio_str:
+                data_inicio = date.fromisoformat(data_inicio_str)
+            else:
+                hoje = timezone.localtime(timezone.now()).date()
+                data_inicio = hoje + timedelta(days=1)
+
+            data_fim = date.fromisoformat(data_fim_str) if data_fim_str else None
+
+            solver = MenuOptimizationSolver(
+                data_inicio=data_inicio,
+                data_fim=data_fim,
+                dias=dias,
+                turnos=turnos,
+                apenas_dias_uteis=apenas_dias_uteis,
+                kcal_min=kcal_min,
+                kcal_max=kcal_max,
+                custo_max_per_capita=custo_max,
+                cooldown_proteina_dias=cooldown_dias,
+                evitar_cocao_consecutiva=evitar_cocao,
+            )
+
+            resultado = solver.otimizar()
+            return JsonResponse(resultado)
+        except Exception as e:
+            return JsonResponse({"sucesso": False, "mensagem": f"Erro na otimização MILP: {str(e)}"}, status=500)
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class MenuOptimizationApproveAPIView(PermissaoAdminMixin, View):
+    """
+    API assíncrona para aprovação e gravação da grade no banco de dados (CardapioRefeicao).
+    """
+    def post(self, request, *args, **kwargs):
+        try:
+            if request.content_type == "application/json":
+                data = json.loads(request.body.decode("utf-8"))
+            else:
+                data = request.POST
+
+            slots = data.get("slots", [])
+            sobrescrever = bool(data.get("sobrescrever", True))
+
+            if not slots:
+                return JsonResponse({"sucesso": False, "mensagem": "Nenhuma refeição informada para gravação."}, status=400)
+
+            resultado = MenuOptimizationSolver.salvar_grade_aprovada(
+                slots_aprovados=slots,
+                sobrescrever_existentes=sobrescrever,
+            )
+            return JsonResponse(resultado)
+        except Exception as e:
+            return JsonResponse({"sucesso": False, "mensagem": f"Erro ao salvar grade oficial: {str(e)}"}, status=500)
+
