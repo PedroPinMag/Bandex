@@ -36,14 +36,8 @@
         </div>
     </div>
 
-    <!-- Navegação Interna da Administração -->
-    <div class="flex gap-2 overflow-x-auto pb-4 mb-6 text-sm font-semibold">
-        <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Painel Live</a>
-        <a href="{% url 'core:admin_cardapios' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Cardápios & Kcal</a>
-        <a href="{% url 'core:admin_cardapios_ia' %}" class="px-4 py-2 bg-gradient-to-r from-violet-600 to-indigo-600 text-white rounded-xl shadow-sm whitespace-nowrap">🤖 Otimizador IA (MILP)</a>
-        <a href="{% url 'core:admin_instagram_generator' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">📸 Artes Instagram</a>
-        <a href="{% url 'core:admin_alunos' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Análise Aluno a Aluno</a>
-    </div>
+    <!-- Sub-navegação Padronizada do Módulo de Cardápios & Nutrição -->
+    {% include "cardapios/_cardapios_nav.html" with active_menu="ia" %}
 
     <!-- Painel de Configuração dos Parâmetros do Solver -->
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm mb-8">

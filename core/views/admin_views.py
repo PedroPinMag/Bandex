@@ -30,7 +30,7 @@ from core.models import (
     PontoDeEntrada,
     RefeicaoPreProgramada,
 )
-from core.permissions import PermissaoAdminMixin
+from core.permissions import PermissaoAdminMixin, PermissaoCardapiosMixin, PermissaoEstoqueMixin
 from core.services.analytics_service import AnalyticsService
 from core.services.menu_service import MenuService
 from core.services.instagram_menu_service import InstagramMenuService, DIAS_SEMANA_PT
@@ -111,7 +111,7 @@ class LiveMetricsAPIView(PermissaoAdminMixin, View):
 # GESTÃO DE CARDÁPIOS & VALOR CALÓRICO (REFORMULADO)
 # ==============================================================================
 
-class CardapioListCreateView(PermissaoAdminMixin, View):
+class CardapioListCreateView(PermissaoCardapiosMixin, View):
     """
     Visão geral dos cardápios planejados, organizados por data e refeição,
     com atalho de destaque para a nova tela de cadastro de refeição.
@@ -150,7 +150,7 @@ class CardapioListCreateView(PermissaoAdminMixin, View):
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class CardapioCadastrarView(PermissaoAdminMixin, View):
+class CardapioCadastrarView(PermissaoCardapiosMixin, View):
     """
     Tela avançada de cadastro e edição de refeição com:
     - Data e Refeição
@@ -319,7 +319,7 @@ class CardapioCadastrarView(PermissaoAdminMixin, View):
             return JsonResponse({"error": f"Erro ao processar cardápio: {str(e)}"}, status=500)
 
 
-class ComponenteBuscaAPIView(PermissaoAdminMixin, View):
+class ComponenteBuscaAPIView(PermissaoCardapiosMixin, View):
     """
     Busca rápida de itens culinários com correspondência instantânea por texto e tipo.
     """
@@ -348,7 +348,7 @@ class ComponenteBuscaAPIView(PermissaoAdminMixin, View):
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class ComponenteRapidoAPIView(PermissaoAdminMixin, View):
+class ComponenteRapidoAPIView(PermissaoCardapiosMixin, View):
     """
     Criação rápida de um item culinário via modal/popup instantâneo.
     Retorna o componente cadastrado para ser selecionado automaticamente.
@@ -405,7 +405,7 @@ class ComponenteRapidoAPIView(PermissaoAdminMixin, View):
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class RefeicaoPreProgramadaListAPIView(PermissaoAdminMixin, View):
+class RefeicaoPreProgramadaListAPIView(PermissaoCardapiosMixin, View):
     """
     Retorna lista de modelos de refeições pré-programadas em formato JSON.
     """
@@ -421,7 +421,7 @@ class RefeicaoPreProgramadaListAPIView(PermissaoAdminMixin, View):
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class RefeicaoPreProgramadaSalvarAPIView(PermissaoAdminMixin, View):
+class RefeicaoPreProgramadaSalvarAPIView(PermissaoCardapiosMixin, View):
     """
     Salva a composição atual como uma nova refeição pré-programada (modelo).
     """
@@ -485,7 +485,7 @@ class RefeicaoPreProgramadaSalvarAPIView(PermissaoAdminMixin, View):
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class RefeicaoPreProgramadaExcluirAPIView(PermissaoAdminMixin, View):
+class RefeicaoPreProgramadaExcluirAPIView(PermissaoCardapiosMixin, View):
     """
     Desativa um modelo pré-programado.
     """
@@ -500,7 +500,7 @@ class RefeicaoPreProgramadaExcluirAPIView(PermissaoAdminMixin, View):
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class ComponenteCreateView(PermissaoAdminMixin, CreateView):
+class ComponenteCreateView(PermissaoCardapiosMixin, CreateView):
     model = ComponenteCardapio
     form_class = ComponenteCardapioForm
 
@@ -728,7 +728,7 @@ class PontoDeEntradaToggleStatusView(PermissaoAdminMixin, View):
 # FERRAMENTA DE GERAÇÃO DE ARTES PARA INSTAGRAM FEED (1080x1350)
 # ==============================================================================
 
-class InstagramCardapioGeneratorView(PermissaoAdminMixin, TemplateView):
+class InstagramCardapioGeneratorView(PermissaoCardapiosMixin, TemplateView):
     """
     Ferramenta interativa de geração e pré-visualização de artes para o Instagram Feed (1080x1350).
     Permite navegar pelos 7 dias da semana, visualizar a imagem gerada e baixar individualmente ou em lote (ZIP).
@@ -797,7 +797,7 @@ class InstagramCardapioGeneratorView(PermissaoAdminMixin, TemplateView):
         return context
 
 
-class InstagramCardapioImagemStreamView(PermissaoAdminMixin, View):
+class InstagramCardapioImagemStreamView(PermissaoCardapiosMixin, View):
     """
     Endpoint que renderiza e transmite diretamente a imagem PNG de 1080x1350 para o navegador.
     Suporta ?download=1 para forçar o download com o nome do arquivo.
@@ -823,7 +823,7 @@ class InstagramCardapioImagemStreamView(PermissaoAdminMixin, View):
         return response
 
 
-class InstagramCardapioZipStreamView(PermissaoAdminMixin, View):
+class InstagramCardapioZipStreamView(PermissaoCardapiosMixin, View):
     """
     Gera e faz o download de um pacote .ZIP contendo todas as 7 imagens da semana para o feed.
     """
@@ -851,7 +851,7 @@ class InstagramCardapioZipStreamView(PermissaoAdminMixin, View):
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class InstagramCardapioSeedSemanaAPIView(PermissaoAdminMixin, View):
+class InstagramCardapioSeedSemanaAPIView(PermissaoCardapiosMixin, View):
     """
     API para gerar automaticamente dados de cardápio realistas no banco para uma semana completa.
     """
@@ -883,7 +883,7 @@ class InstagramCardapioSeedSemanaAPIView(PermissaoAdminMixin, View):
             return JsonResponse({"error": f"Erro ao gerar cardápios da semana: {str(e)}"}, status=500)
 
 
-class MenuOptimizationView(PermissaoAdminMixin, TemplateView):
+class MenuOptimizationView(PermissaoCardapiosMixin, TemplateView):
     """
     Tela administrativa para Sugestão e Otimização de Cardápio com IA (Fase 4 MILP).
     Permite ao nutricionista configurar o horizonte (7 ou 30 dias), restrições,
@@ -929,7 +929,7 @@ class MenuOptimizationView(PermissaoAdminMixin, TemplateView):
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class MenuOptimizationGenerateAPIView(PermissaoAdminMixin, View):
+class MenuOptimizationGenerateAPIView(PermissaoCardapiosMixin, View):
     """
     API assíncrona para executar a otimização MILP do cardápio via SciPy HiGHS.
     """
@@ -979,7 +979,7 @@ class MenuOptimizationGenerateAPIView(PermissaoAdminMixin, View):
 
 
 @method_decorator(csrf_exempt, name="dispatch")
-class MenuOptimizationApproveAPIView(PermissaoAdminMixin, View):
+class MenuOptimizationApproveAPIView(PermissaoCardapiosMixin, View):
     """
     API assíncrona para aprovação e gravação da grade no banco de dados (CardapioRefeicao).
     """

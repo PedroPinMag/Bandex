@@ -27,6 +27,8 @@ class FuncionarioCreateForm(forms.ModelForm):
             "pode_acessar_catraca",
             "pode_acessar_central",
             "pode_acessar_admin",
+            "pode_acessar_cardapios",
+            "pode_acessar_estoque",
             "ativo",
         ]
         widgets = {
@@ -41,6 +43,12 @@ class FuncionarioCreateForm(forms.ModelForm):
                 "class": "w-6 h-6 text-emerald-600 rounded-lg",
             }),
             "pode_acessar_admin": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+            "pode_acessar_cardapios": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+            "pode_acessar_estoque": forms.CheckboxInput(attrs={
                 "class": "w-6 h-6 text-emerald-600 rounded-lg",
             }),
             "ativo": forms.CheckboxInput(attrs={
@@ -82,6 +90,8 @@ class FuncionarioUpdateForm(forms.ModelForm):
             "pode_acessar_catraca",
             "pode_acessar_central",
             "pode_acessar_admin",
+            "pode_acessar_cardapios",
+            "pode_acessar_estoque",
             "ativo",
         ]
         widgets = {
@@ -95,6 +105,12 @@ class FuncionarioUpdateForm(forms.ModelForm):
                 "class": "w-6 h-6 text-emerald-600 rounded-lg",
             }),
             "pode_acessar_admin": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+            "pode_acessar_cardapios": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
+            "pode_acessar_estoque": forms.CheckboxInput(attrs={
                 "class": "w-6 h-6 text-emerald-600 rounded-lg",
             }),
             "ativo": forms.CheckboxInput(attrs={

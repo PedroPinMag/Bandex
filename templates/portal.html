@@ -3,7 +3,7 @@
 {% block title %}Bandex - Início{% endblock %}
 
 {% block content %}
-<div class="max-w-6xl mx-auto px-4 py-8 sm:py-14">
+<div class="max-w-7xl mx-auto px-4 py-8 sm:py-14">
     <!-- Saudação e Status do Turno: Super Direto e Tátil -->
     <div class="mb-10 text-center">
         <h1 class="text-3xl sm:text-5xl font-black text-zinc-950 tracking-tight">
@@ -26,60 +26,77 @@
     </div>
 
     <!-- Grade Tátil com Botões Gigantes: Apenas Módulos Autorizados -->
-    <div class="grid grid-cols-1 {% if pode_catraca and pode_central and pode_admin %}md:grid-cols-3{% elif pode_catraca and pode_central or pode_catraca and pode_admin or pode_central and pode_admin %}md:grid-cols-2{% else %}max-w-xl mx-auto{% endif %} gap-6 sm:gap-8">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
         
         <!-- MÓDULO 1: ENTRADA NO BANDEJÃO -->
         {% if pode_catraca %}
-        <div class="bg-white border-4 border-zinc-200 hover:border-emerald-600 rounded-3xl p-6 sm:p-8 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
+        <div class="bg-white border-4 border-zinc-200 hover:border-emerald-600 rounded-3xl p-6 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
             <div class="text-center sm:text-left mb-6">
-                <div class="w-20 h-20 mx-auto sm:mx-0 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-4xl font-black mb-4 shadow-lg">
+                <div class="w-16 h-16 mx-auto sm:mx-0 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-3xl font-black mb-4 shadow-lg">
                     🍽️
                 </div>
-                <h2 class="text-2xl sm:text-3xl font-black text-zinc-950">Entrada no Bandejão</h2>
-                <p class="text-zinc-500 text-sm font-semibold mt-1">Operar Catraca & Validar Acesso</p>
+                <h2 class="text-2xl font-black text-zinc-950">Entrada no Bandejão</h2>
+                <p class="text-zinc-500 text-sm font-semibold mt-1">Operar Catraca & Visor</p>
             </div>
-            <a href="{% url 'core:portaria_seletor' %}" class="w-full h-20 sm:h-24 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-xl sm:text-2xl rounded-2xl flex items-center justify-center gap-3 transition-transform active:scale-95 shadow-lg">
-                <span>OPERAR CATRACA</span>
-                <span class="text-3xl">&rarr;</span>
+            <a href="{% url 'core:portaria_seletor' %}" class="w-full h-16 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-lg rounded-2xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg">
+                <span>CATRACA</span>
+                <span class="text-2xl">&rarr;</span>
             </a>
         </div>
         {% endif %}
 
         <!-- MÓDULO 2: CENTRAL DE CRÉDITOS -->
         {% if pode_central %}
-        <div class="bg-white border-4 border-zinc-200 hover:border-sky-600 rounded-3xl p-6 sm:p-8 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
+        <div class="bg-white border-4 border-zinc-200 hover:border-sky-600 rounded-3xl p-6 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
             <div class="text-center sm:text-left mb-6">
-                <div class="w-20 h-20 mx-auto sm:mx-0 rounded-2xl bg-sky-600 text-white flex items-center justify-center text-4xl font-black mb-4 shadow-lg">
+                <div class="w-16 h-16 mx-auto sm:mx-0 rounded-2xl bg-sky-600 text-white flex items-center justify-center text-3xl font-black mb-4 shadow-lg">
                     💳
                 </div>
-                <h2 class="text-2xl sm:text-3xl font-black text-zinc-950">Central de Créditos</h2>
-                <p class="text-zinc-500 text-sm font-semibold mt-1">Colocar Saldo & Novo Estudante</p>
+                <h2 class="text-2xl font-black text-zinc-950">Central de Créditos</h2>
+                <p class="text-zinc-500 text-sm font-semibold mt-1">Recargas & Novos Alunos</p>
             </div>
-            <a href="{% url 'core:central_hub' %}" class="w-full h-20 sm:h-24 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-black text-xl sm:text-2xl rounded-2xl flex items-center justify-center gap-3 transition-transform active:scale-95 shadow-lg">
-                <span>RECARGAS & ALUNOS</span>
-                <span class="text-3xl">&rarr;</span>
+            <a href="{% url 'core:central_hub' %}" class="w-full h-16 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-black text-lg rounded-2xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg">
+                <span>RECARGAS</span>
+                <span class="text-2xl">&rarr;</span>
             </a>
         </div>
         {% endif %}
 
-        <!-- MÓDULO 3: ADMINISTRAÇÃO & GESTÃO -->
-        {% if pode_admin %}
-        <div class="bg-white border-4 border-zinc-200 hover:border-purple-600 rounded-3xl p-6 sm:p-8 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
+        <!-- MÓDULO 3: CARDÁPIOS & NUTRIÇÃO -->
+        {% if pode_cardapios %}
+        <div class="bg-white border-4 border-zinc-200 hover:border-teal-600 rounded-3xl p-6 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
             <div class="text-center sm:text-left mb-6">
-                <div class="w-20 h-20 mx-auto sm:mx-0 rounded-2xl bg-purple-600 text-white flex items-center justify-center text-4xl font-black mb-4 shadow-lg">
-                    ⚙️
+                <div class="w-16 h-16 mx-auto sm:mx-0 rounded-2xl bg-teal-600 text-white flex items-center justify-center text-3xl font-black mb-4 shadow-lg">
+                    🥗
                 </div>
-                <h2 class="text-2xl sm:text-3xl font-black text-zinc-950">Administração</h2>
-                <p class="text-zinc-500 text-sm font-semibold mt-1">Cardápios, Equipe & Catracas</p>
+                <h2 class="text-2xl font-black text-zinc-950">Cardápios</h2>
+                <p class="text-zinc-500 text-sm font-semibold mt-1">Planejamento, Kcal & IA</p>
             </div>
-            <a href="{% url 'core:admin_dashboard' %}" class="w-full h-20 sm:h-24 bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white font-black text-xl sm:text-2xl rounded-2xl flex items-center justify-center gap-3 transition-transform active:scale-95 shadow-lg">
-                <span>PAINEL ADMIN</span>
-                <span class="text-3xl">&rarr;</span>
+            <a href="{% url 'core:cardapios_hub' %}" class="w-full h-16 bg-teal-600 hover:bg-teal-500 active:bg-teal-700 text-white font-black text-lg rounded-2xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg">
+                <span>CARDÁPIOS</span>
+                <span class="text-2xl">&rarr;</span>
             </a>
         </div>
         {% endif %}
 
-        {% if not pode_catraca and not pode_central and not pode_admin %}
+        <!-- MÓDULO 4: ADMINISTRAÇÃO & GOVERNANÇA -->
+        {% if pode_admin %}
+        <div class="bg-white border-4 border-zinc-200 hover:border-purple-600 rounded-3xl p-6 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
+            <div class="text-center sm:text-left mb-6">
+                <div class="w-16 h-16 mx-auto sm:mx-0 rounded-2xl bg-purple-600 text-white flex items-center justify-center text-3xl font-black mb-4 shadow-lg">
+                    ⚡
+                </div>
+                <h2 class="text-2xl font-black text-zinc-950">Administração</h2>
+                <p class="text-zinc-500 text-sm font-semibold mt-1">Painel Live & Auditoria</p>
+            </div>
+            <a href="{% url 'core:admin_dashboard' %}" class="w-full h-16 bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white font-black text-lg rounded-2xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg">
+                <span>PAINEL ADMIN</span>
+                <span class="text-2xl">&rarr;</span>
+            </a>
+        </div>
+        {% endif %}
+
+        {% if not pode_catraca and not pode_central and not pode_cardapios and not pode_admin %}
         <div class="col-span-full max-w-md mx-auto text-center p-8 bg-amber-50 border-2 border-amber-300 rounded-3xl">
             <div class="text-4xl mb-3">🔒</div>
             <h3 class="text-xl font-bold text-amber-900 mb-2">Sem Permissões Habilitadas</h3>

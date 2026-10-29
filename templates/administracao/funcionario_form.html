@@ -104,10 +104,26 @@
                     </label>
 
                     <label class="flex items-center gap-3.5 p-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-900 transition-colors">
+                        {{ form.pode_acessar_cardapios }}
+                        <div>
+                            <span class="font-bold text-slate-900 dark:text-white block text-sm">Cardápios & Nutrição (UAN)</span>
+                            <span class="text-xs text-slate-500 dark:text-slate-400">Planejamento de cardápios, fichas técnicas, cálculo de calorias, otimizador IA (MILP) e artes Instagram.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-center gap-3.5 p-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-900 transition-colors">
+                        {{ form.pode_acessar_estoque }}
+                        <div>
+                            <span class="font-bold text-slate-900 dark:text-white block text-sm">Estoque & Almoxarifado</span>
+                            <span class="text-xs text-slate-500 dark:text-slate-400">Controle de insumos, conferência de lotes FEFO, baixas para cozinha e inventário físico.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-center gap-3.5 p-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl cursor-pointer hover:bg-slate-100/60 dark:hover:bg-slate-900 transition-colors">
                         {{ form.pode_acessar_admin }}
                         <div>
                             <span class="font-bold text-slate-900 dark:text-white block text-sm">Administração & Inteligência Operacional</span>
-                            <span class="text-xs text-slate-500 dark:text-slate-400">Acesso ao dashboard em tempo real, montador de cardápios, super logs de auditoria e configurações.</span>
+                            <span class="text-xs text-slate-500 dark:text-slate-400">Painel live de catracas, controle de turnos, super logs de auditoria e governança.</span>
                         </div>
                     </label>
                 </div>

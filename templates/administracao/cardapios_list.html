@@ -23,36 +23,17 @@
                 <span class="dark:hidden">🌙 Modo Escuro</span>
                 <span class="hidden dark:inline">☀️ Modo Claro</span>
             </button>
-            <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
-                &larr; Voltar ao Painel
+            <a href="{% url 'core:portal' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
+                &larr; Voltar ao Portal
             </a>
-            <a href="{% url 'core:admin_compras' %}" class="px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black rounded-xl text-xs transition-all shadow-sm flex items-center gap-2">
-                <span>📦</span> COMPRAS & BOM
-            </a>
-            <a href="{% url 'core:admin_cardapios_ia' %}" class="px-4 py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black rounded-xl text-xs transition-all shadow-sm flex items-center gap-2">
-                <span>🤖</span> SUGERIR COM IA
-            </a>
-            <a href="{% url 'core:admin_instagram_generator' %}" class="px-5 py-2.5 bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-black rounded-xl text-xs transition-all shadow-sm flex items-center gap-2">
-                <span>📸</span> ARTES INSTAGRAM
-            </a>
-            <a href="{% url 'core:admin_cardapio_novo' %}" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors shadow-sm flex items-center gap-2">
-                <span>➕</span> CADASTRAR REFEIÇÃO
+            <a href="{% url 'core:cardapio_novo' %}" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors shadow-sm flex items-center gap-2">
+                <span>➕</span> PLANEJAR REFEIÇÃO
             </a>
         </div>
     </div>
 
-    <!-- Navegação Interna da Administração -->
-    <div class="flex gap-2 overflow-x-auto pb-4 mb-6 text-sm font-semibold">
-        <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Painel Live</a>
-        <a href="{% url 'core:admin_cardapios' %}" class="px-4 py-2 bg-emerald-600 text-white rounded-xl shadow-sm whitespace-nowrap">Cardápios & Kcal</a>
-        <a href="{% url 'core:admin_cardapios_ia' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">🤖 Otimizador IA (MILP)</a>
-        <a href="{% url 'core:admin_compras' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">📦 Compras & Suprimentos</a>
-        <a href="{% url 'core:admin_instagram_generator' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">📸 Artes Instagram</a>
-        <a href="{% url 'core:admin_alunos' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Análise Aluno a Aluno</a>
-        <a href="{% url 'core:admin_super_log' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Log de Auditoria</a>
-        <a href="{% url 'core:admin_funcionarios' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Funcionários</a>
-        <a href="{% url 'core:admin_pontos' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Pontos de Entrada</a>
-    </div>
+    <!-- Sub-navegação Padronizada do Módulo de Cardápios & Nutrição -->
+    {% include "cardapios/_cardapios_nav.html" with active_menu="hub" %}
 
     <!-- Estatísticas Rápidas -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
@@ -101,7 +82,7 @@
                 <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">Gere grades de 7 ou 30 dias automaticamente com restrições de monotonia, balanço calórico do PNAE e projeção de demanda.</p>
             </div>
         </div>
-        <a href="{% url 'core:admin_cardapios_ia' %}" class="px-5 py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black text-xs rounded-xl shadow-md whitespace-nowrap text-center transition-all flex items-center justify-center gap-2">
+        <a href="{% url 'core:cardapios_ia' %}" class="px-5 py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black text-xs rounded-xl shadow-md whitespace-nowrap text-center transition-all flex items-center justify-center gap-2">
             <span>⚡</span> Otimizar com IA Agora
         </a>
     </div>
@@ -115,7 +96,7 @@
                 <p class="text-xs text-slate-500 dark:text-slate-400">Você tem {{ total_modelos }} modelo(s) configurado(s). Ao cadastrar, basta carregar o modelo e definir apenas a data no calendário!</p>
             </div>
         </div>
-        <a href="{% url 'core:admin_cardapio_novo' %}" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs rounded-xl shadow whitespace-nowrap text-center">
+        <a href="{% url 'core:cardapio_novo' %}" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs rounded-xl shadow whitespace-nowrap text-center">
             ⚡ Usar Refeição Pré-Programada
         </a>
     </div>
@@ -311,7 +292,7 @@
 
                 <!-- Ações -->
                 <div class="pt-5 mt-5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end">
-                    <a href="{% url 'core:admin_cardapio_editar' c.pk %}" class="w-full py-2.5 text-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors">
+                    <a href="{% url 'core:cardapio_editar' c.pk %}" class="w-full py-2.5 text-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors">
                         Editar Refeição &rarr;
                     </a>
                 </div>
@@ -321,7 +302,7 @@
                 <span class="text-4xl block mb-3">🍽️</span>
                 <h3 class="text-lg font-bold text-slate-800 dark:text-slate-200 mb-1">Nenhum cardápio cadastrado</h3>
                 <p class="text-slate-500 text-xs mb-6">Comece cadastrando o planejamento alimentar dos turnos.</p>
-                <a href="{% url 'core:admin_cardapio_novo' %}" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors shadow">
+                <a href="{% url 'core:cardapio_novo' %}" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors shadow">
                     + Cadastrar Primeira Refeição
                 </a>
             </div>

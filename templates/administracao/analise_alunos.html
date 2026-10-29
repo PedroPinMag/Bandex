@@ -26,6 +26,9 @@
         </div>
     </div>
 
+    <!-- Sub-navegação Padronizada da Administração -->
+    {% include "administracao/_admin_nav.html" with active_menu="alunos" %}
+
     <!-- Filtros de Busca -->
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 mb-8 shadow-sm">
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-4 gap-4">

@@ -27,8 +27,27 @@ urlpatterns = [
     path("api/v1/central/recarga/", views.AdicionarSaldoAPIView.as_view(), name="api_recarga_saldo"),
     path("api/v1/central/consulta/<str:matricula>/", views.ConsultarEstudanteAPIView.as_view(), name="api_consultar_estudante"),
 
-    # Módulo 3 - Administração e BI
+    # Módulo de Cardápios & Nutrição (Hub Dedicado - Fase 2)
+    path("cardapios/", views.CardapioListCreateView.as_view(), name="cardapios_hub"),
+    path("cardapios/novo/", views.CardapioCadastrarView.as_view(), name="cardapio_novo"),
+    path("cardapios/<int:pk>/editar/", views.CardapioCadastrarView.as_view(), name="cardapio_editar"),
+    path("cardapios/otimizador-ia/", views.MenuOptimizationView.as_view(), name="cardapios_ia"),
+    path("cardapios/instagram/", views.InstagramCardapioGeneratorView.as_view(), name="instagram_generator"),
+    path("cardapios/instagram/imagem/", views.InstagramCardapioImagemStreamView.as_view(), name="instagram_imagem"),
+    path("cardapios/instagram/zip/", views.InstagramCardapioZipStreamView.as_view(), name="instagram_zip"),
+    path("cardapios/componentes/novo/", views.ComponenteCreateView.as_view(), name="componente_create"),
+
+    # Módulo 3 - Administração e Governança Operacional
     path("administracao/", views.AdminDashboardLiveView.as_view(), name="admin_dashboard"),
+    path("administracao/alunos/", views.AnaliseAlunosListView.as_view(), name="admin_alunos"),
+    path("administracao/alunos/<int:pk>/", views.DossieAlunoDetailView.as_view(), name="dossie_aluno"),
+    path("administracao/super-log/", views.SuperLogAuditoriaView.as_view(), name="admin_super_log"),
+    path("administracao/super-log/exportar-csv/", views.ExportarSuperLogCSVView.as_view(), name="exportar_super_log_csv"),
+    path("administracao/compras/", views.ProcurementDashboardView.as_view(), name="admin_compras"),
+    path("administracao/compras/exportar-excel/", views.ProcurementExportExcelView.as_view(), name="admin_compras_exportar_excel"),
+    path("administracao/compras/exportar-pdf/", views.ProcurementExportPDFView.as_view(), name="admin_compras_exportar_pdf"),
+
+    # Aliases de compatibilidade para Cardápios na Administração
     path("administracao/cardapios/", views.CardapioListCreateView.as_view(), name="admin_cardapios"),
     path("administracao/cardapios/novo/", views.CardapioCadastrarView.as_view(), name="admin_cardapio_novo"),
     path("administracao/cardapios/<int:pk>/editar/", views.CardapioCadastrarView.as_view(), name="admin_cardapio_editar"),
@@ -36,16 +55,13 @@ urlpatterns = [
     path("administracao/cardapios/instagram/", views.InstagramCardapioGeneratorView.as_view(), name="admin_instagram_generator"),
     path("administracao/cardapios/instagram/imagem/", views.InstagramCardapioImagemStreamView.as_view(), name="admin_instagram_imagem"),
     path("administracao/cardapios/instagram/zip/", views.InstagramCardapioZipStreamView.as_view(), name="admin_instagram_zip"),
-    path("administracao/compras/", views.ProcurementDashboardView.as_view(), name="admin_compras"),
-    path("administracao/compras/exportar-excel/", views.ProcurementExportExcelView.as_view(), name="admin_compras_exportar_excel"),
-    path("administracao/compras/exportar-pdf/", views.ProcurementExportPDFView.as_view(), name="admin_compras_exportar_pdf"),
-    path("administracao/componentes/novo/", views.ComponenteCreateView.as_view(), name="componente_create"),
-    path("administracao/alunos/", views.AnaliseAlunosListView.as_view(), name="admin_alunos"),
-    path("administracao/alunos/<int:pk>/", views.DossieAlunoDetailView.as_view(), name="dossie_aluno"),
-    path("administracao/super-log/", views.SuperLogAuditoriaView.as_view(), name="admin_super_log"),
-    path("administracao/super-log/exportar-csv/", views.ExportarSuperLogCSVView.as_view(), name="exportar_super_log_csv"),
+    path("administracao/componentes/novo/", views.ComponenteCreateView.as_view(), name="admin_componente_create"),
+
+    # APIs Operacionais e de Governança
     path("api/v1/administracao/turno/", views.AlterarStatusTurnoAPIView.as_view(), name="api_alterar_turno"),
     path("api/v1/administracao/live-metrics/", views.LiveMetricsAPIView.as_view(), name="api_live_metrics"),
+
+    # APIs de Cardápios & Planejamento Nutricional
     path("api/v1/administracao/componentes/busca/", views.ComponenteBuscaAPIView.as_view(), name="api_componentes_busca"),
     path("api/v1/administracao/componentes/rapido/", views.ComponenteRapidoAPIView.as_view(), name="api_componentes_rapido"),
     path("api/v1/administracao/modelos-cardapio/", views.RefeicaoPreProgramadaListAPIView.as_view(), name="api_modelos_list"),
