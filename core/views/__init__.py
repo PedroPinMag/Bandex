@@ -44,6 +44,11 @@ from .admin_views import (
     MenuOptimizationView,
     MenuOptimizationGenerateAPIView,
     MenuOptimizationApproveAPIView,
+    ProcurementDashboardView,
+    ProcurementCalculateAPIView,
+    ProcurementUpdateStockAPIView,
+    ProcurementExportExcelView,
+    ProcurementExportPDFView,
 )
 
 __all__ = [
@@ -88,4 +93,9 @@ __all__ = [
     "MenuOptimizationView",
     "MenuOptimizationGenerateAPIView",
     "MenuOptimizationApproveAPIView",
+    "ProcurementDashboardView",
+    "ProcurementCalculateAPIView",
+    "ProcurementUpdateStockAPIView",
+    "ProcurementExportExcelView",
+    "ProcurementExportPDFView",
 ]

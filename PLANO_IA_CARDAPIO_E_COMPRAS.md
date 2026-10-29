@@ -570,9 +570,9 @@ timeline
 - [x] Criar tela no painel administrativo onde o nutricionista clica em **"Sugerir Cardápio com IA"**, podendo revisar, editar ou aprovar a grade sugerida.
 
 ### Fase 5: Módulo de Compras & Gestão de Suprimentos
-- [ ] Desenvolver visualizador de lista de compras semanal/mensal agrupado por fornecedor/categoria de insumo.
-- [ ] Permitir inserção rápida de conferência do estoque físico antes da geração do pedido final.
-- [ ] Exportação automática da ordem de compras em PDF e planilha Excel padronizada para envio aos fornecedores licitados.
+- [x] Desenvolver visualizador de lista de compras semanal/mensal agrupado por fornecedor/categoria de insumo.
+- [x] Permitir inserção rápida de conferência do estoque físico antes da geração do pedido final.
+- [x] Exportação automática da ordem de compras em PDF e planilha Excel padronizada para envio aos fornecedores licitados.
 
 ---
 

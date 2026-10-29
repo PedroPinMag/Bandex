@@ -12,7 +12,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import TemplateView, ListView, DetailView, CreateView, UpdateView
 from django.utils import timezone
 
-from core.constants import TipoRefeicao, TipoComponenteCardapio
+from core.constants import TipoRefeicao, TipoComponenteCardapio, CategoriaInsumo
 from core.forms import (
     CardapioRefeicaoForm,
     ComponenteCardapioForm,
@@ -35,6 +35,7 @@ from core.services.analytics_service import AnalyticsService
 from core.services.menu_service import MenuService
 from core.services.instagram_menu_service import InstagramMenuService, DIAS_SEMANA_PT
 from core.services.menu_optimization_service import MenuOptimizationSolver
+from core.services.procurement_service import ProcurementService
 
 
 class AdminDashboardLiveView(PermissaoAdminMixin, TemplateView):
@@ -1002,4 +1003,172 @@ class MenuOptimizationApproveAPIView(PermissaoAdminMixin, View):
             return JsonResponse(resultado)
         except Exception as e:
             return JsonResponse({"sucesso": False, "mensagem": f"Erro ao salvar grade oficial: {str(e)}"}, status=500)
+
+
+class ProcurementDashboardView(PermissaoAdminMixin, TemplateView):
+    """
+    Tela administrativa para Gestão de Suprimentos & Cálculo de Compras (Fase 5).
+    Exibe a lista de insumos com explosão de FTP, conferência de estoque físico e exportações.
+    """
+    template_name = "administracao/compras_suprimentos.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        hoje = timezone.localtime(timezone.now()).date()
+
+        dias_ate_segunda = (7 - hoje.weekday()) % 7
+        if dias_ate_segunda == 0:
+            dias_ate_segunda = 7
+        proxima_segunda = hoje + timedelta(days=dias_ate_segunda)
+        proximo_domingo = proxima_segunda + timedelta(days=6)
+
+        # Cálculo inicial para a próxima semana
+        dados_iniciais = ProcurementService.calcular_ordem_compras(
+            data_inicio=proxima_segunda,
+            data_fim=proximo_domingo,
+        )
+
+        context.update({
+            "hoje": hoje,
+            "data_inicio_sugerida": proxima_segunda.isoformat(),
+            "data_fim_sugerida": proximo_domingo.isoformat(),
+            "dados_compras_json": json.dumps(dados_iniciais),
+            "categorias_insumo": CategoriaInsumo.choices,
+        })
+        return context
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class ProcurementCalculateAPIView(PermissaoAdminMixin, View):
+    """
+    API assíncrona para recalcular a ordem de compras com filtros e conferência de estoque físico.
+    """
+    def post(self, request, *args, **kwargs):
+        try:
+            if request.content_type == "application/json":
+                data = json.loads(request.body.decode("utf-8"))
+            else:
+                data = request.POST
+
+            data_inicio_str = data.get("data_inicio")
+            data_fim_str = data.get("data_fim")
+            margem = float(data.get("margem_seguranca", 0.04))
+            split_animal = float(data.get("split_proteina_animal", 0.88))
+            usar_p85 = bool(data.get("usar_p85", True))
+            conferencia_estoque = data.get("conferencia_estoque", {})
+
+            # Converte chaves de estoque para inteiros
+            estoque_formatado = {int(k): float(v) for k, v in conferencia_estoque.items() if str(v).strip() != ""}
+
+            hoje = timezone.localtime(timezone.now()).date()
+            data_inicio = date.fromisoformat(data_inicio_str) if data_inicio_str else hoje
+            data_fim = date.fromisoformat(data_fim_str) if data_fim_str else (data_inicio + timedelta(days=6))
+
+            resultado = ProcurementService.calcular_ordem_compras(
+                data_inicio=data_inicio,
+                data_fim=data_fim,
+                margem_seguranca=margem,
+                split_proteina_animal=split_animal,
+                usar_p85=usar_p85,
+                conferencia_estoque=estoque_formatado,
+            )
+            return JsonResponse({"sucesso": True, "dados": resultado})
+        except Exception as e:
+            return JsonResponse({"sucesso": False, "mensagem": f"Erro no cálculo de compras: {str(e)}"}, status=500)
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class ProcurementUpdateStockAPIView(PermissaoAdminMixin, View):
+    """
+    API para atualizar imediatamente o estoque atual de um insumo no banco de dados.
+    """
+    def post(self, request, *args, **kwargs):
+        try:
+            if request.content_type == "application/json":
+                data = json.loads(request.body.decode("utf-8"))
+            else:
+                data = request.POST
+
+            insumo_id = int(data.get("insumo_id"))
+            novo_estoque = float(data.get("novo_estoque", 0.0))
+
+            insumo = ProcurementService.atualizar_estoque_fisico(insumo_id, novo_estoque)
+            return JsonResponse({
+                "sucesso": True,
+                "mensagem": f"Estoque de {insumo.nome} atualizado para {insumo.estoque_atual} {insumo.unidade_base}!",
+                "estoque_atual": float(insumo.estoque_atual),
+            })
+        except Exception as e:
+            return JsonResponse({"sucesso": False, "mensagem": f"Erro ao atualizar estoque: {str(e)}"}, status=500)
+
+
+class ProcurementExportExcelView(PermissaoAdminMixin, View):
+    """
+    Endpoint para download da planilha Excel formatada (.xlsx).
+    """
+    def get(self, request, *args, **kwargs):
+        try:
+            hoje = timezone.localtime(timezone.now()).date()
+            data_inicio_str = request.GET.get("data_inicio")
+            data_fim_str = request.GET.get("data_fim")
+            margem = float(request.GET.get("margem", 0.04))
+            split_animal = float(request.GET.get("split_animal", 0.88))
+            usar_p85 = request.GET.get("usar_p85", "true").lower() == "true"
+
+            data_inicio = date.fromisoformat(data_inicio_str) if data_inicio_str else hoje
+            data_fim = date.fromisoformat(data_fim_str) if data_fim_str else (data_inicio + timedelta(days=6))
+
+            dados_compras = ProcurementService.calcular_ordem_compras(
+                data_inicio=data_inicio,
+                data_fim=data_fim,
+                margem_seguranca=margem,
+                split_proteina_animal=split_animal,
+                usar_p85=usar_p85,
+            )
+
+            excel_buffer = ProcurementService.gerar_planilha_excel(dados_compras)
+            nome_arquivo = f"ordem_compras_bandex_{data_inicio.strftime('%d_%m_%Y')}_a_{data_fim.strftime('%d_%m_%Y')}.xlsx"
+
+            response = HttpResponse(
+                excel_buffer.getvalue(),
+                content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+            response["Content-Disposition"] = f'attachment; filename="{nome_arquivo}"'
+            return response
+        except Exception as e:
+            return HttpResponse(f"Erro ao exportar Excel: {str(e)}", status=500)
+
+
+class ProcurementExportPDFView(PermissaoAdminMixin, View):
+    """
+    Endpoint para download do relatório executivo em PDF (.pdf).
+    """
+    def get(self, request, *args, **kwargs):
+        try:
+            hoje = timezone.localtime(timezone.now()).date()
+            data_inicio_str = request.GET.get("data_inicio")
+            data_fim_str = request.GET.get("data_fim")
+            margem = float(request.GET.get("margem", 0.04))
+            split_animal = float(request.GET.get("split_animal", 0.88))
+            usar_p85 = request.GET.get("usar_p85", "true").lower() == "true"
+
+            data_inicio = date.fromisoformat(data_inicio_str) if data_inicio_str else hoje
+            data_fim = date.fromisoformat(data_fim_str) if data_fim_str else (data_inicio + timedelta(days=6))
+
+            dados_compras = ProcurementService.calcular_ordem_compras(
+                data_inicio=data_inicio,
+                data_fim=data_fim,
+                margem_seguranca=margem,
+                split_proteina_animal=split_animal,
+                usar_p85=usar_p85,
+            )
+
+            pdf_buffer = ProcurementService.gerar_documento_pdf(dados_compras)
+            nome_arquivo = f"ordem_compras_bandex_{data_inicio.strftime('%d_%m_%Y')}_a_{data_fim.strftime('%d_%m_%Y')}.pdf"
+
+            response = HttpResponse(pdf_buffer.getvalue(), content_type="application/pdf")
+            response["Content-Disposition"] = f'attachment; filename="{nome_arquivo}"'
+            return response
+        except Exception as e:
+            return HttpResponse(f"Erro ao exportar PDF: {str(e)}", status=500)
 

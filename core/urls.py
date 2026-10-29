@@ -36,6 +36,9 @@ urlpatterns = [
     path("administracao/cardapios/instagram/", views.InstagramCardapioGeneratorView.as_view(), name="admin_instagram_generator"),
     path("administracao/cardapios/instagram/imagem/", views.InstagramCardapioImagemStreamView.as_view(), name="admin_instagram_imagem"),
     path("administracao/cardapios/instagram/zip/", views.InstagramCardapioZipStreamView.as_view(), name="admin_instagram_zip"),
+    path("administracao/compras/", views.ProcurementDashboardView.as_view(), name="admin_compras"),
+    path("administracao/compras/exportar-excel/", views.ProcurementExportExcelView.as_view(), name="admin_compras_exportar_excel"),
+    path("administracao/compras/exportar-pdf/", views.ProcurementExportPDFView.as_view(), name="admin_compras_exportar_pdf"),
     path("administracao/componentes/novo/", views.ComponenteCreateView.as_view(), name="componente_create"),
     path("administracao/alunos/", views.AnaliseAlunosListView.as_view(), name="admin_alunos"),
     path("administracao/alunos/<int:pk>/", views.DossieAlunoDetailView.as_view(), name="dossie_aluno"),
@@ -51,6 +54,8 @@ urlpatterns = [
     path("api/v1/administracao/cardapios/instagram/seed-semana/", views.InstagramCardapioSeedSemanaAPIView.as_view(), name="api_instagram_seed_semana"),
     path("api/v1/administracao/cardapios/otimizar-ia/", views.MenuOptimizationGenerateAPIView.as_view(), name="api_cardapios_otimizar_ia"),
     path("api/v1/administracao/cardapios/aprovar-ia/", views.MenuOptimizationApproveAPIView.as_view(), name="api_cardapios_aprovar_ia"),
+    path("api/v1/administracao/compras/calcular/", views.ProcurementCalculateAPIView.as_view(), name="api_compras_calcular"),
+    path("api/v1/administracao/compras/atualizar-estoque/", views.ProcurementUpdateStockAPIView.as_view(), name="api_compras_atualizar_estoque"),
 
     # Gestão de Funcionários & Pontos (Admin)
     path("administracao/funcionarios/", views.FuncionarioListView.as_view(), name="admin_funcionarios"),

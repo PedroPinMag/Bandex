@@ -1,0 +1,557 @@
+{% extends "base.html" %}
+
+{% block title %}Gestão de Compras & Suprimentos - Administração Bandex{% endblock %}
+
+{% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 py-8">
+    <!-- Cabeçalho -->
+    <div class="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <div class="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1">
+                <span>📦 Engenharia de Alimentos & Procurement</span>
+                <span>•</span>
+                <span>Fase 5 Oficial</span>
+            </div>
+            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight flex items-center gap-3">
+                Gestão de Compras & Suprimentos
+            </h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                Explosão de Fichas Técnicas (BOM), conferência de estoque físico e emissão de ordens de fornecimento em PDF/Excel.
+            </p>
+        </div>
+        <div class="flex items-center gap-3">
+            <button
+                type="button"
+                onclick="alternarTemaAdmin()"
+                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
+            >
+                <span class="dark:hidden">🌙 Modo Escuro</span>
+                <span class="hidden dark:inline">☀️ Modo Claro</span>
+            </button>
+            <a href="{% url 'core:admin_cardapios' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
+                &larr; Voltar aos Cardápios
+            </a>
+        </div>
+    </div>
+
+    <!-- Navegação Interna da Administração -->
+    <div class="flex gap-2 overflow-x-auto pb-4 mb-6 text-sm font-semibold">
+        <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Painel Live</a>
+        <a href="{% url 'core:admin_cardapios' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Cardápios & Kcal</a>
+        <a href="{% url 'core:admin_cardapios_ia' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">🤖 Otimizador IA (MILP)</a>
+        <a href="{% url 'core:admin_compras' %}" class="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl shadow-sm whitespace-nowrap">📦 Compras & Suprimentos</a>
+        <a href="{% url 'core:admin_instagram_generator' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">📸 Artes Instagram</a>
+        <a href="{% url 'core:admin_alunos' %}" class="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl whitespace-nowrap">Análise Alunos</a>
+    </div>
+
+    <!-- Painel de Filtros e Parâmetros de Compras -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-sm mb-8">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-6 border-b border-slate-100 dark:border-slate-800">
+            <div>
+                <h2 class="text-lg font-black text-slate-950 dark:text-white flex items-center gap-2">
+                    <span>🗓️</span> Período de Planejamento de Compras
+                </h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Defina o horizonte de atendimento dos cardápios e ajuste os parâmetros de tolerância operacional.
+                </p>
+            </div>
+            <!-- Presets de Data -->
+            <div class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    onclick="aplicarPresetCompras(7)"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900 transition-all cursor-pointer"
+                >
+                    ⚡ Próxima Semana (7d)
+                </button>
+                <button
+                    type="button"
+                    onclick="aplicarPresetCompras(14)"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all cursor-pointer"
+                >
+                    ⚡ 14 Dias (2 Semanas)
+                </button>
+                <button
+                    type="button"
+                    onclick="aplicarPresetCompras(30)"
+                    class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all cursor-pointer"
+                >
+                    ⚡ Mês Completo (30d)
+                </button>
+            </div>
+        </div>
+
+        <form id="formCompras" onsubmit="recalcularCompras(event)" class="space-y-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                        Data Inicial do Cardápio:
+                    </label>
+                    <input
+                        type="date"
+                        id="inputDataInicio"
+                        value="{{ data_inicio_sugerida }}"
+                        required
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                    />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                        Data Final do Cardápio:
+                    </label>
+                    <input
+                        type="date"
+                        id="inputDataFim"
+                        value="{{ data_fim_sugerida }}"
+                        required
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                    />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                        Margem de Segurança (%):
+                    </label>
+                    <input
+                        type="number"
+                        id="inputMargem"
+                        value="4.0"
+                        min="0"
+                        max="20"
+                        step="0.5"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                    />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">
+                        Consumo Proteína Animal (%):
+                    </label>
+                    <input
+                        type="number"
+                        id="inputSplitAnimal"
+                        value="88.0"
+                        min="50"
+                        max="100"
+                        step="1"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-medium text-sm focus:ring-2 focus:ring-emerald-500 outline-none"
+                    />
+                </div>
+            </div>
+
+            <!-- Botões de Ação e Exportações -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex items-center gap-3 text-xs font-bold text-slate-600 dark:text-slate-400">
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="checkUsarP85" checked class="w-4 h-4 text-emerald-600 rounded" />
+                        Usar Previsão P85 (Teto Seguro de Compras)
+                    </label>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                    <button
+                        type="submit"
+                        id="btnRecalcular"
+                        class="flex-1 sm:flex-initial px-6 py-3 bg-slate-900 dark:bg-white text-white dark:text-slate-950 hover:bg-slate-800 dark:hover:bg-slate-100 font-black rounded-xl text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow"
+                    >
+                        <span>🔄</span> RECALCULAR
+                    </button>
+                    <button
+                        type="button"
+                        onclick="exportarExcel()"
+                        class="px-5 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-all flex items-center gap-2 shadow cursor-pointer"
+                    >
+                        <span>📊</span> EXCEL (.XLSX)
+                    </button>
+                    <button
+                        type="button"
+                        onclick="exportarPDF()"
+                        class="px-5 py-3 bg-rose-600 hover:bg-rose-500 text-white font-black rounded-xl text-xs transition-all flex items-center gap-2 shadow cursor-pointer"
+                    >
+                        <span>📄</span> PDF OFICIAL
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Feedback de Carregamento -->
+    <div id="loadingCompras" class="hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-10 text-center shadow-sm mb-8">
+        <div class="w-14 h-14 border-4 border-emerald-200 dark:border-emerald-900 border-t-emerald-600 rounded-full animate-spin mx-auto mb-3"></div>
+        <h3 class="text-base font-black text-slate-900 dark:text-white">
+            Explodindo Fichas Técnicas & Processando Compras...
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            Calculando demanda de comensais, estoque atual e ordem líquida por insumo.
+        </p>
+    </div>
+
+    <!-- Bloco de Métricas Globais (KPIs) -->
+    <div id="blocoKpis" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Refeições no Período</span>
+            <span id="kpiRefeicoes" class="text-2xl font-black font-mono text-slate-950 dark:text-white">0</span>
+            <span class="text-[10px] block text-slate-500 mt-0.5">Turnos cobertos</span>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Comensais Previstos</span>
+            <span id="kpiComensais" class="text-2xl font-black font-mono text-sky-600 dark:text-sky-400">0</span>
+            <span class="text-[10px] block text-sky-500 font-bold mt-0.5">Demanda Total IA</span>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Insumos Movimentados</span>
+            <span id="kpiInsumosTotal" class="text-2xl font-black font-mono text-slate-950 dark:text-white">0</span>
+            <span class="text-[10px] block text-slate-500 mt-0.5">Catálogo com FTP</span>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Itens a Comprar</span>
+            <span id="kpiItensComprar" class="text-2xl font-black font-mono text-amber-600 dark:text-amber-400">0</span>
+            <span class="text-[10px] block text-amber-500 font-bold mt-0.5">Necessidade Líquida</span>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-sm">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block mb-1">Economia de Estoque</span>
+            <span id="kpiEconomia" class="text-2xl font-black font-mono text-indigo-600 dark:text-indigo-400">R$ 0</span>
+            <span class="text-[10px] block text-slate-500 mt-0.5">Já em almoxarifado</span>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800/80 rounded-3xl p-5 shadow-sm bg-gradient-to-br from-emerald-50/50 to-teal-50/30 dark:from-emerald-950/20 dark:to-teal-950/20">
+            <span class="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400 block mb-1">Custo Total do Pedido</span>
+            <span id="kpiCustoTotal" class="text-2xl font-black font-mono text-emerald-700 dark:text-emerald-300">R$ 0</span>
+            <span class="text-[10px] block text-emerald-600 dark:text-emerald-400 font-bold mt-0.5">Valor da Ordem Final</span>
+        </div>
+    </div>
+
+    <!-- Resumo por Categoria de Insumo / Fornecedor -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm mb-8">
+        <h3 class="text-xs font-black uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
+            <span>🏷️</span> Divisão Orçamentária por Categoria de Fornecedor
+        </h3>
+        <div id="containerCategorias" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    </div>
+
+    <!-- Tabela Detalhada de Insumos com Conferência Rápida de Estoque -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-sm overflow-hidden mb-8">
+        <div class="p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <h3 class="text-base font-black text-slate-950 dark:text-white flex items-center gap-2">
+                    <span>📋</span> Ordem de Compra Detalhada por Insumo
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Você pode alterar o estoque físico in loco antes de gerar o pedido final aos fornecedores.
+                </p>
+            </div>
+            <!-- Filtros de Tabela -->
+            <div class="flex flex-wrap items-center gap-3">
+                <input
+                    type="text"
+                    id="filtroBuscaInsumo"
+                    oninput="filtrarTabelaInsumos()"
+                    placeholder="🔍 Buscar por nome ou SKU..."
+                    class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none w-52"
+                />
+                <select
+                    id="filtroCategoria"
+                    onchange="filtrarTabelaInsumos()"
+                    class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none"
+                >
+                    <option value="">Todas as Categorias</option>
+                    {% for codigo, nome in categorias_insumo %}
+                        <option value="{{ nome }}">{{ nome }}</option>
+                    {% endfor %}
+                </select>
+                <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+                    <input type="checkbox" id="filtroApenasComprar" onchange="filtrarTabelaInsumos()" class="w-4 h-4 text-emerald-600 rounded" />
+                    Apenas c/ Compra
+                </label>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                        <th class="py-3.5 px-4">SKU / Insumo</th>
+                        <th class="py-3.5 px-3">Categoria</th>
+                        <th class="py-3.5 px-2 text-center">Unid.</th>
+                        <th class="py-3.5 px-2 text-right">FC</th>
+                        <th class="py-3.5 px-3 text-right">Demanda Bruta</th>
+                        <th class="py-3.5 px-3 text-right">Demanda + Margem</th>
+                        <th class="py-3.5 px-3 text-right bg-slate-100 dark:bg-slate-800">Estoque Físico</th>
+                        <th class="py-3.5 px-2 text-right">Est. Mín.</th>
+                        <th class="py-3.5 px-3 text-right bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-black">Qtd a Comprar</th>
+                        <th class="py-3.5 px-3 text-right">Custo Unit.</th>
+                        <th class="py-3.5 px-4 text-right">Custo Total</th>
+                        <th class="py-3.5 px-3 text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="tabelaInsumosBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300 font-medium"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    let DADOS_COMPRAS = {{ dados_compras_json|safe }};
+
+    function alternarTemaAdmin() {
+        const html = document.documentElement;
+        if (html.classList.contains("dark")) {
+            html.classList.remove("dark");
+            localStorage.setItem("tema_bandex", "claro");
+        } else {
+            html.classList.add("dark");
+            localStorage.setItem("tema_bandex", "escuro");
+        }
+    }
+
+    function aplicarPresetCompras(dias) {
+        const inputInicio = document.getElementById("inputDataInicio");
+        const inputFim = document.getElementById("inputDataFim");
+
+        let dataInicio = new Date(inputInicio.value + "T00:00:00");
+        if (isNaN(dataInicio.getTime())) {
+            dataInicio = new Date();
+        }
+
+        const dataFim = new Date(dataInicio);
+        dataFim.setDate(dataFim.getDate() + (dias - 1));
+
+        inputFim.value = dataFim.toISOString().split("T")[0];
+        recalcularCompras();
+    }
+
+    async function recalcularCompras(event) {
+        if (event) event.preventDefault();
+
+        const btnRecalcular = document.getElementById("btnRecalcular");
+        const loadingCompras = document.getElementById("loadingCompras");
+
+        const dataInicio = document.getElementById("inputDataInicio").value;
+        const dataFim = document.getElementById("inputDataFim").value;
+        const margem = parseFloat(document.getElementById("inputMargem").value) / 100.0;
+        const splitAnimal = parseFloat(document.getElementById("inputSplitAnimal").value) / 100.0;
+        const usarP85 = document.getElementById("checkUsarP85").checked;
+
+        btnRecalcular.disabled = true;
+        loadingCompras.classList.remove("hidden");
+
+        try {
+            const response = await fetch("{% url 'core:api_compras_calcular' %}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    data_inicio: dataInicio,
+                    data_fim: dataFim,
+                    margem_seguranca: margem,
+                    split_proteina_animal: splitAnimal,
+                    usar_p85: usarP85,
+                }),
+            });
+
+            const data = await response.json();
+            if (!data.sucesso) {
+                alert(data.mensagem || "Erro ao calcular compras.");
+                return;
+            }
+
+            DADOS_COMPRAS = data.dados;
+            renderizarPainelCompras(DADOS_COMPRAS);
+        } catch (err) {
+            console.error(err);
+            alert("Erro de comunicação ao calcular compras.");
+        } finally {
+            btnRecalcular.disabled = false;
+            loadingCompras.classList.add("hidden");
+        }
+    }
+
+    function renderizarPainelCompras(dados) {
+        const totais = dados.totais || {};
+        document.getElementById("kpiRefeicoes").textContent = totais.total_refeicoes_planejadas || 0;
+        document.getElementById("kpiComensais").textContent = Number(totais.total_comensais_previstos || 0).toLocaleString("pt-BR");
+        document.getElementById("kpiInsumosTotal").textContent = totais.total_insumos_analisados || 0;
+        document.getElementById("kpiItensComprar").textContent = totais.total_itens_comprar || 0;
+        document.getElementById("kpiEconomia").textContent = "R$ " + Number(totais.economia_estoque_atual || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+        document.getElementById("kpiCustoTotal").textContent = "R$ " + Number(totais.custo_total_compra || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+
+        // Categorias
+        const containerCat = document.getElementById("containerCategorias");
+        containerCat.innerHTML = "";
+        const categorias = dados.resumo_por_categoria || [];
+
+        categorias.forEach(cat => {
+            const card = document.createElement("div");
+            card.className = "p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between";
+            card.innerHTML = `
+                <div>
+                    <span class="text-xs font-bold text-slate-900 dark:text-white block truncate" title="${cat.categoria_nome}">
+                        ${cat.categoria_nome}
+                    </span>
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                        ${cat.itens_a_comprar} de ${cat.total_itens} item(ns) a comprar
+                    </span>
+                </div>
+                <div class="mt-3 pt-2 border-t border-slate-200 dark:border-slate-700/60 flex items-center justify-between">
+                    <span class="text-[10px] uppercase font-bold text-slate-400">Total:</span>
+                    <span class="text-sm font-black font-mono text-emerald-600 dark:text-emerald-400">
+                        R$ ${Number(cat.custo_total_categoria).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                    </span>
+                </div>
+            `;
+            containerCat.appendChild(card);
+        });
+
+        filtrarTabelaInsumos();
+    }
+
+    function filtrarTabelaInsumos() {
+        if (!DADOS_COMPRAS || !DADOS_COMPRAS.itens) return;
+
+        const busca = (document.getElementById("filtroBuscaInsumo").value || "").toLowerCase().trim();
+        const catFiltro = document.getElementById("filtroCategoria").value;
+        const apenasComprar = document.getElementById("filtroApenasComprar").checked;
+
+        const tbody = document.getElementById("tabelaInsumosBody");
+        tbody.innerHTML = "";
+
+        const itensFiltrados = DADOS_COMPRAS.itens.filter(item => {
+            const matchBusca = !busca || item.nome.toLowerCase().includes(busca) || item.codigo_sku.toLowerCase().includes(busca);
+            const matchCat = !catFiltro || item.categoria_display === catFiltro;
+            const matchCompra = !apenasComprar || item.precisa_comprar;
+            return matchBusca && matchCat && matchCompra;
+        });
+
+        if (itensFiltrados.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="12" class="text-center py-8 text-slate-400 font-bold">Nenhum insumo encontrado para os filtros selecionados.</td></tr>`;
+            return;
+        }
+
+        itensFiltrados.forEach(item => {
+            const tr = document.createElement("tr");
+            tr.className = "hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors";
+
+            let statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">OK</span>`;
+            if (item.status_estoque === "CRITICO") {
+                statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-300 dark:border-red-800">CRÍTICO</span>`;
+            } else if (item.status_estoque === "ALERTA") {
+                statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">ALERTA</span>`;
+            }
+
+            const destaqueComprar = item.precisa_comprar ? "bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 font-black" : "text-slate-400";
+
+            tr.innerHTML = `
+                <td class="py-3 px-4">
+                    <span class="font-bold text-slate-900 dark:text-white block">${item.nome}</span>
+                    <span class="text-[10px] font-mono text-slate-400 block">${item.codigo_sku}</span>
+                </td>
+                <td class="py-3 px-3 text-slate-500 dark:text-slate-400">${item.categoria_display}</td>
+                <td class="py-3 px-2 text-center font-bold text-slate-600 dark:text-slate-400">${item.unidade_base}</td>
+                <td class="py-3 px-2 text-right font-mono text-slate-500">${item.fator_correcao.toFixed(3)}</td>
+                <td class="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300">${item.demanda_bruta.toLocaleString("pt-BR", { minimumFractionDigits: 3 })}</td>
+                <td class="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300">${item.demanda_com_margem.toLocaleString("pt-BR", { minimumFractionDigits: 3 })}</td>
+                <td class="py-3 px-3 text-right bg-slate-100 dark:bg-slate-800/80">
+                    <div class="flex items-center justify-end gap-1.5">
+                        <input
+                            type="number"
+                            step="0.001"
+                            id="inputEstoque_${item.insumo_id}"
+                            value="${item.estoque_atual}"
+                            class="w-20 px-2 py-1 text-right font-mono font-bold rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs outline-none"
+                        />
+                        <button
+                            type="button"
+                            onclick="atualizarEstoqueItem(${item.insumo_id})"
+                            title="Salvar Estoque Físico no Banco"
+                            class="p-1 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 text-xs font-bold"
+                        >
+                            💾
+                        </button>
+                    </div>
+                </td>
+                <td class="py-3 px-2 text-right font-mono text-slate-400">${item.estoque_minimo.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</td>
+                <td class="py-3 px-3 text-right font-mono ${destaqueComprar}">${item.qtd_a_comprar.toLocaleString("pt-BR", { minimumFractionDigits: 3 })}</td>
+                <td class="py-3 px-3 text-right font-mono text-slate-500">R$ ${item.custo_unitario.toFixed(2).replace(".", ",")}</td>
+                <td class="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">R$ ${item.custo_total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                <td class="py-3 px-3 text-center">${statusBadge}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function atualizarEstoqueItem(insumoId) {
+        const input = document.getElementById("inputEstoque_" + insumoId);
+        const novoEstoque = parseFloat(input.value) || 0.0;
+
+        try {
+            const response = await fetch("{% url 'core:api_compras_atualizar_estoque' %}", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    insumo_id: insumoId,
+                    novo_estoque: novoEstoque,
+                }),
+            });
+            const data = await response.json();
+            if (data.sucesso) {
+                // Atualiza o item localmente e recalcula a necessidade
+                const item = DADOS_COMPRAS.itens.find(i => i.insumo_id === insumoId);
+                if (item) {
+                    item.estoque_atual = novoEstoque;
+                    item.necessidade_liquida = item.demanda_com_margem + item.estoque_minimo - novoEstoque;
+                    item.qtd_a_comprar = Math.max(0.0, Math.round(item.necessidade_liquida * 1000) / 1000);
+                    item.custo_total = Math.round(item.qtd_a_comprar * item.custo_unitario * 100) / 100;
+                    item.precisa_comprar = item.qtd_a_comprar > 0;
+                    item.status_estoque = novoEstoque < item.estoque_minimo ? "CRITICO" : (novoEstoque <= item.estoque_minimo * 1.2 ? "ALERTA" : "OK");
+
+                    // Recalcula totais globais
+                    DADOS_COMPRAS.totais.custo_total_compra = DADOS_COMPRAS.itens.reduce((acc, i) => acc + i.custo_total, 0);
+                    DADOS_COMPRAS.totais.total_itens_comprar = DADOS_COMPRAS.itens.filter(i => i.precisa_comprar).length;
+                    renderizarPainelCompras(DADOS_COMPRAS);
+                }
+            } else {
+                alert(data.mensagem || "Erro ao atualizar estoque.");
+            }
+        } catch (err) {
+            console.error(err);
+            alert("Erro de comunicação ao salvar estoque.");
+        }
+    }
+
+    function exportarExcel() {
+        const dataInicio = document.getElementById("inputDataInicio").value;
+        const dataFim = document.getElementById("inputDataFim").value;
+        const margem = parseFloat(document.getElementById("inputMargem").value) / 100.0;
+        const splitAnimal = parseFloat(document.getElementById("inputSplitAnimal").value) / 100.0;
+        const usarP85 = document.getElementById("checkUsarP85").checked;
+
+        const url = `{% url 'core:admin_compras_exportar_excel' %}?data_inicio=${dataInicio}&data_fim=${dataFim}&margem=${margem}&split_animal=${splitAnimal}&usar_p85=${usarP85}`;
+        window.location.href = url;
+    }
+
+    function exportarPDF() {
+        const dataInicio = document.getElementById("inputDataInicio").value;
+        const dataFim = document.getElementById("inputDataFim").value;
+        const margem = parseFloat(document.getElementById("inputMargem").value) / 100.0;
+        const splitAnimal = parseFloat(document.getElementById("inputSplitAnimal").value) / 100.0;
+        const usarP85 = document.getElementById("checkUsarP85").checked;
+
+        const url = `{% url 'core:admin_compras_exportar_pdf' %}?data_inicio=${dataInicio}&data_fim=${dataFim}&margem=${margem}&split_animal=${splitAnimal}&usar_p85=${usarP85}`;
+        window.open(url, "_blank");
+    }
+
+    // Renderiza inicialmente
+    document.addEventListener("DOMContentLoaded", () => {
+        renderizarPainelCompras(DADOS_COMPRAS);
+    });
+</script>
+{% endblock %}
