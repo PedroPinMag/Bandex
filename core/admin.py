@@ -12,6 +12,14 @@ from core.models import (
     ComponenteIngrediente,
     CalendarioAcademico,
     MetricaConsumoRefeicao,
+    AlmoxarifadoLocal,
+    Fornecedor,
+    LoteInsumo,
+    RequisicaoProducao,
+    ItemRequisicaoProducao,
+    MovimentacaoEstoque,
+    InventarioEstoque,
+    ItemInventario,
 )
 
 
@@ -124,3 +132,68 @@ class TransacaoFinanceiraAdmin(admin.ModelAdmin):
     )
     list_filter = ("tipo",)
     search_fields = ("estudante__matricula", "codigo_documento")
+
+
+# ==============================================================================
+# ADMIN: ESTOQUE E ALMOXARIFADO
+# ==============================================================================
+
+@admin.register(AlmoxarifadoLocal)
+class AlmoxarifadoLocalAdmin(admin.ModelAdmin):
+    list_display = ("codigo", "nome", "tipo", "temperatura_monitorada", "temperatura_alvo_celsius", "ativo")
+    list_filter = ("tipo", "temperatura_monitorada", "ativo")
+    search_fields = ("codigo", "nome")
+
+
+@admin.register(Fornecedor)
+class FornecedorAdmin(admin.ModelAdmin):
+    list_display = ("nome_fantasia", "razao_social", "cnpj", "lead_time_padrao_dias", "ativo")
+    search_fields = ("nome_fantasia", "razao_social", "cnpj", "numero_contrato_licitacao")
+    list_filter = ("ativo",)
+
+
+@admin.register(LoteInsumo)
+class LoteInsumoAdmin(admin.ModelAdmin):
+    list_display = ("numero_lote", "insumo", "local_armazenamento", "quantidade_atual", "data_validade", "status")
+    list_filter = ("status", "local_armazenamento", "data_validade")
+    search_fields = ("numero_lote", "insumo__nome", "numero_nota_fiscal", "chave_acesso_nfe")
+    date_hierarchy = "data_validade"
+
+
+class ItemRequisicaoProducaoInline(admin.TabularInline):
+    model = ItemRequisicaoProducao
+    extra = 0
+    autocomplete_fields = ["insumo", "lote_atendido"]
+
+
+@admin.register(RequisicaoProducao)
+class RequisicaoProducaoAdmin(admin.ModelAdmin):
+    list_display = ("codigo", "data_refeicao", "tipo_refeicao", "comensais_previstos", "status", "nutricionista_responsavel")
+    list_filter = ("status", "tipo_refeicao", "data_refeicao")
+    search_fields = ("codigo",)
+    inlines = [ItemRequisicaoProducaoInline]
+    date_hierarchy = "data_refeicao"
+
+
+@admin.register(MovimentacaoEstoque)
+class MovimentacaoEstoqueAdmin(admin.ModelAdmin):
+    list_display = ("data_hora", "tipo", "insumo", "quantidade", "saldo_anterior", "saldo_posterior", "operador")
+    list_filter = ("tipo", "data_hora")
+    search_fields = ("insumo__nome", "documento_fiscal", "observacao_motivo")
+    date_hierarchy = "data_hora"
+
+
+class ItemInventarioInline(admin.TabularInline):
+    model = ItemInventario
+    extra = 0
+    autocomplete_fields = ["insumo", "lote"]
+
+
+@admin.register(InventarioEstoque)
+class InventarioEstoqueAdmin(admin.ModelAdmin):
+    list_display = ("codigo", "local", "data_abertura", "status", "valor_total_divergencia", "responsavel_abertura")
+    list_filter = ("status", "local")
+    search_fields = ("codigo", "local__nome")
+    inlines = [ItemInventarioInline]
+    date_hierarchy = "data_abertura"
+

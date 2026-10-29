@@ -15,6 +15,11 @@ from core.constants import (
     MotivoDecisaoAcesso,
     CategoriaInsumo,
     UnidadeBaseInsumo,
+    TipoLocalArmazenamento,
+    StatusLote,
+    TipoMovimentacaoEstoque,
+    StatusRequisicaoProducao,
+    StatusInventario,
 )
 from core.validators import validar_matricula_estrita
 
@@ -46,6 +51,16 @@ class PerfilFuncionario(models.Model):
         default=False,
         verbose_name="Acesso à Administração & BI",
         help_text="Permite gerenciar turnos, cardápios, funcionários e ver relatórios.",
+    )
+    pode_acessar_cardapios = models.BooleanField(
+        default=False,
+        verbose_name="Acesso a Cardápios & Nutrição",
+        help_text="Permite planejar cardápios, gerenciar fichas técnicas e otimizador IA.",
+    )
+    pode_acessar_estoque = models.BooleanField(
+        default=False,
+        verbose_name="Acesso ao Estoque & Almoxarifado",
+        help_text="Permite gerenciar insumos, entradas com NF-e, requisições e inventário.",
     )
     ativo = models.BooleanField(default=True)
     criado_em = models.DateTimeField(auto_now_add=True)
@@ -900,3 +915,262 @@ class TransacaoFinanceira(models.Model):
 
     def __str__(self) -> str:
         return f"{self.get_tipo_display()}: R$ {self.valor} para {self.estudante.matricula} em {self.criado_em:%d/%m/%Y %H:%M}"
+
+
+# ==============================================================================
+# MÓDULO DE ESTOQUE, ALMOXARIFADO E SUPRIMENTOS (FASE 1 - STOCK LEDGER & BOM)
+# ==============================================================================
+
+
+class AlmoxarifadoLocal(models.Model):
+    """
+    Local físico ou compartimento térmico de armazenamento de insumos (UAN).
+    Exemplos: Despensa Seca, Câmara Fria de Carnes (-18°C), Câmara de Laticínios.
+    """
+    codigo = models.SlugField(max_length=30, unique=True, db_index=True)
+    nome = models.CharField(max_length=100)
+    tipo = models.CharField(max_length=30, choices=TipoLocalArmazenamento.choices)
+    temperatura_monitorada = models.BooleanField(default=False)
+    temperatura_alvo_celsius = models.DecimalField(
+        max_digits=4, decimal_places=1, null=True, blank=True,
+        help_text="Temperatura alvo em °C para câmaras frias."
+    )
+    capacidade_m3 = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal("0.00"))
+    ativo = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Local de Armazenamento"
+        verbose_name_plural = "Locais de Armazenamento"
+        ordering = ["tipo", "nome"]
+
+    def __str__(self) -> str:
+        return f"{self.nome} ({self.get_tipo_display()})"
+
+
+class Fornecedor(models.Model):
+    """
+    Empresa licitada ou fornecedor credenciado para fornecimento de insumos alimentícios.
+    """
+    razao_social = models.CharField(max_length=200)
+    nome_fantasia = models.CharField(max_length=150)
+    cnpj = models.CharField(max_length=18, unique=True, db_index=True)
+    inscricao_estadual = models.CharField(max_length=30, blank=True, default="")
+    numero_contrato_licitacao = models.CharField(max_length=60, blank=True, default="")
+    email_pedidos = models.EmailField(blank=True, default="")
+    telefone_contato = models.CharField(max_length=30, blank=True, default="")
+    lead_time_padrao_dias = models.PositiveSmallIntegerField(
+        default=3,
+        help_text="Prazo médio de entrega após confirmação do pedido."
+    )
+    prazo_pagamento = models.CharField(max_length=50, default="30 dias da NF")
+    ativo = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Fornecedor"
+        verbose_name_plural = "Fornecedores"
+        ordering = ["nome_fantasia"]
+
+    def __str__(self) -> str:
+        return f"{self.nome_fantasia} (CNPJ: {self.cnpj})"
+
+
+class LoteInsumo(models.Model):
+    """
+    Lote físico de insumo recebido no almoxarifado.
+    Permite rastreabilidade sanitária e despacho por FEFO (First Expire, First Out).
+    """
+    insumo = models.ForeignKey(Insumo, on_delete=models.PROTECT, related_name="lotes")
+    numero_lote = models.CharField(max_length=60, db_index=True)
+    fornecedor = models.ForeignKey(
+        Fornecedor, on_delete=models.PROTECT, null=True, blank=True, related_name="lotes_fornecidos"
+    )
+    local_armazenamento = models.ForeignKey(
+        AlmoxarifadoLocal, on_delete=models.PROTECT, related_name="lotes_alocados"
+    )
+    data_fabricacao = models.DateField(null=True, blank=True)
+    data_validade = models.DateField(db_index=True)
+    quantidade_inicial = models.DecimalField(max_digits=12, decimal_places=3)
+    quantidade_atual = models.DecimalField(max_digits=12, decimal_places=3)
+    custo_unitario_aquisicao = models.DecimalField(max_digits=10, decimal_places=4)
+    status = models.CharField(
+        max_length=20, choices=StatusLote.choices, default=StatusLote.ATIVO, db_index=True
+    )
+    numero_nota_fiscal = models.CharField(max_length=60, blank=True, default="")
+    chave_acesso_nfe = models.CharField(max_length=44, blank=True, default="")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Lote de Insumo"
+        verbose_name_plural = "Lotes de Insumos"
+        ordering = ["data_validade", "id"]
+        indexes = [
+            models.Index(fields=["insumo", "status", "data_validade"], name="idx_lote_fefo"),
+        ]
+
+    def __str__(self) -> str:
+        return f"Lote {self.numero_lote} - {self.insumo.nome} (Val: {self.data_validade:%d/%m/%Y}) - {self.quantidade_atual} {self.insumo.unidade_base}"
+
+    @property
+    def is_vencido(self) -> bool:
+        return self.data_validade < timezone.now().date()
+
+
+class RequisicaoProducao(models.Model):
+    """
+    Ordem de requisição de insumos para a Cozinha Central gerada a partir
+    do CardapioRefeicao e do cálculo de comensais (Forecast P85 / Projeção).
+    """
+    codigo = models.CharField(max_length=40, unique=True, db_index=True)
+    cardapio = models.ForeignKey(
+        CardapioRefeicao, on_delete=models.PROTECT, related_name="requisicoes_estoque"
+    )
+    data_refeicao = models.DateField(db_index=True)
+    tipo_refeicao = models.CharField(max_length=20, choices=TipoRefeicao.choices)
+    comensais_previstos = models.PositiveIntegerField(
+        help_text="Projeção P85 do modelo de Machine Learning."
+    )
+    comensais_reais_atendidos = models.PositiveIntegerField(null=True, blank=True)
+    status = models.CharField(
+        max_length=20, choices=StatusRequisicaoProducao.choices,
+        default=StatusRequisicaoProducao.RASCUNHO, db_index=True
+    )
+    nutricionista_responsavel = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="requisicoes_solicitadas"
+    )
+    almoxarife_atendente = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="requisicoes_atendidas"
+    )
+    observacoes = models.TextField(blank=True, default="")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    finalizado_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Requisição de Produção"
+        verbose_name_plural = "Requisições de Produção"
+        ordering = ["-data_refeicao", "-criado_em"]
+
+    def __str__(self) -> str:
+        return f"Req {self.codigo} - {self.data_refeicao} [{self.get_tipo_refeicao_display()}] ({self.get_status_display()})"
+
+
+class ItemRequisicaoProducao(models.Model):
+    """
+    Item constituinte de uma Requisição de Produção com quantidades teóricas calculadas via FTP.
+    """
+    requisicao = models.ForeignKey(RequisicaoProducao, on_delete=models.CASCADE, related_name="itens")
+    insumo = models.ForeignKey(Insumo, on_delete=models.PROTECT)
+    lote_atendido = models.ForeignKey(LoteInsumo, on_delete=models.PROTECT, null=True, blank=True)
+    quantidade_teorica_calculada = models.DecimalField(
+        max_digits=12, decimal_places=3,
+        help_text="Calculada por: Comensais x Peso Bruto por Porção (PBP)."
+    )
+    quantidade_efetivamente_entregue = models.DecimalField(
+        max_digits=12, decimal_places=3, null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = "Item de Requisição de Produção"
+        verbose_name_plural = "Itens de Requisição de Produção"
+
+    def __str__(self) -> str:
+        return f"{self.insumo.nome}: {self.quantidade_teorica_calculada} {self.insumo.unidade_base}"
+
+
+class MovimentacaoEstoque(models.Model):
+    """
+    Ledger Contábil e Histórico Imutável de Movimentações de Estoque (Stock Ledger).
+    Toda entrada, saída, avaria, descarte ou ajuste gera uma linha auditada aqui.
+    """
+    data_hora = models.DateTimeField(default=timezone.now, db_index=True)
+    insumo = models.ForeignKey(Insumo, on_delete=models.PROTECT, related_name="movimentacoes")
+    lote = models.ForeignKey(
+        LoteInsumo, on_delete=models.SET_NULL, null=True, blank=True, related_name="movimentacoes"
+    )
+    local_origem = models.ForeignKey(
+        AlmoxarifadoLocal, on_delete=models.SET_NULL, null=True, blank=True, related_name="saidas"
+    )
+    local_destino = models.ForeignKey(
+        AlmoxarifadoLocal, on_delete=models.SET_NULL, null=True, blank=True, related_name="entradas"
+    )
+    tipo = models.CharField(max_length=35, choices=TipoMovimentacaoEstoque.choices, db_index=True)
+    quantidade = models.DecimalField(max_digits=12, decimal_places=3, help_text="Quantidade absoluta positiva.")
+    saldo_anterior = models.DecimalField(max_digits=12, decimal_places=3)
+    saldo_posterior = models.DecimalField(max_digits=12, decimal_places=3)
+    custo_unitario_momento = models.DecimalField(max_digits=10, decimal_places=4)
+    valor_total_movimento = models.DecimalField(max_digits=12, decimal_places=2)
+    documento_fiscal = models.CharField(max_length=100, blank=True, default="")
+    requisicao_origem = models.ForeignKey(
+        RequisicaoProducao, on_delete=models.SET_NULL, null=True, blank=True, related_name="movimentacoes"
+    )
+    operador = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    observacao_motivo = models.TextField(blank=True, default="")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Movimentação de Estoque"
+        verbose_name_plural = "Movimentações de Estoque"
+        ordering = ["-data_hora"]
+        indexes = [
+            models.Index(fields=["insumo", "-data_hora"], name="idx_mov_insumo_data"),
+            models.Index(fields=["tipo", "-data_hora"], name="idx_mov_tipo_data"),
+        ]
+
+    def __str__(self) -> str:
+        return f"[{self.data_hora:%d/%m/%Y %H:%M}] {self.get_tipo_display()} - {self.insumo.nome}: {self.quantidade} {self.insumo.unidade_base}"
+
+
+class InventarioEstoque(models.Model):
+    """
+    Processo de Balanço / Auditoria de Estoque Físico com contagem cega e conciliação.
+    """
+    codigo = models.CharField(max_length=40, unique=True, db_index=True)
+    local = models.ForeignKey(AlmoxarifadoLocal, on_delete=models.PROTECT, related_name="inventarios")
+    data_abertura = models.DateTimeField(default=timezone.now)
+    data_conclusao = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(
+        max_length=20, choices=StatusInventario.choices, default=StatusInventario.ABERTO, db_index=True
+    )
+    responsavel_abertura = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="inventarios_iniciados"
+    )
+    responsavel_aprovacao = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="inventarios_aprovados"
+    )
+    valor_total_divergencia = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    observacoes = models.TextField(blank=True, default="")
+
+    class Meta:
+        verbose_name = "Inventário de Estoque"
+        verbose_name_plural = "Inventários de Estoque"
+        ordering = ["-data_abertura"]
+
+    def __str__(self) -> str:
+        return f"Inventário {self.codigo} - {self.local.nome} ({self.get_status_display()})"
+
+
+class ItemInventario(models.Model):
+    """
+    Contagem individual de item dentro de um inventário de estoque.
+    """
+    inventario = models.ForeignKey(InventarioEstoque, on_delete=models.CASCADE, related_name="itens_contados")
+    insumo = models.ForeignKey(Insumo, on_delete=models.PROTECT)
+    lote = models.ForeignKey(LoteInsumo, on_delete=models.SET_NULL, null=True, blank=True)
+    saldo_sistema_congelado = models.DecimalField(max_digits=12, decimal_places=3)
+    saldo_fisico_contado = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    diferenca = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    custo_unitario_momento = models.DecimalField(max_digits=10, decimal_places=4)
+
+    class Meta:
+        verbose_name = "Item de Inventário"
+        verbose_name_plural = "Itens de Inventário"
+
+    def __str__(self) -> str:
+        return f"{self.insumo.nome} (Sistema: {self.saldo_sistema_congelado} | Contado: {self.saldo_fisico_contado})"
+

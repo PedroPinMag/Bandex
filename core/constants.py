@@ -57,6 +57,48 @@ class UnidadeBaseInsumo(models.TextChoices):
     UN = "UN", "Unidade (un)"
 
 
+class TipoLocalArmazenamento(models.TextChoices):
+    SECO = "SECO", "Despensa Seca (Grãos, Farinhas, Enlatados)"
+    CAMARA_CONGELADOS = "CAMARA_CONGELADOS", "Câmara de Congelados (-18°C) - Carnes e Aves"
+    CAMARA_RESFRIADOS = "CAMARA_RESFRIADOS", "Câmara de Resfriados (0°C a 4°C) - Laticínios e Embutidos"
+    HORTIFRUTI = "HORTIFRUTI", "Área Climatizada de Hortifrúti (8°C a 12°C)"
+    QUIMICOS = "QUIMICOS", "DML - Produtos de Limpeza e Sanitizantes"
+
+
+class StatusLote(models.TextChoices):
+    ATIVO = "ATIVO", "Ativo / Liberado para Consumo"
+    QUARENTENA = "QUARENTENA", "Em Quarentena / Análise de Qualidade"
+    VENCIDO = "VENCIDO", "Vencido / Bloqueado"
+    ESGOTADO = "ESGOTADO", "Totalmente Consumido"
+    REJEITADO = "REJEITADO", "Rejeitado na Entrega"
+
+
+class TipoMovimentacaoEstoque(models.TextChoices):
+    ENTRADA_COMPRA = "ENTRADA_COMPRA", "Entrada por Nota Fiscal / Compra"
+    ENTRADA_DOACAO = "ENTRADA_DOACAO", "Entrada por Doação / Termo de Fomento"
+    SAIDA_COZINHA = "SAIDA_COZINHA", "Saída para Produção / Cozinha Central"
+    SAIDA_AVARIA = "SAIDA_AVARIA", "Saída por Avaria / Quebra de Embalagem"
+    SAIDA_VALIDADE = "SAIDA_VALIDADE", "Saída por Validade Vencida / Deterioração"
+    SAIDA_DESCARTE_CONTAMINACAO = "SAIDA_DESCARTE_CONTAMINACAO", "Descarte por Não-Conformidade Sanitária"
+    AJUSTE_INVENTARIO_SOBRA = "AJUSTE_INVENTARIO_SOBRA", "Ajuste de Balanço (Sobra de Contagem)"
+    AJUSTE_INVENTARIO_FALTA = "AJUSTE_INVENTARIO_FALTA", "Ajuste de Balanço (Falta de Contagem)"
+    TRANSFERENCIA_ENTRE_LOCAIS = "TRANSFERENCIA_ENTRE_LOCAIS", "Transferência entre Almoxarifados"
+
+
+class StatusRequisicaoProducao(models.TextChoices):
+    RASCUNHO = "RASCUNHO", "Planejada / Em Aberto"
+    SEPARADA = "SEPARADA", "Separada no Almoxarifado"
+    ENTREGUE = "ENTREGUE", "Recebida na Cozinha Central (Baixa Efetivada)"
+    CANCELADA = "CANCELADA", "Cancelada"
+
+
+class StatusInventario(models.TextChoices):
+    ABERTO = "ABERTO", "Contagem em Andamento (Estoque Congelado)"
+    CONCILIADO = "CONCILIADO", "Aguardando Aprovação de Ajuste"
+    APROVADO = "APROVADO", "Finalizado com Lançamentos de Ajuste Gerados"
+    CANCELADO = "CANCELADO", "Cancelado"
+
+
 class TipoTrocaRefeicao(models.TextChoices):
     NENHUMA = "NENHUMA", "Nenhuma"
     DOIS_ALMOCOS_SEM_JANTA_HOJE = "DOIS_ALMOCOS_SEM_JANTA_HOJE", "2º Almoço (Bloqueia Jantar de Hoje)"
