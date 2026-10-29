@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Novo Item Culinário - Cardápios Bandex{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-200 dark:border-slate-800">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
+                <span>🥗</span>
+                <span>Novo Item Culinário & Ficha Técnica</span>
+            </h1>
+            <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
+                Cadastro de preparações, pratos principais, opções veganas, guarnições e bebidas do cardápio.
+            </p>
+        </div>
+        <a href="{% url 'core:cardapios_hub' %}" class="px-4 py-2 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-700 dark:text-slate-300 font-bold rounded-xl text-sm transition-colors self-start sm:self-auto flex items-center gap-2">
+            <span>&larr;</span> Voltar ao Calendário
+        </a>
+    </div>
+
+    <!-- Sub-nav do Cardápio -->
+    {% include "cardapios/_cardapios_nav.html" with active_menu="componentes" %}
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Formulário (2 colunas) -->
+        <div class="lg:col-span-2 bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-5">
+            <h2 class="text-base font-black text-zinc-950 dark:text-white flex items-center gap-2 border-b border-zinc-100 dark:border-slate-800 pb-3">
+                <span>📝</span> Dados da Preparação Culinária
+            </h2>
+
+            <form method="POST" action="{% url 'core:componente_create' %}" class="space-y-4">
+                {% csrf_token %}
+
+                {% if form.errors %}
+                <div class="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-sm font-semibold">
+                    <p class="font-bold mb-1">Por favor, corrija os erros abaixo:</p>
+                    <ul class="list-disc pl-5 space-y-1">
+                        {% for field, errors in form.errors.items %}
+                            {% for error in errors %}
+                                <li>{{ error }}</li>
+                            {% endfor %}
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                <!-- Nome da Preparação -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        Nome da Preparação Culinária *
+                    </label>
+                    <input type="text" name="nome" value="{{ form.nome.value|default:'' }}" required placeholder="Ex: Frango Grelhado com Ervas Finas, Feijão Carioca, Suco de Caju" class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Categoria / Tipo -->
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            Categoria do Prato *
+                        </label>
+                        <select name="tipo" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            {% for val, label in form.fields.tipo.choices %}
+                                <option value="{{ val }}" {% if form.tipo.value == val %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- Kcal por Porção -->
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                            Valor Energético (Kcal por Porção) *
+                        </label>
+                        <input type="number" step="0.1" min="0" name="valor_energetico_kcal" value="{{ form.valor_energetico_kcal.value|default:'0.0' }}" required placeholder="Ex: 220.0" class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-mono font-bold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                    </div>
+                </div>
+
+                <!-- Ingredientes / Ficha Técnica -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        Ficha Técnica & Ingredientes por Porção
+                    </label>
+                    <textarea name="ingredientes" rows="4" placeholder="Ex: 150g de peito de frango, 2g de sal refinado, 1ml de azeite, 0.5g de alecrim fresco..." class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">{{ form.ingredientes.value|default:'' }}</textarea>
+                    <p class="text-xs text-zinc-500 dark:text-slate-400 mt-1">
+                        Utilizado para cálculo do balanço nutricional e explosão de demanda nas requisições do almoxarifado.
+                    </p>
+                </div>
+
+                <!-- Botões de Ação -->
+                <div class="pt-4 border-t border-zinc-100 dark:border-slate-800 flex items-center justify-end gap-3">
+                    <a href="{% url 'core:cardapios_hub' %}" class="px-5 py-2.5 rounded-xl border border-zinc-200 dark:border-slate-700 text-zinc-700 dark:text-slate-300 hover:bg-zinc-100 dark:hover:bg-slate-800 font-bold text-sm transition-colors">
+                        Cancelar
+                    </a>
+                    <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-sm transition-colors shadow-sm flex items-center gap-2">
+                        <span>💾</span> Salvar Item Culinário
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Painel Lateral: Itens Recentes (1 coluna) -->
+        <div class="space-y-4">
+            <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                <h3 class="font-black text-sm text-zinc-950 dark:text-white flex items-center gap-2 pb-3 border-b border-zinc-200 dark:border-slate-800 mb-3">
+                    <span>📋</span>
+                    <span>Preparações Recentes</span>
+                </h3>
+
+                <div class="space-y-2.5 max-h-96 overflow-y-auto">
+                    {% for comp in componentes_recentes %}
+                    <div class="p-3 bg-zinc-50 dark:bg-slate-800/60 rounded-xl text-xs space-y-1">
+                        <div class="font-bold text-zinc-900 dark:text-white flex items-center justify-between">
+                            <span>{{ comp.nome }}</span>
+                            <span class="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">{{ comp.valor_energetico_kcal }} kcal</span>
+                        </div>
+                        <div class="text-[11px] text-zinc-500 dark:text-slate-400 flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-md bg-zinc-200/70 dark:bg-slate-700 text-zinc-700 dark:text-slate-300 font-semibold">
+                                {{ comp.get_tipo_display }}
+                            </span>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-xs text-zinc-500 dark:text-slate-400 py-3 text-center">
+                        Nenhum item culinário cadastrado ainda.
+                    </p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

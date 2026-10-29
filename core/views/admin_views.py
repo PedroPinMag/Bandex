@@ -310,7 +310,7 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
                 "sucesso": True,
                 "cardapio_id": cardapio.pk,
                 "calorias_totais": str(cardapio.calorias_totais),
-                "redirect_url": reverse_lazy("core:admin_cardapios"),
+                "redirect_url": reverse_lazy("core:cardapios_hub"),
             })
 
         except ValidationError as e:
@@ -503,6 +503,14 @@ class RefeicaoPreProgramadaExcluirAPIView(PermissaoCardapiosMixin, View):
 class ComponenteCreateView(PermissaoCardapiosMixin, CreateView):
     model = ComponenteCardapio
     form_class = ComponenteCardapioForm
+    template_name = "cardapios/componente_form.html"
+    success_url = reverse_lazy("core:cardapios_hub")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["active_menu"] = "componentes"
+        ctx["componentes_recentes"] = ComponenteCardapio.objects.all().order_by("-id")[:15]
+        return ctx
 
     def form_valid(self, form):
         comp = form.save()
@@ -516,13 +524,13 @@ class ComponenteCreateView(PermissaoCardapiosMixin, CreateView):
                 "ingredientes": comp.ingredientes or "",
             })
         messages.success(self.request, f"Componente '{comp.nome}' adicionado com sucesso!")
-        return redirect("core:admin_cardapios")
+        return redirect("core:cardapios_hub")
 
     def form_invalid(self, form):
         if self.request.headers.get("x-requested-with") == "XMLHttpRequest":
             return JsonResponse({"sucesso": False, "erros": form.errors}, status=400)
         messages.error(self.request, "Erro ao adicionar componente.")
-        return redirect("core:admin_cardapios")
+        return redirect("core:cardapios_hub")
 
 
 class AnaliseAlunosListView(PermissaoAdminMixin, ListView):

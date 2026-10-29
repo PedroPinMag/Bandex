@@ -151,6 +151,32 @@ class CardapioRefactorFase2TestCase(TestCase):
         self.assertEqual(response_ig.status_code, 200)
         self.assertContains(response_ig, "Instagram")
 
+    def test_nutricionista_acessa_e_cria_componente_culinario(self):
+        """GET /cardapios/componentes/novo/ renderiza template; POST cria item com sucesso."""
+        self.client.login(username="nutri_fase2", password="password123")
+
+        # GET
+        resp_get = self.client.get(reverse("core:componente_create"))
+        self.assertEqual(resp_get.status_code, 200)
+        self.assertContains(resp_get, "Novo Item Culinário")
+        self.assertContains(resp_get, "Ficha Técnica")
+
+        # POST
+        dados = {
+            "nome": "Filé de Tilápia Grelhado",
+            "tipo": TipoComponenteCardapio.PROTEINA,
+            "valor_energetico_kcal": "210.5",
+            "ingredientes": "150g de tilápia, 1ml de azeite, 1g de sal",
+        }
+        resp_post = self.client.post(reverse("core:componente_create"), dados)
+        self.assertEqual(resp_post.status_code, 302)
+        self.assertRedirects(resp_post, reverse("core:cardapios_hub"))
+
+        comp = ComponenteCardapio.objects.filter(nome="Filé de Tilápia Grelhado").first()
+        self.assertIsNotNone(comp)
+        self.assertEqual(comp.tipo, TipoComponenteCardapio.PROTEINA)
+        self.assertEqual(float(comp.valor_energetico_kcal), 210.5)
+
     def test_nutricionista_bloqueado_de_acessar_administracao_governo(self):
         """Nutricionista sem pode_acessar_admin é redirecionado do painel live, auditoria e usuários."""
         self.client.login(username="nutri_fase2", password="password123")
