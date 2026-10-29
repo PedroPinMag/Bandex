@@ -1,0 +1,27 @@
+{
+    "modelo_versao": "1.0.0",
+    "algoritmo": "LightGBM Quantile Regressor",
+    "treinado_em": "2026-10-28T22:32:30.592192",
+    "total_amostras": 727,
+    "features": [
+        "dia_semana",
+        "mes",
+        "dia_do_mes",
+        "tipo_refeicao_idx",
+        "categoria_proteina_idx",
+        "semana_semestre",
+        "is_letivo",
+        "is_semana_provas",
+        "is_recesso",
+        "is_feriado",
+        "is_emenda_feriado",
+        "media_mesmo_dia_semana_4sem",
+        "media_historica_prato"
+    ],
+    "metricas_validacao": {
+        "mae": 161.36,
+        "mape": 25.57,
+        "wape": 14.08
+    },
+    "caminho_artefato": "C:\\Users\\pedro\\PycharmProjects\\Bandex\\core\\ai_models\\demand_forecaster_v1.joblib"
+}
