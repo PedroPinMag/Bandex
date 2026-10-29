@@ -85,11 +85,20 @@ class TipoMovimentacaoEstoque(models.TextChoices):
     TRANSFERENCIA_ENTRE_LOCAIS = "TRANSFERENCIA_ENTRE_LOCAIS", "Transferência entre Almoxarifados"
 
 
+# Alias semântico para descarte/avaria
+TipoMovimentacaoEstoque.PERDA_AVARIA = TipoMovimentacaoEstoque.SAIDA_AVARIA
+
+
 class StatusRequisicaoProducao(models.TextChoices):
     RASCUNHO = "RASCUNHO", "Planejada / Em Aberto"
     SEPARADA = "SEPARADA", "Separada no Almoxarifado"
     ENTREGUE = "ENTREGUE", "Recebida na Cozinha Central (Baixa Efetivada)"
     CANCELADA = "CANCELADA", "Cancelada"
+
+
+# Aliases semânticos para fluxo de requisição
+StatusRequisicaoProducao.APROVADA = StatusRequisicaoProducao.SEPARADA
+StatusRequisicaoProducao.DISPENSADA = StatusRequisicaoProducao.ENTREGUE
 
 
 class StatusInventario(models.TextChoices):

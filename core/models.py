@@ -328,6 +328,18 @@ class Insumo(models.Model):
     def __str__(self) -> str:
         return f"{self.nome} ({self.codigo_sku}) - {self.estoque_atual} {self.unidade_base}"
 
+    @property
+    def is_abaixo_estoque_minimo(self) -> bool:
+        return self.estoque_atual <= self.estoque_minimo
+
+    @property
+    def preco_medio_ponderado(self) -> Decimal:
+        return self.custo_unitario
+
+    @preco_medio_ponderado.setter
+    def preco_medio_ponderado(self, value):
+        self.custo_unitario = value
+
 
 class ComponenteIngrediente(models.Model):
     """
@@ -1123,6 +1135,22 @@ class MovimentacaoEstoque(models.Model):
 
     def __str__(self) -> str:
         return f"[{self.data_hora:%d/%m/%Y %H:%M}] {self.get_tipo_display()} - {self.insumo.nome}: {self.quantidade} {self.insumo.unidade_base}"
+
+    @property
+    def tipo_movimentacao(self) -> str:
+        return self.tipo
+
+    @property
+    def numero_documento(self) -> str:
+        return self.documento_fiscal
+
+    @property
+    def custo_unitario_aplicado(self):
+        return self.custo_unitario_momento
+
+    @property
+    def saldo_lote_apos(self):
+        return self.lote.quantidade_atual if self.lote else self.saldo_posterior
 
 
 class InventarioEstoque(models.Model):
