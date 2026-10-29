@@ -1,6 +1,7 @@
 from decimal import Decimal
 from typing import Optional
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -12,6 +13,8 @@ from core.constants import (
     TipoTrocaRefeicao,
     TipoTransacao,
     MotivoDecisaoAcesso,
+    CategoriaInsumo,
+    UnidadeBaseInsumo,
 )
 from core.validators import validar_matricula_estrita
 
@@ -205,6 +208,19 @@ class ComponenteCardapio(models.Model):
         choices=TipoComponenteCardapio.choices,
         db_index=True,
     )
+    categoria_proteica = models.CharField(
+        max_length=50,
+        blank=True,
+        default="",
+        db_index=True,
+        help_text="Taxonomia da proteína para IA (ex: Bovina, Frango, Suína, Pescado, Ovos, Vegana).",
+    )
+    metodo_cocao = models.CharField(
+        max_length=50,
+        blank=True,
+        default="",
+        help_text="Método culinário principal (ex: Grelhado, Assado, Cozido, Frito).",
+    )
     valor_energetico_kcal = models.DecimalField(
         max_digits=7,
         decimal_places=2,
@@ -230,6 +246,191 @@ class ComponenteCardapio(models.Model):
 
     def __str__(self) -> str:
         return f"{self.nome} [{self.get_tipo_display()}] - {self.valor_energetico_kcal} kcal"
+
+
+class Insumo(models.Model):
+    """
+    Representa a matéria-prima adquirida junto aos fornecedores institucionais.
+    Contém os coeficientes fundamentais de engenharia de alimentos e estoque.
+    """
+    codigo_sku = models.CharField(max_length=60, unique=True, db_index=True)
+    nome = models.CharField(max_length=150, unique=True, db_index=True)
+    categoria = models.CharField(
+        max_length=50,
+        choices=CategoriaInsumo.choices,
+        default=CategoriaInsumo.OUTROS,
+        db_index=True,
+    )
+    unidade_base = models.CharField(
+        max_length=10,
+        choices=UnidadeBaseInsumo.choices,
+        default=UnidadeBaseInsumo.KG,
+    )
+    fator_correcao = models.DecimalField(
+        max_digits=6,
+        decimal_places=3,
+        default=Decimal("1.000"),
+        validators=[MinValueValidator(Decimal("1.000"))],
+        help_text="FC = Peso Bruto / Peso Líquido (perda pré-preparo, cascas, aparas).",
+    )
+    fator_coccao = models.DecimalField(
+        max_digits=6,
+        decimal_places=3,
+        default=Decimal("1.000"),
+        help_text="FCoc = Peso Cozido / Peso Cru (rendimento no preparo térmico).",
+    )
+    custo_unitario = models.DecimalField(
+        max_digits=10,
+        decimal_places=4,
+        default=Decimal("0.0000"),
+        help_text="Custo unitário do insumo em R$ por unidade base.",
+    )
+    estoque_atual = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+        default=Decimal("0.000"),
+        help_text="Estoque físico disponível no almoxarifado/câmaras.",
+    )
+    estoque_minimo = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+        default=Decimal("0.000"),
+        help_text="Estoque de segurança mínimo.",
+    )
+    lead_time_dias = models.PositiveSmallIntegerField(
+        default=3,
+        help_text="Tempo médio de reposição pelo fornecedor em dias.",
+    )
+    ativo = models.BooleanField(default=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Insumo de Almoxarifado"
+        verbose_name_plural = "Insumos de Almoxarifado"
+        ordering = ["categoria", "nome"]
+
+    def __str__(self) -> str:
+        return f"{self.nome} ({self.codigo_sku}) - {self.estoque_atual} {self.unidade_base}"
+
+
+class ComponenteIngrediente(models.Model):
+    """
+    Ficha Técnica de Preparação (FTP): Vincula cada prato (ComponenteCardapio)
+    aos seus insumos constituintes com porções unitárias estritas por comensal.
+    """
+    componente = models.ForeignKey(
+        ComponenteCardapio,
+        on_delete=models.CASCADE,
+        related_name="itens_ficha_tecnica",
+    )
+    insumo = models.ForeignKey(
+        Insumo,
+        on_delete=models.PROTECT,
+        related_name="utilizado_em_componentes",
+    )
+    quantidade_liquida_porcao = models.DecimalField(
+        max_digits=9,
+        decimal_places=4,
+        help_text="Quantidade líquida (pronta para uso) por porção na unidade_base do insumo (kg, L ou un).",
+    )
+    quantidade_bruta_porcao = models.DecimalField(
+        max_digits=9,
+        decimal_places=4,
+        help_text="Quantidade bruta requerida = Qtd Líquida * FC.",
+    )
+    descricao_original = models.CharField(
+        max_length=200,
+        blank=True,
+        default="",
+        help_text="Texto original da receita (ex: 60g de arroz agulhinha cru).",
+    )
+
+    class Meta:
+        verbose_name = "Item da Ficha Técnica (FTP)"
+        verbose_name_plural = "Itens da Ficha Técnica (FTP)"
+        ordering = ["componente", "insumo"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["componente", "insumo"],
+                name="unique_componente_insumo_ftp",
+            )
+        ]
+
+    def save(self, *args, **kwargs) -> None:
+        if self.insumo and self.quantidade_liquida_porcao is not None:
+            fc = self.insumo.fator_correcao or Decimal("1.000")
+            self.quantidade_bruta_porcao = round(self.quantidade_liquida_porcao * fc, 4)
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.componente.nome} -> {self.insumo.nome} ({self.quantidade_liquida_porcao} {self.insumo.unidade_base})"
+
+
+class CalendarioAcademico(models.Model):
+    """
+    Dimensão Temporal Universitária: Alimenta o modelo de Machine Learning com
+    as variáveis exógenas mais correlacionadas com a presença no Restaurante Universitário.
+    """
+    data = models.DateField(primary_key=True)
+    is_letivo = models.BooleanField(default=True, db_index=True)
+    semana_semestre = models.PositiveSmallIntegerField(
+        default=1,
+        help_text="Número da semana no período letivo (1 a 18). 0 se férias/recesso.",
+    )
+    is_semana_provas = models.BooleanField(default=False, db_index=True)
+    is_recesso = models.BooleanField(default=False)
+    is_feriado = models.BooleanField(default=False)
+    is_emenda_feriado = models.BooleanField(default=False, help_text="Emenda ou ponte de feriado.")
+    descricao_evento = models.CharField(max_length=150, blank=True, default="")
+
+    class Meta:
+        verbose_name = "Calendário Acadêmico Analítico"
+        verbose_name_plural = "Calendários Acadêmicos Analíticos"
+        ordering = ["data"]
+
+    def __str__(self) -> str:
+        status = "Letivo" if self.is_letivo else "Não-Letivo"
+        extra = f" ({self.descricao_evento})" if self.descricao_evento else ""
+        return f"{self.data} - {status} Sem.{self.semana_semestre}{extra}"
+
+
+class MetricaConsumoRefeicao(models.Model):
+    """
+    Data Mart / Tabela Analítica de Rollup Diário:
+    Armazena o consolidado fechado de cada turno. Elimina a necessidade
+    de scanear milhões de linhas em LogAcessoBandejao para inferência da IA.
+    """
+    data_refeicao = models.DateField(db_index=True)
+    tipo_refeicao = models.CharField(max_length=20, choices=TipoRefeicao.choices, db_index=True)
+    cardapio = models.ForeignKey(
+        "CardapioRefeicao",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="metricas_fechadas",
+    )
+    hash_cardapio = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    categoria_proteina_principal = models.CharField(max_length=50, blank=True, default="", db_index=True)
+    total_checkins = models.PositiveIntegerField(default=0)
+    total_bolsistas = models.PositiveIntegerField(default=0)
+    total_pagantes = models.PositiveIntegerField(default=0)
+    desperdicio_total_kg = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal("0.00"))
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Métrica Consolidada de Refeição"
+        verbose_name_plural = "Métricas Consolidadas de Refeições"
+        ordering = ["-data_refeicao", "tipo_refeicao"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["data_refeicao", "tipo_refeicao"],
+                name="unique_metrica_data_turno",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"Métrica {self.data_refeicao} [{self.get_tipo_refeicao_display()}]: {self.total_checkins} check-ins"
 
 
 class CardapioRefeicao(models.Model):
@@ -415,8 +616,6 @@ class CardapioRefeicao(models.Model):
                 "ingredientes": self.proteina_secundaria.ingredientes,
             }
         return snapshot
-
-
 
 
 class RefeicaoPreProgramada(models.Model):

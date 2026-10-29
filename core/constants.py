@@ -38,6 +38,25 @@ class TipoComponenteCardapio(models.TextChoices):
     FRUTA = "FRUTA", "Fruta / Sobremesa"
 
 
+class CategoriaInsumo(models.TextChoices):
+    CARNES_AVES = "CARNES_AVES", "Carnes e Aves"
+    PESCADOS = "PESCADOS", "Peixes e Frutos do Mar"
+    VEGETAL_PROTEINA = "VEGETAL_PROTEINA", "Proteínas Vegetais (Tofu, Grãos)"
+    GRAOS_CEREAIS = "GRAOS_CEREAIS", "Grãos, Arroz e Farináceos"
+    HORTIFRUTI = "HORTIFRUTI", "Hortifrúti, Legumes e Verduras"
+    FRUTAS = "FRUTAS", "Frutas In Natura"
+    LATICINIOS_OLEOS = "LATICINIOS_OLEOS", "Laticínios, Ovos e Óleos"
+    TEMPEROS_CONDIMENTOS = "TEMPEROS_CONDIMENTOS", "Temperos, Condimentos e Sal"
+    BEBIDAS_BASES = "BEBIDAS_BASES", "Bases de Bebidas, Sucos e Chás"
+    OUTROS = "OUTROS", "Outros Insumos"
+
+
+class UnidadeBaseInsumo(models.TextChoices):
+    KG = "KG", "Quilograma (kg)"
+    L = "L", "Litro (L)"
+    UN = "UN", "Unidade (un)"
+
+
 class TipoTrocaRefeicao(models.TextChoices):
     NENHUMA = "NENHUMA", "Nenhuma"
     DOIS_ALMOCOS_SEM_JANTA_HOJE = "DOIS_ALMOCOS_SEM_JANTA_HOJE", "2º Almoço (Bloqueia Jantar de Hoje)"
