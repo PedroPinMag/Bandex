@@ -1,5 +1,5 @@
 /**
- * Gate Operator Logic (Tela 1 - Operador da Catraca) - Tema Claro Minimalista
+ * Gate Operator Logic (Tela 1 - Operador da Catraca) - Design Minimalista e Funcional
  */
 document.addEventListener("DOMContentLoaded", () => {
     const pontoCodigo = window.BANDEX_PONTO_CODIGO;
@@ -31,7 +31,12 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
     focarInput();
-    document.addEventListener("click", focarInput);
+    document.addEventListener("click", (e) => {
+        // Não rouba foco se o clique foi no botão de liberar
+        if (e.target && e.target.closest("#btn-confirmar-liberacao")) return;
+        focarInput();
+    });
+
     document.addEventListener("keydown", (e) => {
         if (document.activeElement !== qrInput && /^[0-9]$/.test(e.key)) {
             qrInput.focus();
@@ -41,11 +46,11 @@ document.addEventListener("DOMContentLoaded", () => {
     function resetarPainelOperador() {
         if (!resultContainer) return;
         resultContainer.innerHTML = `
-            <div class="p-12 sm:p-16 text-center bg-zinc-50 border-2 border-dashed border-zinc-300 rounded-3xl text-zinc-500">
-                <div class="w-20 h-20 rounded-full bg-zinc-200 mx-auto flex items-center justify-center text-3xl mb-4">
+            <div class="p-12 sm:p-16 text-center bg-zinc-50 border-2 border-dashed border-zinc-200 rounded-3xl text-zinc-400">
+                <div class="w-16 h-16 rounded-full bg-zinc-100 mx-auto flex items-center justify-center text-2xl mb-3">
                     📷
                 </div>
-                <p class="font-black text-lg text-zinc-700">Aguardando aproximação do cartão do estudante...</p>
+                <p class="font-bold text-base text-zinc-600">Aguardando leitura do cartão...</p>
             </div>
         `;
         focarInput();
@@ -117,102 +122,55 @@ document.addEventListener("DOMContentLoaded", () => {
         const liberado = data.acesso_liberado;
         const pendente = data.requer_confirmacao_operador;
 
-        let molduraCor = "border-red-600 bg-red-50/40";
-        let badgeCor = "bg-red-600 text-white font-black";
-        let badgeTexto = "ACESSO BLOQUEADO";
-
-        if (pendente) {
-            molduraCor = "border-amber-500 bg-amber-50/70";
-            badgeCor = "bg-amber-500 text-zinc-950 font-black";
-            badgeTexto = "⚠️ CONFIRMAÇÃO MANUAL NECESSÁRIA (2ª REFEIÇÃO)";
-        } else if (liberado) {
-            molduraCor = "border-emerald-600 bg-emerald-50/40";
-            badgeCor = "bg-emerald-600 text-white font-black";
-            badgeTexto = "ACESSO LIBERADO";
-        }
-
-        let fotoHtml = `<div class="w-32 h-32 rounded-2xl bg-zinc-200 flex items-center justify-center text-zinc-500 text-3xl font-bold border border-zinc-300 shrink-0">?</div>`;
+        let fotoHtml = `<div class="w-24 h-24 rounded-2xl bg-zinc-100 flex items-center justify-center text-zinc-400 text-2xl font-bold border border-zinc-200 shrink-0">?</div>`;
         if (data.estudante && data.estudante.foto_url) {
-            fotoHtml = `<img src="${data.estudante.foto_url}" class="w-32 h-32 object-cover rounded-2xl border-2 border-zinc-300 shadow-md shrink-0">`;
+            fotoHtml = `<img src="${data.estudante.foto_url}" class="w-24 h-24 object-cover rounded-2xl border-2 border-zinc-200 shadow-sm shrink-0">`;
         }
 
-        let alunoInfo = `<p class="text-zinc-600 font-bold text-lg">Estudante não identificado</p>`;
-        if (data.estudante && data.estudante.nome_completo) {
-            alunoInfo = `
-                <h3 class="text-2xl font-black text-zinc-950">${data.estudante.nome_completo} <span class="text-sm font-normal text-zinc-500">(${data.estudante.pronome || "Não informado"})</span></h3>
-                <p class="font-mono text-zinc-900 text-lg mt-1">Matrícula: <strong class="font-black text-emerald-800 text-xl">${data.estudante.matricula}</strong></p>
-                <div class="flex gap-2 mt-2">
-                    <span class="px-3 py-1 text-xs rounded-lg bg-white border border-zinc-300 font-bold text-zinc-800">${data.estudante.categoria_display || data.estudante.categoria}</span>
-                    <span class="px-3 py-1 text-xs rounded-lg bg-white border border-zinc-300 font-bold text-zinc-800">${data.estudante.status_elegibilidade_display || data.estudante.status_elegibilidade}</span>
-                </div>
-            `;
-        }
+        const nome = data.estudante && data.estudante.nome_completo ? data.estudante.nome_completo : (liberado ? "Estudante" : "Não Identificado");
+        const matricula = data.estudante ? data.estudante.matricula : (data.matricula_lida || "---");
 
-        let financeiroInfo = "";
-        if (data.financeiro) {
-            const deb = data.financeiro.isento ? "ISENTO (R$ 0,00)" : `R$ ${data.financeiro.valor_debitado}`;
-            financeiroInfo = `
-                <div class="grid grid-cols-2 gap-4 mt-6 pt-4 border-t-2 border-zinc-200 text-sm">
-                    <div class="bg-white p-3 rounded-xl border border-zinc-200 shadow-sm">
-                        <span class="text-zinc-500 block text-xs font-bold uppercase">Valor Cobrado</span>
-                        <span class="font-black text-zinc-950 text-xl">${deb}</span>
-                    </div>
-                    <div class="bg-white p-3 rounded-xl border border-zinc-200 shadow-sm">
-                        <span class="text-zinc-500 block text-xs font-bold uppercase">Saldo Atualizado</span>
-                        <span class="font-black ${data.financeiro.isento ? "text-zinc-500" : "text-emerald-700"} text-xl">
-                            ${data.financeiro.saldo_atual ? `R$ ${data.financeiro.saldo_atual}` : "N/A"}
-                        </span>
-                    </div>
-                </div>
-            `;
-        }
-
-        let acaoOperadorHtml = "";
+        // 1. CASO: REPETIÇÃO PENDENTE (Design ultra-minimalista: foto, nome e BOTÃO GRANDE LIBERAR)
         if (pendente && data.estudante) {
-            acaoOperadorHtml = `
-                <div class="mt-6 p-5 rounded-2xl bg-amber-100/90 border-2 border-amber-300 shadow-sm">
-                    <div class="flex items-center gap-3 mb-2">
-                        <span class="text-3xl">⚠️</span>
-                        <div>
-                            <h4 class="font-black text-amber-950 text-base">REPETIÇÃO OU POSSÍVEL LEITURA DUPLICADA</h4>
-                            <p class="text-xs text-amber-900 font-semibold">O estudante já realizou uma refeição neste turno. Confirme apenas se o estudante estiver realmente repetindo, ou cancele para descartar leituras acidentais.</p>
+            resultContainer.innerHTML = `
+                <div class="p-8 rounded-3xl border-2 border-amber-400 bg-amber-50/40 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-200 text-amber-900">
+                            Repetição de Refeição
+                        </span>
+                        <span class="text-xs font-mono font-bold text-zinc-400">${data.horario_formatado || ""}</span>
+                    </div>
+
+                    <div class="flex items-center gap-5">
+                        ${fotoHtml}
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-2xl font-black text-zinc-950 truncate">${nome}</h3>
+                            <p class="font-mono text-sm text-zinc-600 mt-0.5">Matrícula: <strong class="text-zinc-900">${matricula}</strong></p>
+                            <p class="text-xs text-amber-900 font-semibold mt-1">Já almoçou/jantou hoje. Deseja liberar a repetição?</p>
                         </div>
                     </div>
-                    <div class="flex flex-col sm:flex-row gap-3 mt-4">
-                        <button id="btn-confirmar-liberacao" type="button" class="flex-1 py-4 px-6 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-base rounded-2xl transition-all shadow-md flex items-center justify-center gap-2">
-                            <span>✓</span> LIBERAR 2ª REFEIÇÃO (CONFIRMAR)
+
+                    <div class="mt-6 space-y-3">
+                        <button
+                            id="btn-confirmar-liberacao"
+                            type="button"
+                            class="w-full h-20 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-2xl tracking-wider uppercase rounded-2xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                        >
+                            LIBERAR
                         </button>
-                        <button id="btn-cancelar-liberacao" type="button" class="py-4 px-6 bg-white hover:bg-zinc-100 active:bg-zinc-200 text-zinc-800 border-2 border-zinc-300 font-black text-base rounded-2xl transition-all shadow-sm flex items-center justify-center gap-2">
-                            <span>✕</span> CANCELAR
-                        </button>
+                        <div class="text-center">
+                            <button
+                                id="btn-cancelar-liberacao"
+                                type="button"
+                                class="text-xs font-bold text-zinc-400 hover:text-zinc-700 uppercase tracking-wider py-1"
+                            >
+                                Descartar Leitura
+                            </button>
+                        </div>
                     </div>
                 </div>
             `;
-        }
 
-        resultContainer.innerHTML = `
-            <div class="p-8 rounded-3xl border-4 ${molduraCor} transition-all duration-200 shadow-lg">
-                <div class="flex items-center justify-between mb-6">
-                    <span class="px-5 py-2 rounded-xl text-base tracking-wide ${badgeCor}">${badgeTexto}</span>
-                    <span class="text-sm font-mono font-bold text-zinc-500">${data.horario_formatado || ""}</span>
-                </div>
-                <div class="flex flex-col sm:flex-row gap-6 items-start">
-                    ${fotoHtml}
-                    <div class="flex-1">
-                        ${alunoInfo}
-                    </div>
-                </div>
-                <div class="mt-6 p-4 rounded-2xl bg-white border border-zinc-200 shadow-sm text-base">
-                    <p class="font-black ${liberado ? "text-emerald-800" : (pendente ? "text-amber-900" : "text-red-800")}">${data.mensagem}</p>
-                    ${data.foi_refeicao_troca ? `<p class="text-xs text-amber-800 mt-2 font-black uppercase">⚠️ REFEIÇÃO DE TROCA REGISTRADA (2ª ENTRADA NO TURNO)</p>` : ""}
-                </div>
-                ${acaoOperadorHtml}
-                ${financeiroInfo}
-            </div>
-        `;
-
-        // Ativa os botões de confirmação/cancelamento
-        if (pendente && data.estudante) {
             const btnConfirmar = document.getElementById("btn-confirmar-liberacao");
             const btnCancelar = document.getElementById("btn-cancelar-liberacao");
 
@@ -228,7 +186,53 @@ document.addEventListener("DOMContentLoaded", () => {
                     channel.postMessage({ tipo: "RESET_MONITOR" });
                 });
             }
+            return;
         }
+
+        // 2. CASO: ACESSO LIBERADO
+        if (liberado) {
+            resultContainer.innerHTML = `
+                <div class="p-8 rounded-3xl border-2 border-emerald-500 bg-emerald-50/40 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <span class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-600 text-white">
+                            Acesso Liberado
+                        </span>
+                        <span class="text-xs font-mono font-bold text-zinc-400">${data.horario_formatado || ""}</span>
+                    </div>
+
+                    <div class="flex items-center gap-5">
+                        ${fotoHtml}
+                        <div class="min-w-0 flex-1">
+                            <h3 class="text-2xl font-black text-zinc-950 truncate">${nome}</h3>
+                            <p class="font-mono text-sm text-zinc-600 mt-0.5">Matrícula: <strong class="text-zinc-900">${matricula}</strong></p>
+                            <p class="text-sm font-bold text-emerald-800 mt-1">${data.mensagem}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+
+        // 3. CASO: ACESSO BLOQUEADO
+        resultContainer.innerHTML = `
+            <div class="p-8 rounded-3xl border-2 border-red-500 bg-red-50/40 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <span class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-red-600 text-white">
+                        Acesso Bloqueado
+                    </span>
+                    <span class="text-xs font-mono font-bold text-zinc-400">${data.horario_formatado || ""}</span>
+                </div>
+
+                <div class="flex items-center gap-5">
+                    ${fotoHtml}
+                    <div class="min-w-0 flex-1">
+                        <h3 class="text-2xl font-black text-zinc-950 truncate">${nome}</h3>
+                        <p class="font-mono text-sm text-zinc-600 mt-0.5">Matrícula: <strong class="text-zinc-900">${matricula}</strong></p>
+                        <p class="text-sm font-bold text-red-800 mt-1">${data.mensagem}</p>
+                    </div>
+                </div>
+            </div>
+        `;
     }
 
     function adicionarAoHistorico(data) {
@@ -237,27 +241,27 @@ document.addEventListener("DOMContentLoaded", () => {
         const pendente = data.requer_confirmacao_operador;
 
         let icon = "✗";
-        let colorClass = "text-red-700 bg-red-50 border-red-300";
+        let colorClass = "text-red-700 bg-red-50 border-red-200";
 
         if (pendente) {
             icon = "⚠️";
-            colorClass = "text-amber-800 bg-amber-50 border-amber-300";
+            colorClass = "text-amber-800 bg-amber-50 border-amber-200";
         } else if (liberado) {
             icon = "✓";
-            colorClass = "text-emerald-700 bg-emerald-50 border-emerald-300";
+            colorClass = "text-emerald-700 bg-emerald-50 border-emerald-200";
         }
 
         const mat = (data.estudante && data.estudante.matricula) || data.matricula_lida || "???";
 
         const item = document.createElement("li");
-        item.className = `p-3.5 border-2 ${colorClass} rounded-2xl text-xs flex justify-between items-center font-semibold`;
+        item.className = `p-3 border ${colorClass} rounded-2xl text-xs flex justify-between items-center font-semibold`;
         item.innerHTML = `
             <div class="flex items-center gap-2.5">
-                <span class="font-black text-base">${icon}</span>
+                <span class="font-black text-sm">${icon}</span>
                 <span class="font-mono font-black text-sm text-zinc-900">${mat}</span>
-                ${pendente ? `<span class="text-[10px] uppercase font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded border border-amber-200">Aguardando Operador</span>` : ""}
+                ${pendente ? `<span class="text-[10px] uppercase font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">Pendente</span>` : ""}
             </div>
-            <span class="text-zinc-600 font-mono text-xs">${data.horario_formatado || ""}</span>
+            <span class="text-zinc-500 font-mono text-xs">${data.horario_formatado || ""}</span>
         `;
         historyList.prepend(item);
 
