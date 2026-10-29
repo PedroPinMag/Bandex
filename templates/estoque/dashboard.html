@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+
+{% block title %}Almoxarifado & Estoque - Bandex{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-200 dark:border-slate-800">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
+                <span>📦</span>
+                <span>Almoxarifado & Controle de Estoque</span>
+            </h1>
+            <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
+                Gestão sanitária com despacho FEFO, auditoria em livro-razão imutável e recálculo contábil de PMP.
+            </p>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+            <a href="{% url 'core:estoque_entrada_nf' %}" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition-all shadow-sm flex items-center gap-2">
+                <span>📥</span> Entrada de NF-e
+            </a>
+            <a href="{% url 'core:estoque_avaria_nova' %}" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-900/60 dark:text-rose-300 font-bold rounded-xl text-sm transition-all flex items-center gap-2">
+                <span>⚠️</span> Avaria / Descarte
+            </a>
+        </div>
+    </div>
+
+    <!-- Sub-nav -->
+    {% include "estoque/_estoque_nav.html" with active_menu="hub" %}
+
+    <!-- 4 Cards de KPIs Executivos -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- KPI 1: Capital Imobilizado -->
+        <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between text-zinc-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">
+                <span>Capital Imobilizado</span>
+                <span class="text-base">💰</span>
+            </div>
+            <div class="text-2xl font-black text-zinc-950 dark:text-white font-mono">
+                R$ {{ kpis.capital_imobilizado_reais|floatformat:2 }}
+            </div>
+            <p class="text-xs text-zinc-500 dark:text-slate-400 mt-1 font-semibold">
+                Valor total dos lotes ativos em almoxarifados
+            </p>
+        </div>
+
+        <!-- KPI 2: Itens Abaixo do Mínimo -->
+        <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between text-zinc-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">
+                <span>Estoque Crítico</span>
+                <span class="text-base">🚨</span>
+            </div>
+            <div class="flex items-baseline gap-2">
+                <span class="text-2xl font-black font-mono {% if kpis.total_abaixo_minimo > 0 %}text-rose-600 dark:text-rose-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">
+                    {{ kpis.total_abaixo_minimo }}
+                </span>
+                <span class="text-xs font-bold text-zinc-500 dark:text-slate-400">itens abaixo do mín.</span>
+                {% if kpis.total_abaixo_minimo > 0 %}
+                <span class="flex h-2.5 w-2.5 relative ml-auto">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500"></span>
+                </span>
+                {% endif %}
+            </div>
+            <p class="text-xs text-zinc-500 dark:text-slate-400 mt-1 font-semibold">
+                Insumos que requerem pedido de compra urgente
+            </p>
+        </div>
+
+        <!-- KPI 3: Vencimento Próximo (7 dias) -->
+        <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between text-zinc-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">
+                <span>Validade Crítica (7 dias)</span>
+                <span class="text-base">⏳</span>
+            </div>
+            <div class="flex items-baseline gap-2">
+                <span class="text-2xl font-black font-mono {% if kpis.lotes_vencendo_7_dias > 0 %}text-amber-600 dark:text-amber-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">
+                    {{ kpis.lotes_vencendo_7_dias }}
+                </span>
+                <span class="text-xs font-bold text-zinc-500 dark:text-slate-400">lotes em risco</span>
+            </div>
+            <p class="text-xs text-zinc-500 dark:text-slate-400 mt-1 font-semibold">
+                Priorizados para preparo pelo motor FEFO
+            </p>
+        </div>
+
+        <!-- KPI 4: Movimentações Hoje -->
+        <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between text-zinc-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider mb-2">
+                <span>Movimentações Hoje</span>
+                <span class="text-base">📑</span>
+            </div>
+            <div class="text-2xl font-black text-zinc-950 dark:text-white font-mono">
+                {{ kpis.total_movimentacoes_hoje }}
+            </div>
+            <p class="text-xs text-zinc-500 dark:text-slate-400 mt-1 font-semibold">
+                Lançamentos auditados no livro-razão diário
+            </p>
+        </div>
+    </div>
+
+    <!-- Barra de Filtros e Busca -->
+    <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <form method="GET" class="flex flex-col sm:flex-row gap-3">
+            <div class="flex-1 relative">
+                <input type="text" name="q" value="{{ busca }}" placeholder="Buscar por SKU ou Nome do insumo..." class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-900 dark:text-white placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+
+            <select name="categoria" class="bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <option value="">Todas as Categorias</option>
+                {% for code, label in categorias %}
+                <option value="{{ code }}" {% if filtro_categoria == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+
+            <select name="status" class="bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                <option value="">Todos os Níveis</option>
+                <option value="abaixo_minimo" {% if filtro_status == 'abaixo_minimo' %}selected{% endif %}>Abaixo do Mínimo</option>
+                <option value="zerado" {% if filtro_status == 'zerado' %}selected{% endif %}>Estoque Zerado</option>
+            </select>
+
+            <button type="submit" class="px-5 py-2.5 bg-zinc-900 hover:bg-zinc-800 text-white font-bold rounded-xl text-sm transition-colors shadow-sm">
+                Filtrar
+            </button>
+            {% if busca or filtro_categoria or filtro_status %}
+            <a href="{% url 'core:estoque_hub' %}" class="px-4 py-2.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-zinc-700 dark:text-slate-300 font-bold rounded-xl text-sm transition-colors text-center">
+                Limpar
+            </a>
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- Grade Principal: Tabela de Insumos + Painel Lateral -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Coluna da Esquerda (2 cols): Tabela de Insumos -->
+        <div class="lg:col-span-2 bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+            <div class="p-4 border-b border-zinc-200 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm text-zinc-950 dark:text-white uppercase tracking-wider">Insumos Cadastrados</span>
+                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-zinc-100 dark:bg-slate-800 text-zinc-600 dark:text-slate-300">
+                        {{ total_insumos_encontrados }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto flex-1">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-zinc-50/75 dark:bg-slate-800/50 border-b border-zinc-200 dark:border-slate-800 text-zinc-500 dark:text-slate-400 font-black uppercase tracking-wider">
+                            <th class="py-3 px-4">Insumo / SKU</th>
+                            <th class="py-3 px-3">Categoria</th>
+                            <th class="py-3 px-3 text-right">Saldo Físico</th>
+                            <th class="py-3 px-3 text-right">Estoque Mín.</th>
+                            <th class="py-3 px-3 text-right">PMP (Custo Méd.)</th>
+                            <th class="py-3 px-4 text-center">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-100 dark:divide-slate-800 font-medium">
+                        {% for insumo in insumos %}
+                        <tr class="hover:bg-zinc-50 dark:hover:bg-slate-800/40 transition-colors">
+                            <td class="py-3 px-4">
+                                <div class="font-bold text-zinc-950 dark:text-white text-sm">{{ insumo.nome }}</div>
+                                <div class="font-mono text-[11px] text-zinc-400">{{ insumo.codigo_sku }}</div>
+                            </td>
+                            <td class="py-3 px-3">
+                                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-zinc-100 dark:bg-slate-800 text-zinc-600 dark:text-slate-300">
+                                    {{ insumo.get_categoria_display }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-3 text-right font-mono font-bold text-sm">
+                                <span class="{% if insumo.is_abaixo_estoque_minimo %}text-rose-600 dark:text-rose-400{% else %}text-zinc-900 dark:text-white{% endif %}">
+                                    {{ insumo.estoque_atual|floatformat:2 }}
+                                </span>
+                                <span class="text-zinc-400 text-xs font-normal">{{ insumo.unidade_base }}</span>
+                            </td>
+                            <td class="py-3 px-3 text-right font-mono text-zinc-500 dark:text-slate-400">
+                                {{ insumo.estoque_minimo|floatformat:1 }} {{ insumo.unidade_base }}
+                            </td>
+                            <td class="py-3 px-3 text-right font-mono text-zinc-700 dark:text-slate-300">
+                                R$ {{ insumo.custo_unitario|floatformat:4 }}
+                            </td>
+                            <td class="py-3 px-4 text-center">
+                                <a href="{% url 'core:estoque_insumo_lotes' insumo.pk %}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-amber-950/40 text-zinc-700 dark:text-slate-300 hover:text-amber-800 dark:hover:text-amber-300 font-bold text-xs transition-colors">
+                                    <span>🔍</span> Lotes & Extrato
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="py-8 text-center text-zinc-500 dark:text-slate-400 font-semibold">
+                                Nenhum insumo encontrado com os critérios de filtro informados.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Coluna da Direita (1 col): Lotes Urgentes & Livro-Razão Recente -->
+        <div class="space-y-6">
+            <!-- Card: Lotes Vencendo em Breve -->
+            <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div class="flex items-center justify-between pb-3 mb-3 border-b border-zinc-200 dark:border-slate-800">
+                    <h3 class="font-black text-sm text-zinc-950 dark:text-white flex items-center gap-2">
+                        <span>⏳</span>
+                        <span>Vencimentos Próximos (FEFO)</span>
+                    </h3>
+                </div>
+
+                <div class="space-y-3">
+                    {% for lote in lotes_urgentes %}
+                    <div class="p-3 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-xl flex items-center justify-between text-xs">
+                        <div>
+                            <div class="font-bold text-zinc-900 dark:text-white">{{ lote.insumo.nome }}</div>
+                            <div class="text-zinc-500 dark:text-slate-400 font-mono text-[11px]">
+                                Lote: {{ lote.numero_lote }} • {{ lote.local_armazenamento.nome }}
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="font-bold text-amber-700 dark:text-amber-400">
+                                Val: {{ lote.data_validade|date:"d/m/Y" }}
+                            </div>
+                            <div class="font-mono text-zinc-600 dark:text-slate-400 font-semibold">
+                                {{ lote.quantidade_atual|floatformat:1 }} {{ lote.insumo.unidade_base }}
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-xs text-zinc-500 dark:text-slate-400 py-3 text-center">
+                        Nenhum lote com validade crítica identificada no momento.
+                    </p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- Card: Livro-Razão Recente (Audit Trail) -->
+            <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+                <div class="flex items-center justify-between pb-3 mb-3 border-b border-zinc-200 dark:border-slate-800">
+                    <h3 class="font-black text-sm text-zinc-950 dark:text-white flex items-center gap-2">
+                        <span>📑</span>
+                        <span>Últimos Lançamentos (Ledger)</span>
+                    </h3>
+                </div>
+
+                <div class="space-y-3">
+                    {% for mov in movimentacoes_recentes %}
+                    <div class="text-xs border-b border-zinc-100 dark:border-slate-800/80 pb-2.5 last:border-0 last:pb-0">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-zinc-900 dark:text-white">{{ mov.insumo.nome }}</span>
+                            <span class="font-mono font-bold text-[11px]
+                                {% if 'ENTRADA' in mov.tipo %}text-emerald-600 dark:text-emerald-400
+                                {% elif 'SAIDA' in mov.tipo %}text-rose-600 dark:text-rose-400
+                                {% else %}text-zinc-600 dark:text-slate-300{% endif %}">
+                                {% if 'ENTRADA' in mov.tipo %}+{% elif 'SAIDA' in mov.tipo %}-{% endif %}{{ mov.quantidade|floatformat:2 }} {{ mov.insumo.unidade_base }}
+                            </span>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-zinc-500 dark:text-slate-400 mt-0.5">
+                            <span>{{ mov.get_tipo_display }}</span>
+                            <span class="font-mono">{{ mov.data_hora|date:"H:i" }}</span>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-xs text-zinc-500 dark:text-slate-400 py-3 text-center">
+                        Nenhuma movimentação registrada hoje.
+                    </p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

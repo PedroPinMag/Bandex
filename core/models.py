@@ -1182,6 +1182,10 @@ class InventarioEstoque(models.Model):
     def __str__(self) -> str:
         return f"Inventário {self.codigo} - {self.local.nome} ({self.get_status_display()})"
 
+    @property
+    def itens(self):
+        return self.itens_contados
+
 
 class ItemInventario(models.Model):
     """
@@ -1201,4 +1205,36 @@ class ItemInventario(models.Model):
 
     def __str__(self) -> str:
         return f"{self.insumo.nome} (Sistema: {self.saldo_sistema_congelado} | Contado: {self.saldo_fisico_contado})"
+
+    @property
+    def quantidade_sistema(self) -> Decimal:
+        return self.saldo_sistema_congelado
+
+    @quantidade_sistema.setter
+    def quantidade_sistema(self, val: Decimal):
+        self.saldo_sistema_congelado = val
+
+    @property
+    def quantidade_contada(self) -> Decimal:
+        return self.saldo_fisico_contado if self.saldo_fisico_contado is not None else self.saldo_sistema_congelado
+
+    @quantidade_contada.setter
+    def quantidade_contada(self, val: Decimal):
+        self.saldo_fisico_contado = val
+
+    @property
+    def divergencia_quantidade(self) -> Decimal:
+        if self.saldo_fisico_contado is not None:
+            return self.saldo_fisico_contado - self.saldo_sistema_congelado
+        return Decimal("0.000")
+
+    @property
+    def valor_divergencia(self) -> Decimal:
+        return round(self.divergencia_quantidade * self.custo_unitario_momento, 2)
+
+    def calcular_divergencia(self):
+        if self.saldo_fisico_contado is not None:
+            self.diferenca = self.saldo_fisico_contado - self.saldo_sistema_congelado
+        else:
+            self.diferenca = Decimal("0.000")
 

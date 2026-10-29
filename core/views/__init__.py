@@ -50,6 +50,16 @@ from .admin_views import (
     ProcurementExportExcelView,
     ProcurementExportPDFView,
 )
+from .estoque_views import (
+    EstoqueHubDashboardView,
+    EntradaNotaFiscalView,
+    RegistroAvariaView,
+    RequisicoesProducaoListView,
+    RequisicaoProducaoDetailView,
+    InsumoLotesDetailView,
+    InventarioEstoqueListView,
+    InventarioContagemView,
+)
 
 __all__ = [
     "HomePortalView",
@@ -98,4 +108,12 @@ __all__ = [
     "ProcurementUpdateStockAPIView",
     "ProcurementExportExcelView",
     "ProcurementExportPDFView",
+    "EstoqueHubDashboardView",
+    "EntradaNotaFiscalView",
+    "RegistroAvariaView",
+    "RequisicoesProducaoListView",
+    "RequisicaoProducaoDetailView",
+    "InsumoLotesDetailView",
+    "InventarioEstoqueListView",
+    "InventarioContagemView",
 ]

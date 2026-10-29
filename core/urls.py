@@ -37,6 +37,16 @@ urlpatterns = [
     path("cardapios/instagram/zip/", views.InstagramCardapioZipStreamView.as_view(), name="instagram_zip"),
     path("cardapios/componentes/novo/", views.ComponenteCreateView.as_view(), name="componente_create"),
 
+    # Módulo de Estoque & Almoxarifado (Hub Dedicado - Fase 4)
+    path("estoque/", views.EstoqueHubDashboardView.as_view(), name="estoque_hub"),
+    path("estoque/entradas/nova/", views.EntradaNotaFiscalView.as_view(), name="estoque_entrada_nf"),
+    path("estoque/avarias/nova/", views.RegistroAvariaView.as_view(), name="estoque_avaria_nova"),
+    path("estoque/requisicoes/", views.RequisicoesProducaoListView.as_view(), name="estoque_requisicoes"),
+    path("estoque/requisicoes/<int:pk>/", views.RequisicaoProducaoDetailView.as_view(), name="estoque_requisicao_detail"),
+    path("estoque/insumos/<int:pk>/lotes/", views.InsumoLotesDetailView.as_view(), name="estoque_insumo_lotes"),
+    path("estoque/inventario/", views.InventarioEstoqueListView.as_view(), name="estoque_inventario"),
+    path("estoque/inventario/<int:pk>/", views.InventarioContagemView.as_view(), name="estoque_inventario_contagem"),
+
     # Módulo 3 - Administração e Governança Operacional
     path("administracao/", views.AdminDashboardLiveView.as_view(), name="admin_dashboard"),
     path("administracao/alunos/", views.AnaliseAlunosListView.as_view(), name="admin_alunos"),

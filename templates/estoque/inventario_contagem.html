@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}Contagem {{ inventario.codigo }} - Estoque Bandex{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-200 dark:border-slate-800">
+        <div>
+            <div class="flex items-center gap-2 mb-1">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-black
+                    {% if inventario.status == 'APROVADO' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300
+                    {% elif inventario.status == 'ABERTO' %}bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300
+                    {% else %}bg-zinc-100 text-zinc-600{% endif %}">
+                    {{ inventario.get_status_display }}
+                </span>
+                <span class="text-xs font-mono text-zinc-400">{{ inventario.codigo }}</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
+                <span>📋</span>
+                <span>Contagem Física: {{ inventario.local.nome }}</span>
+            </h1>
+            <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
+                Abertura: {{ inventario.data_abertura|date:"d/m/Y H:i" }} por {{ inventario.responsavel_abertura.username }}
+            </p>
+        </div>
+        <a href="{% url 'core:estoque_inventario' %}" class="px-4 py-2 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-700 dark:text-slate-300 font-bold rounded-xl text-sm transition-colors self-start sm:self-auto flex items-center gap-2">
+            <span>&larr;</span> Voltar às Auditorias
+        </a>
+    </div>
+
+    <!-- Sub-nav -->
+    {% include "estoque/_estoque_nav.html" with active_menu="inventario" %}
+
+    <!-- Banner de Status & Divergência -->
+    <div class="p-5 bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <span class="text-xs font-bold text-zinc-500 uppercase tracking-wider">Impacto Financeiro da Divergência</span>
+            <div class="text-2xl font-black font-mono {% if divergencia_total != 0 %}text-rose-600 dark:text-rose-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">
+                R$ {{ divergencia_total|floatformat:2 }}
+            </div>
+            <p class="text-xs text-zinc-500 mt-0.5 font-semibold">
+                Soma monetária de sobras (+) e faltas (-) identificadas nesta contagem.
+            </p>
+        </div>
+
+        {% if inventario.status == 'APROVADO' %}
+        <div class="px-4 py-2.5 bg-emerald-50 text-emerald-800 rounded-xl border border-emerald-200 text-xs font-bold flex items-center gap-2">
+            <span>✓</span> Auditoria Concluída e Ajustes Gravados no Ledger
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Formulário de Digitação de Contagem -->
+    <form method="POST" class="space-y-6">
+        {% csrf_token %}
+
+        <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-zinc-200 dark:border-slate-800 flex items-center justify-between">
+                <h2 class="font-black text-sm text-zinc-950 dark:text-white uppercase tracking-wider">
+                    Lotes Alocados no Local ({{ itens|length }} itens)
+                </h2>
+                <span class="text-xs font-semibold text-zinc-500">Digite as quantidades físicas aferidas</span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="bg-zinc-50 dark:bg-slate-800/50 border-b border-zinc-200 dark:border-slate-800 text-zinc-500 dark:text-slate-400 font-black uppercase">
+                            <th class="py-3 px-4 min-w-[200px]">Insumo / Lote</th>
+                            <th class="py-3 px-3 text-right">Saldo do Sistema</th>
+                            <th class="py-3 px-3 min-w-[140px] text-right">Contagem Física *</th>
+                            <th class="py-3 px-3 text-right">Divergência</th>
+                            <th class="py-3 px-3 text-right">Custo Unit.</th>
+                            <th class="py-3 px-4 text-right">Impacto (R$)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-100 dark:divide-slate-800 font-medium">
+                        {% for item in itens %}
+                        <tr class="hover:bg-zinc-50 dark:hover:bg-slate-800/40 transition-colors">
+                            <td class="py-3 px-4">
+                                <input type="hidden" name="item_id[]" value="{{ item.pk }}">
+                                <div class="font-bold text-zinc-950 dark:text-white text-sm">{{ item.insumo.nome }}</div>
+                                <div class="font-mono text-zinc-400 text-[11px]">
+                                    Lote: {{ item.lote.numero_lote|default:"-" }} (Val: {{ item.lote.data_validade|date:"d/m/Y" }})
+                                </div>
+                            </td>
+
+                            <td class="py-3 px-3 text-right font-mono text-zinc-600 dark:text-slate-300 font-bold">
+                                {{ item.quantidade_sistema|floatformat:3 }} {{ item.insumo.unidade_base }}
+                            </td>
+
+                            <td class="py-3 px-3 text-right">
+                                {% if inventario.status == 'APROVADO' %}
+                                <span class="font-mono font-bold text-zinc-900 dark:text-white text-sm">
+                                    {{ item.quantidade_contada|floatformat:3 }} {{ item.insumo.unidade_base }}
+                                </span>
+                                {% else %}
+                                <input type="number" step="0.001" min="0.000" name="quantidade_contada[]" value="{{ item.quantidade_contada }}" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-mono font-bold text-right focus:outline-none focus:ring-1 focus:ring-amber-500" />
+                                {% endif %}
+                            </td>
+
+                            <td class="py-3 px-3 text-right font-mono font-bold
+                                {% if item.divergencia_quantidade < 0 %}text-rose-600 dark:text-rose-400
+                                {% elif item.divergencia_quantidade > 0 %}text-emerald-600 dark:text-emerald-400
+                                {% else %}text-zinc-400{% endif %}">
+                                {% if item.divergencia_quantidade > 0 %}+{% endif %}{{ item.divergencia_quantidade|floatformat:3 }}
+                            </td>
+
+                            <td class="py-3 px-3 text-right font-mono text-zinc-500">
+                                R$ {{ item.custo_unitario_momento|floatformat:4 }}
+                            </td>
+
+                            <td class="py-3 px-4 text-right font-mono font-bold
+                                {% if item.valor_divergencia < 0 %}text-rose-600 dark:text-rose-400
+                                {% elif item.valor_divergencia > 0 %}text-emerald-600 dark:text-emerald-400
+                                {% else %}text-zinc-400{% endif %}">
+                                R$ {{ item.valor_divergencia|floatformat:2 }}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="py-8 text-center text-zinc-500 font-semibold">
+                                Nenhum lote ativo encontrado neste almoxarifado no momento da abertura.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {% if inventario.status != 'APROVADO' %}
+        <div class="flex items-center justify-end gap-3 pt-2">
+            <button type="submit" name="acao" value="salvar" class="px-5 py-2.5 rounded-xl border border-zinc-300 dark:border-slate-700 text-zinc-700 dark:text-slate-300 font-bold text-sm hover:bg-zinc-100 dark:hover:bg-slate-800 transition-colors">
+                💾 Salvar Parcialmente
+            </button>
+            <button type="submit" name="acao" value="aprovar" onclick="return confirm('Deseja realmente APROVAR o inventário? Serão gerados lançamentos automáticos no ledger para corrigir os saldos das divergências.')" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-sm shadow-md transition-all flex items-center gap-2">
+                <span>✓</span> Aprovar & Conciliar Balanço
+            </button>
+        </div>
+        {% endif %}
+    </form>
+</div>
+{% endblock %}

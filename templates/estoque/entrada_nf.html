@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+
+{% block title %}Entrada de NF-e - Estoque Bandex{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6" x-data="entradaNFForm()">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-200 dark:border-slate-800">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
+                <span>📥</span>
+                <span>Recebimento Físico & Entrada de NF-e</span>
+            </h1>
+            <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
+                Lançamento no livro-razão com criação de lotes físicos rastreáveis e recálculo automático de PMP.
+            </p>
+        </div>
+        <a href="{% url 'core:estoque_hub' %}" class="px-4 py-2 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-700 dark:text-slate-300 font-bold rounded-xl text-sm transition-colors self-start sm:self-auto flex items-center gap-2">
+            <span>&larr;</span> Voltar ao Painel
+        </a>
+    </div>
+
+    <!-- Sub-nav -->
+    {% include "estoque/_estoque_nav.html" with active_menu="entrada_nf" %}
+
+    <form method="POST" action="{% url 'core:estoque_entrada_nf' %}" class="space-y-6" @submit="validarFormulario($event)">
+        {% csrf_token %}
+
+        <!-- Seção 1: Dados Fiscais da Nota -->
+        <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+            <h2 class="text-base font-black text-zinc-950 dark:text-white flex items-center gap-2 border-b border-zinc-100 dark:border-slate-800 pb-3">
+                <span>📄</span> Dados da Nota Fiscal & Fornecedor
+            </h2>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="sm:col-span-1">
+                    <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        Fornecedor Licitado *
+                    </label>
+                    <select name="fornecedor_id" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        <option value="">Selecione o Fornecedor...</option>
+                        {% for f in fornecedores %}
+                        <option value="{{ f.pk }}">{{ f.nome_fantasia }} ({{ f.cnpj }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        Número da NF *
+                    </label>
+                    <input type="text" name="numero_nota_fiscal" required placeholder="Ex: NF-10492" class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        Data de Emissão *
+                    </label>
+                    <input type="date" name="data_emissao" value="{{ hoje }}" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        Chave de Acesso NF-e (44 dígitos)
+                    </label>
+                    <input type="text" name="chave_acesso_nfe" maxlength="44" placeholder="Opcional: 35261011222333000144550010009988771234567890" class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500 font-mono" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        Observações
+                    </label>
+                    <input type="text" name="observacoes" placeholder="Ex: Entrega conforme empenho 452." class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+            </div>
+        </div>
+
+        <!-- Seção 2: Itens e Lotes Físicos Recebidos -->
+        <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-zinc-100 dark:border-slate-800 pb-3">
+                <h2 class="text-base font-black text-zinc-950 dark:text-white flex items-center gap-2">
+                    <span>📦</span> Itens e Lotes da Nota
+                </h2>
+                <button type="button" @click="adicionarLinha()" class="px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 font-bold text-xs transition-colors flex items-center gap-1.5 border border-amber-200 dark:border-amber-900/40">
+                    <span>➕</span> Adicionar Item
+                </button>
+            </div>
+
+            <!-- Tabela Dinâmica de Itens -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead>
+                        <tr class="bg-zinc-50 dark:bg-slate-800/50 border-b border-zinc-200 dark:border-slate-800 text-zinc-500 dark:text-slate-400 font-black uppercase">
+                            <th class="py-2.5 px-3 min-w-[200px]">Insumo *</th>
+                            <th class="py-2.5 px-3 min-w-[130px]">Lote Fabricante *</th>
+                            <th class="py-2.5 px-3 min-w-[160px]">Local Alocação *</th>
+                            <th class="py-2.5 px-3 min-w-[100px] text-right">Qtd *</th>
+                            <th class="py-2.5 px-3 min-w-[110px] text-right">Custo Unit. (R$) *</th>
+                            <th class="py-2.5 px-3 min-w-[120px]">Validade *</th>
+                            <th class="py-2.5 px-3 text-right">Subtotal</th>
+                            <th class="py-2.5 px-2 text-center w-10"></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-100 dark:divide-slate-800">
+                        <template x-for="(item, index) in itens" :key="index">
+                            <tr class="hover:bg-zinc-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                                <!-- Insumo -->
+                                <td class="py-2 px-3">
+                                    <select name="item_insumo_id[]" x-model="item.insumo_id" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                        <option value="">Selecione...</option>
+                                        {% for ins in insumos %}
+                                        <option value="{{ ins.pk }}">{{ ins.nome }} ({{ ins.unidade_base }})</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+
+                                <!-- Lote -->
+                                <td class="py-2 px-3">
+                                    <input type="text" name="item_lote[]" x-model="item.lote" placeholder="Ex: LOT-2026-X" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-mono font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500" />
+                                </td>
+
+                                <!-- Local de Alocação -->
+                                <td class="py-2 px-3">
+                                    <select name="item_local_id[]" x-model="item.local_id" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                        {% for loc in locais %}
+                                        <option value="{{ loc.pk }}">{{ loc.nome }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+
+                                <!-- Quantidade -->
+                                <td class="py-2 px-3">
+                                    <input type="number" step="0.001" min="0.001" name="item_quantidade[]" x-model.number="item.quantidade" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-mono text-right font-bold focus:outline-none focus:ring-1 focus:ring-amber-500" />
+                                </td>
+
+                                <!-- Custo Unitário -->
+                                <td class="py-2 px-3">
+                                    <input type="number" step="0.0001" min="0.0000" name="item_custo[]" x-model.number="item.custo" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-mono text-right font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500" />
+                                </td>
+
+                                <!-- Validade -->
+                                <td class="py-2 px-3">
+                                    <input type="date" name="item_validade[]" x-model="item.validade" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500" />
+                                </td>
+
+                                <!-- Subtotal Calculado -->
+                                <td class="py-2 px-3 text-right font-mono font-bold text-zinc-900 dark:text-white">
+                                    R$ <span x-text="((item.quantidade || 0) * (item.custo || 0)).toFixed(2)"></span>
+                                </td>
+
+                                <!-- Remover -->
+                                <td class="py-2 px-2 text-center">
+                                    <button type="button" @click="removerLinha(index)" class="text-rose-500 hover:text-rose-700 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Remover item">
+                                        ✕
+                                    </button>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Resumo Financeiro da Nota -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 bg-zinc-50 dark:bg-slate-800/40 rounded-xl border border-zinc-200 dark:border-slate-800 gap-3">
+                <div class="text-xs text-zinc-500 dark:text-slate-400 font-semibold">
+                    Total de Itens: <span class="font-bold text-zinc-900 dark:text-white" x-text="itens.length"></span>
+                </div>
+                <div class="text-right">
+                    <span class="text-xs text-zinc-500 dark:text-slate-400 uppercase tracking-wider font-bold mr-2">Valor Total da NF:</span>
+                    <span class="text-xl font-black text-amber-600 dark:text-amber-400 font-mono">
+                        R$ <span x-text="calcularTotalNota().toFixed(2)"></span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Botões de Ação -->
+        <div class="flex items-center justify-end gap-3 pt-2">
+            <a href="{% url 'core:estoque_hub' %}" class="px-5 py-2.5 rounded-xl border border-zinc-300 dark:border-slate-700 text-zinc-700 dark:text-slate-300 font-bold text-sm hover:bg-zinc-100 dark:hover:bg-slate-800 transition-colors">
+                Cancelar
+            </a>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-black text-sm shadow-md transition-all flex items-center gap-2">
+                <span>✓</span> Confirmar Entrada & Recalcular PMP
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+function entradaNFForm() {
+    return {
+        itens: [
+            {
+                insumo_id: '',
+                lote: '',
+                local_id: '{{ locais.0.pk|default:1 }}',
+                quantidade: 1.0,
+                custo: 0.0,
+                validade: '',
+            }
+        ],
+        adicionarLinha() {
+            this.itens.push({
+                insumo_id: '',
+                lote: '',
+                local_id: '{{ locais.0.pk|default:1 }}',
+                quantidade: 1.0,
+                custo: 0.0,
+                validade: '',
+            });
+        },
+        removerLinha(index) {
+            if (this.itens.length > 1) {
+                this.itens.splice(index, 1);
+            }
+        },
+        calcularTotalNota() {
+            return this.itens.reduce((total, item) => {
+                return total + ((item.quantidade || 0) * (item.custo || 0));
+            }, 0);
+        },
+        validarFormulario(event) {
+            if (this.itens.length === 0) {
+                alert('Adicione pelo menos um item à nota fiscal.');
+                event.preventDefault();
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

@@ -1,32 +1,30 @@
 {% extends "base.html" %}
 
-{% block title %}Bandex - Início{% endblock %}
+{% block title %}Bandex - Início Operacional{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 py-8 sm:py-14">
-    <!-- Saudação e Status do Turno: Super Direto e Tátil -->
-    <div class="mb-10 text-center">
-        <h1 class="text-3xl sm:text-5xl font-black text-zinc-950 tracking-tight">
-            Olá, <span class="text-emerald-600">{{ funcionario_nome|default:"Operador" }}</span>
-        </h1>
-        <p class="mt-2 text-base sm:text-lg text-zinc-500 font-semibold">
-            Toque no módulo que deseja acessar:
-        </p>
-
-        <!-- Status Simples do Turno -->
-        <div class="mt-6 inline-flex items-center gap-3 px-6 py-3 rounded-2xl bg-zinc-100 border-2 border-zinc-300">
-            <span class="w-4 h-4 rounded-full {% if turno_ativo %}bg-emerald-500 animate-ping{% else %}bg-zinc-400{% endif %}"></span>
-            <span class="text-sm sm:text-base font-black text-zinc-900 uppercase tracking-wide">
-                {% if turno_ativo == 'CAFE' %}Café Aberto (R$ 0,70)
-                {% elif turno_ativo == 'ALMOCO' %}Almoço Aberto (R$ 1,45)
-                {% elif turno_ativo == 'JANTAR' %}Jantar Aberto (R$ 1,45)
-                {% else %}Refeitório Fechado{% endif %}
-            </span>
+<div class="max-w-7xl mx-auto py-6 sm:py-10">
+    <!-- Cabeçalho Tátil / Boas-Vindas -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 sm:mb-12 border-b border-zinc-200 pb-6">
+        <div>
+            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 tracking-tight flex items-center gap-3">
+                <span>Central Bandex</span>
+                <span class="text-xs uppercase bg-emerald-100 text-emerald-800 font-extrabold px-3 py-1 rounded-full border border-emerald-200">
+                    Operação RU
+                </span>
+            </h1>
+            <p class="text-zinc-600 font-semibold text-base mt-1">
+                Selecione o módulo de trabalho desejado. As opções são filtradas pelo seu perfil de acesso.
+            </p>
+        </div>
+        <div class="flex items-center gap-2 self-start sm:self-auto bg-zinc-100 px-4 py-2.5 rounded-2xl border border-zinc-200 text-sm font-bold text-zinc-700">
+            <span>👤 Conectado:</span>
+            <span class="text-zinc-950 font-black">{{ funcionario_nome }}</span>
         </div>
     </div>
 
     <!-- Grade Tátil com Botões Gigantes: Apenas Módulos Autorizados -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 sm:gap-8">
         
         <!-- MÓDULO 1: ENTRADA NO BANDEJÃO -->
         {% if pode_catraca %}
@@ -79,7 +77,24 @@
         </div>
         {% endif %}
 
-        <!-- MÓDULO 4: ADMINISTRAÇÃO & GOVERNANÇA -->
+        <!-- MÓDULO 4: ESTOQUE & ALMOXARIFADO -->
+        {% if pode_estoque %}
+        <div class="bg-white border-4 border-zinc-200 hover:border-amber-600 rounded-3xl p-6 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
+            <div class="text-center sm:text-left mb-6">
+                <div class="w-16 h-16 mx-auto sm:mx-0 rounded-2xl bg-amber-600 text-white flex items-center justify-center text-3xl font-black mb-4 shadow-lg">
+                    📦
+                </div>
+                <h2 class="text-2xl font-black text-zinc-950">Estoque</h2>
+                <p class="text-zinc-500 text-sm font-semibold mt-1">Almoxarifado & FEFO</p>
+            </div>
+            <a href="{% url 'core:estoque_hub' %}" class="w-full h-16 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-black text-lg rounded-2xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg">
+                <span>ALMOXARIFADO</span>
+                <span class="text-2xl">&rarr;</span>
+            </a>
+        </div>
+        {% endif %}
+
+        <!-- MÓDULO 5: ADMINISTRAÇÃO & GOVERNANÇA -->
         {% if pode_admin %}
         <div class="bg-white border-4 border-zinc-200 hover:border-purple-600 rounded-3xl p-6 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
             <div class="text-center sm:text-left mb-6">
@@ -96,7 +111,7 @@
         </div>
         {% endif %}
 
-        {% if not pode_catraca and not pode_central and not pode_cardapios and not pode_admin %}
+        {% if not pode_catraca and not pode_central and not pode_cardapios and not pode_estoque and not pode_admin %}
         <div class="col-span-full max-w-md mx-auto text-center p-8 bg-amber-50 border-2 border-amber-300 rounded-3xl">
             <div class="text-4xl mb-3">🔒</div>
             <h3 class="text-xl font-bold text-amber-900 mb-2">Sem Permissões Habilitadas</h3>

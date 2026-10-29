@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Auditorias de Inventário - Estoque Bandex{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="{ modalAbertura: false }">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-200 dark:border-slate-800">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
+                <span>📋</span>
+                <span>Auditorias de Inventário & Balanço Físico</span>
+            </h1>
+            <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
+                Contagem periódica cega, conciliação de divergências e geração automática de ajustes contábeis.
+            </p>
+        </div>
+        <button type="button" @click="modalAbertura = true" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition-all shadow-sm self-start sm:self-auto flex items-center gap-2">
+            <span>➕</span> Nova Auditoria / Contagem
+        </button>
+    </div>
+
+    <!-- Sub-nav -->
+    {% include "estoque/_estoque_nav.html" with active_menu="inventario" %}
+
+    <!-- Tabela de Auditorias -->
+    <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                    <tr class="bg-zinc-50 dark:bg-slate-800/50 border-b border-zinc-200 dark:border-slate-800 text-zinc-500 dark:text-slate-400 font-black uppercase">
+                        <th class="py-3 px-4">Código Auditoria</th>
+                        <th class="py-3 px-3">Local Armazenamento</th>
+                        <th class="py-3 px-3">Abertura</th>
+                        <th class="py-3 px-3">Responsável</th>
+                        <th class="py-3 px-3 text-right">Divergência Total</th>
+                        <th class="py-3 px-3 text-center">Status</th>
+                        <th class="py-3 px-4 text-center">Ação</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-100 dark:divide-slate-800 font-medium">
+                    {% for inv in inventarios %}
+                    <tr class="hover:bg-zinc-50 dark:hover:bg-slate-800/40 transition-colors">
+                        <td class="py-3 px-4 font-mono font-bold text-zinc-900 dark:text-white">
+                            {{ inv.codigo }}
+                        </td>
+                        <td class="py-3 px-3 font-semibold text-zinc-800 dark:text-slate-200">
+                            {{ inv.local.nome }}
+                        </td>
+                        <td class="py-3 px-3 font-mono text-zinc-500">
+                            {{ inv.data_abertura|date:"d/m/Y H:i" }}
+                        </td>
+                        <td class="py-3 px-3 text-zinc-600 dark:text-slate-400">
+                            {{ inv.responsavel_abertura.username }}
+                        </td>
+                        <td class="py-3 px-3 text-right font-mono font-bold
+                            {% if inv.valor_total_divergencia != 0 %}text-rose-600 dark:text-rose-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">
+                            R$ {{ inv.valor_total_divergencia|floatformat:2 }}
+                        </td>
+                        <td class="py-3 px-3 text-center">
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-black
+                                {% if inv.status == 'APROVADO' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300
+                                {% elif inv.status == 'ABERTO' %}bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300
+                                {% elif inv.status == 'CONCILIADO' %}bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300
+                                {% else %}bg-zinc-100 text-zinc-600{% endif %}">
+                                {{ inv.get_status_display }}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-center">
+                            <a href="{% url 'core:estoque_inventario_contagem' inv.pk %}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-xs transition-colors shadow-sm">
+                                <span>🔍</span> Contagem & Conciliação
+                            </a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="py-8 text-center text-zinc-500 font-semibold">
+                            Nenhum processo de inventário aberto até o momento.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal de Abertura de Novo Inventário -->
+    <div x-show="modalAbertura" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-black/60 flex items-center justify-center p-4">
+        <div @click.away="modalAbertura = false" class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-zinc-200 dark:border-slate-800 space-y-4">
+            <h3 class="text-lg font-black text-zinc-950 dark:text-white flex items-center gap-2">
+                <span>📋</span> Nova Contagem de Inventário
+            </h3>
+            <p class="text-xs text-zinc-500 font-semibold">
+                Selecione o local físico para congelamento e início da contagem dos lotes.
+            </p>
+
+            <form method="POST" action="{% url 'core:estoque_inventario' %}" class="space-y-4">
+                {% csrf_token %}
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        Almoxarifado / Local Físico *
+                    </label>
+                    <select name="local_id" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        <option value="">Selecione o local...</option>
+                        {% for loc in locais %}
+                        <option value="{{ loc.pk }}">{{ loc.nome }} ({{ loc.get_tipo_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
+                        Observações / Motivo do Balanço
+                    </label>
+                    <textarea name="observacoes" rows="2" placeholder="Ex: Auditoria mensal ordinária de fechamento..." class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl p-3 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" @click="modalAbertura = false" class="px-4 py-2 rounded-xl text-xs font-bold border border-zinc-300 text-zinc-700 hover:bg-zinc-100">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black shadow-md">
+                        Iniciar Contagem
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

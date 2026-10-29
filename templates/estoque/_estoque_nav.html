@@ -1,0 +1,19 @@
+{% load static %}
+<!-- Sub-navegação Padronizada do Módulo de Estoque & Almoxarifado -->
+<div class="flex gap-2 overflow-x-auto pb-4 mb-6 text-sm font-semibold">
+    <a href="{% url 'core:estoque_hub' %}" class="px-4 py-2 {% if active_menu == 'hub' %}bg-amber-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
+        <span>📦</span> Painel Geral
+    </a>
+    <a href="{% url 'core:estoque_entrada_nf' %}" class="px-4 py-2 {% if active_menu == 'entrada_nf' %}bg-amber-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
+        <span>📥</span> Entrada de NF-e
+    </a>
+    <a href="{% url 'core:estoque_requisicoes' %}" class="px-4 py-2 {% if active_menu == 'requisicoes' %}bg-amber-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
+        <span>🍳</span> Requisições da Cozinha
+    </a>
+    <a href="{% url 'core:estoque_avaria_nova' %}" class="px-4 py-2 {% if active_menu == 'avarias' %}bg-amber-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
+        <span>⚠️</span> Registrar Avaria
+    </a>
+    <a href="{% url 'core:estoque_inventario' %}" class="px-4 py-2 {% if active_menu == 'inventario' %}bg-amber-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
+        <span>📋</span> Auditoria & Inventário
+    </a>
+</div>

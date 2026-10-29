@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Requisição {{ requisicao.codigo }} - Estoque Bandex{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-200 dark:border-slate-800">
+        <div>
+            <div class="flex items-center gap-2 mb-1">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-black
+                    {% if requisicao.status == 'ENTREGUE' or requisicao.status == 'DISPENSADA' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300
+                    {% elif requisicao.status == 'SEPARADA' or requisicao.status == 'APROVADA' %}bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300
+                    {% else %}bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300{% endif %}">
+                    {{ requisicao.get_status_display }}
+                </span>
+                <span class="text-xs font-bold text-zinc-400 font-mono">ID #{{ requisicao.pk }}</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
+                <span>🍳</span>
+                <span>Requisição {{ requisicao.codigo }}</span>
+            </h1>
+            <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
+                Refeição: {{ requisicao.data_refeicao|date:"d/m/Y" }} [{{ requisicao.get_tipo_refeicao_display }}] • Comensais Previstos: <strong class="text-zinc-900 dark:text-white">{{ requisicao.comensais_previstos }}</strong>
+            </p>
+        </div>
+        <a href="{% url 'core:estoque_requisicoes' %}" class="px-4 py-2 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-700 dark:text-slate-300 font-bold rounded-xl text-sm transition-colors self-start sm:self-auto flex items-center gap-2">
+            <span>&larr;</span> Voltar à Lista
+        </a>
+    </div>
+
+    <!-- Sub-nav -->
+    {% include "estoque/_estoque_nav.html" with active_menu="requisicoes" %}
+
+    <!-- Banner de Diagnóstico de Cobertura de Estoque -->
+    {% if requisicao.status == 'ENTREGUE' or requisicao.status == 'DISPENSADA' %}
+    <div class="p-5 bg-emerald-50 dark:bg-emerald-950/30 border-2 border-emerald-300 dark:border-emerald-800 rounded-2xl flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <span class="text-3xl">✓</span>
+            <div>
+                <h3 class="text-sm font-black text-emerald-950 dark:text-emerald-200 uppercase">Requisição Já Dispensada</h3>
+                <p class="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                    Os lotes sanitários foram consumidos pelo método FEFO e devidamente auditados no livro-razão.
+                </p>
+            </div>
+        </div>
+        <span class="text-xs font-mono font-bold text-emerald-800 dark:text-emerald-400">
+            Atendente: {{ requisicao.almoxarife_atendente.username|default:"Almoxarife" }}
+        </span>
+    </div>
+    {% elif diagnostico.pronto_para_dispensa %}
+    <div class="p-5 bg-emerald-50 dark:bg-emerald-950/30 border-2 border-emerald-300 dark:border-emerald-800 rounded-2xl flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <span class="text-3xl">📦</span>
+            <div>
+                <h3 class="text-sm font-black text-emerald-950 dark:text-emerald-200 uppercase">Estoque 100% Disponível</h3>
+                <p class="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                    Todos os {{ diagnostico.total_itens }} insumos possuem saldo suficiente em lotes vigentes não-vencidos.
+                </p>
+            </div>
+        </div>
+        <form method="POST">
+            {% csrf_token %}
+            <button type="submit" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm rounded-xl transition-all shadow-md active:scale-95 flex items-center gap-2">
+                <span>✓</span> CONFERIR E DISPENSAR (FEFO)
+            </button>
+        </form>
+    </div>
+    {% else %}
+    <div class="p-5 bg-rose-50 dark:bg-rose-950/30 border-2 border-rose-300 dark:border-rose-800 rounded-2xl flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <span class="text-3xl">🚨</span>
+            <div>
+                <h3 class="text-sm font-black text-rose-950 dark:text-rose-200 uppercase">Déficit de Estoque Identificado</h3>
+                <p class="text-xs font-semibold text-rose-800 dark:text-rose-300">
+                    {{ diagnostico.total_itens_com_deficit }} insumos estão em falta ou com lotes vencidos no almoxarifado. A liberação está bloqueada.
+                </p>
+            </div>
+        </div>
+        <button disabled class="px-5 py-2.5 bg-zinc-300 text-zinc-500 font-bold text-xs rounded-xl cursor-not-allowed">
+            Dispensa Bloqueada
+        </button>
+    </div>
+    {% endif %}
+
+    <!-- Tabela Detalhada de Insumos da FTP -->
+    <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-zinc-200 dark:border-slate-800 flex items-center justify-between">
+            <h2 class="font-black text-sm text-zinc-950 dark:text-white uppercase tracking-wider">
+                Explosão de Materiais (FTP x Comensais)
+            </h2>
+            <span class="text-xs font-bold text-zinc-500">{{ diagnostico.total_itens }} matérias-primas</span>
+        </div>
+
+        <div class="divide-y divide-zinc-100 dark:divide-slate-800">
+            {% for item in diagnostico.itens %}
+            <div class="p-4 space-y-3 hover:bg-zinc-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <div class="font-black text-sm text-zinc-900 dark:text-white flex items-center gap-2">
+                            <span>{{ item.insumo_nome }}</span>
+                            <span class="font-mono text-xs text-zinc-400">({{ item.sku }})</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-4 text-xs font-mono">
+                        <div>
+                            <span class="text-zinc-500 font-semibold mr-1">Demanda FTP:</span>
+                            <strong class="text-zinc-900 dark:text-white">{{ item.quantidade_requerida|floatformat:3 }} {{ item.unidade }}</strong>
+                        </div>
+                        <div>
+                            <span class="text-zinc-500 font-semibold mr-1">Saldo Vigente:</span>
+                            <strong class="{% if item.status_atendimento == 'DEFICIT' %}text-rose-600 dark:text-rose-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">
+                                {{ item.saldo_vigente|floatformat:3 }} {{ item.unidade }}
+                            </strong>
+                        </div>
+                        <span class="px-2 py-0.5 rounded text-[11px] font-black
+                            {% if item.status_atendimento == 'COBERTO' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300
+                            {% else %}bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300{% endif %}">
+                            {{ item.status_atendimento }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Lotes Candidatos no Almoxarifado (Ordem FEFO) -->
+                {% if item.lotes_candidatos %}
+                <div class="bg-zinc-50 dark:bg-slate-800/40 border border-zinc-200/80 dark:border-slate-800 rounded-xl p-3 text-xs">
+                    <div class="text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <span>🏷️</span> Lotes Recomendados para Retirada (FEFO):
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                        {% for lc in item.lotes_candidatos %}
+                        <div class="p-2 bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-700/80 rounded-lg flex items-center justify-between">
+                            <div>
+                                <span class="font-bold text-zinc-900 dark:text-white font-mono">{{ lc.lote }}</span>
+                                <div class="text-[10px] text-zinc-400">{{ lc.local }}</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-[11px] font-bold text-amber-700 dark:text-amber-400">Val: {{ lc.validade }}</div>
+                                <div class="font-mono text-[11px] text-zinc-600 dark:text-slate-300">Disp: {{ lc.saldo|floatformat:1 }} {{ item.unidade }}</div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% else %}
+                <p class="text-xs text-rose-600 dark:text-rose-400 font-semibold">
+                    ⚠️ Nenhum lote ativo e válido disponível no almoxarifado para este insumo.
+                </p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

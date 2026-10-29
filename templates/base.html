@@ -75,6 +75,12 @@
                     </a>
                     {% endif %}
 
+                    {% if pode_estoque %}
+                    <a href="{% url 'core:estoque_hub' %}" class="px-3 py-2 rounded-xl text-zinc-700 dark:text-slate-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-slate-800 transition-colors">
+                        Estoque
+                    </a>
+                    {% endif %}
+
                     {% if pode_admin %}
                     <a href="{% url 'core:admin_dashboard' %}" class="px-3 py-2 rounded-xl text-zinc-700 dark:text-slate-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-slate-800 transition-colors">
                         Administração
@@ -96,7 +102,7 @@
                         </button>
                     </form>
                 </div>
-                {% else %}
+                {% else %}:
                 <a href="{% url 'core:login' %}" class="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white font-bold rounded-xl text-xs transition-colors">
                     Entrar no Sistema &rarr;
                 </a>
@@ -110,27 +116,26 @@
     {% if messages %}
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 w-full">
         {% for message in messages %}
-        <div class="p-4 mb-3 rounded-2xl border text-sm font-semibold flex items-center justify-between shadow-sm
-            {% if message.tags == 'success' %} bg-emerald-50 border-emerald-300 text-emerald-900 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-200
-            {% elif message.tags == 'error' %} bg-red-50 border-red-300 text-red-900 dark:bg-red-950/60 dark:border-red-800 dark:text-red-200
-            {% else %} bg-zinc-100 border-zinc-300 text-zinc-900 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 {% endif %}">
+        <div class="p-4 mb-2 rounded-2xl text-sm font-semibold flex items-center justify-between shadow-sm border
+            {% if message.tags == 'error' %}bg-rose-50 border-rose-200 text-rose-900 dark:bg-rose-950/50 dark:border-rose-900 dark:text-rose-200
+            {% elif message.tags == 'success' %}bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/50 dark:border-emerald-900 dark:text-emerald-200
+            {% elif message.tags == 'warning' %}bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/50 dark:border-amber-900 dark:text-amber-200
+            {% else %}bg-zinc-100 border-zinc-200 text-zinc-900 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200{% endif %}">
             <span>{{ message }}</span>
-            <button onclick="this.parentElement.remove()" class="text-xs font-bold opacity-60 hover:opacity-100 px-2 py-1">✕</button>
         </div>
         {% endfor %}
     </div>
     {% endif %}
 
     <!-- Conteúdo Principal -->
-    <main class="flex-1">
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {% block content %}{% endblock %}
     </main>
 
-    {% block footer %}
-    <footer class="bg-white dark:bg-slate-900 border-t border-zinc-200 dark:border-slate-800 py-6 text-center text-xs text-zinc-500 dark:text-slate-500 font-medium transition-colors">
-        Bandex &bull; Sistema Integrado de Restaurante Universitário &bull; Gestão & Catracas
+    <!-- Rodapé -->
+    <footer class="border-t border-zinc-200 dark:border-slate-800 py-6 text-center text-xs text-zinc-600 dark:text-slate-400">
+        <p>Bandex &copy; {% now "Y" %} - Sistema Integrado de Restaurante Universitário. Todos os direitos reservados.</p>
     </footer>
-    {% endblock %}
 
     {% block extra_scripts %}{% endblock %}
 </body>
