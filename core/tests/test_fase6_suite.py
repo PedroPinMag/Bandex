@@ -174,7 +174,7 @@ class Fase6SuiteObrigatoriaTestCase(TestCase):
         self.assertEqual(r2_1["numero_entrada_no_turno"], 1)
 
         r2_2 = GateAccessService.processar_leitura_catraca(
-            estudante.matricula, self.ponto.codigo, data_hora_customizada=dia2
+            estudante.matricula, self.ponto.codigo, data_hora_customizada=dia2, autorizado_operador=True
         )
         self.assertTrue(r2_2["acesso_liberado"])
         self.assertEqual(r2_2["numero_entrada_no_turno"], 2)
@@ -222,7 +222,7 @@ class Fase6SuiteObrigatoriaTestCase(TestCase):
         self.assertTrue(rj1["acesso_liberado"])
 
         rj2 = GateAccessService.processar_leitura_catraca(
-            estudante.matricula, self.ponto.codigo, data_hora_customizada=dia_d
+            estudante.matricula, self.ponto.codigo, data_hora_customizada=dia_d, autorizado_operador=True
         )
         self.assertTrue(rj2["acesso_liberado"])
         self.assertTrue(rj2["foi_refeicao_troca"])
@@ -270,8 +270,8 @@ class Fase6SuiteObrigatoriaTestCase(TestCase):
         r1 = GateAccessService.processar_leitura_catraca(bolsista.matricula, self.ponto.codigo)
         self.assertTrue(r1["acesso_liberado"])
 
-        # 2º almoço (troca) -> Liberado
-        r2 = GateAccessService.processar_leitura_catraca(bolsista.matricula, self.ponto.codigo)
+        # 2º almoço (troca com autorização do operador) -> Liberado
+        r2 = GateAccessService.processar_leitura_catraca(bolsista.matricula, self.ponto.codigo, autorizado_operador=True)
         self.assertTrue(r2["acesso_liberado"])
         self.assertTrue(r2["foi_refeicao_troca"])
 

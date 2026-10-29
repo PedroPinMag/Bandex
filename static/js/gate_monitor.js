@@ -17,6 +17,12 @@ document.addEventListener("DOMContentLoaded", () => {
             channel.postMessage({ tipo: "PONG" });
         } else if (event.data.tipo === "LEITURA_RESULTADO") {
             renderizarResultadoEstudante(event.data.payload);
+        } else if (event.data.tipo === "RESET_MONITOR") {
+            if (resetTimer) clearTimeout(resetTimer);
+            if (activeScreen && idleScreen) {
+                activeScreen.classList.add("hidden");
+                idleScreen.classList.remove("hidden");
+            }
         }
     };
 
@@ -64,6 +70,22 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) {}
     }
 
+    function emitirBeepAviso() {
+        try {
+            const ctx = getAudioCtx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(580, ctx.currentTime);
+            gain.gain.setValueAtTime(0.3, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.35);
+        } catch (e) {}
+    }
+
     function emitirBeepErro() {
         try {
             const ctx = getAudioCtx();
@@ -101,24 +123,38 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const liberado = data.acesso_liberado;
-        if (liberado) {
+        const pendente = data.requer_confirmacao_operador;
+
+        let bgCor, titulo;
+        if (pendente) {
+            emitirBeepAviso();
+            bgCor = "bg-amber-400 text-zinc-950";
+            titulo = "AGUARDE O OPERADOR";
+        } else if (liberado) {
             emitirBeepSucesso();
+            bgCor = "bg-emerald-600 text-white";
+            titulo = "ACESSO LIBERADO";
         } else {
             emitirBeepErro();
+            bgCor = "bg-red-600 text-white";
+            titulo = "ACESSO BLOQUEADO";
         }
-
-        const bgCor = liberado ? "bg-emerald-600 text-white" : "bg-red-600 text-white";
-        const titulo = liberado ? "ACESSO LIBERADO" : "ACESSO BLOQUEADO";
 
         let fotoHtml = `<div class="w-56 h-56 rounded-3xl bg-black/20 flex items-center justify-center text-white/50 text-7xl font-bold shadow-2xl border-4 border-white/30">?</div>`;
         if (data.estudante && data.estudante.foto_url) {
-            fotoHtml = `<img src="${data.estudante.foto_url}" class="w-56 h-56 object-cover rounded-3xl shadow-2xl border-4 border-white">`;
+            fotoHtml = `<img src="${data.estudante.foto_url}" class="w-56 h-56 object-cover rounded-3xl shadow-2xl border-4 ${pendente ? 'border-zinc-900' : 'border-white'}">`;
         }
 
         let alunoNome = data.estudante && data.estudante.nome_completo ? data.estudante.nome_completo : "ESTUDANTE NÃO IDENTIFICADO";
         let subInfo = "";
 
-        if (liberado) {
+        if (pendente) {
+            subInfo = `
+                <div class="mt-6 px-8 py-3.5 rounded-2xl bg-zinc-950 text-amber-300 font-black text-2xl md:text-3xl tracking-wide uppercase shadow-xl flex items-center justify-center gap-3">
+                    <span>⚠️</span> REPETIÇÃO DETECTADA &bull; AGUARDANDO LIBERAÇÃO DO OPERADOR
+                </div>
+            `;
+        } else if (liberado) {
             if (data.foi_refeicao_troca) {
                 subInfo = `
                     <div class="mt-6 px-8 py-3.5 rounded-2xl bg-amber-400 text-zinc-950 font-black text-2xl md:text-3xl tracking-wide uppercase shadow-xl">
@@ -131,9 +167,9 @@ document.addEventListener("DOMContentLoaded", () => {
         let saldoInfo = "";
         if (data.financeiro) {
             if (data.financeiro.isento) {
-                saldoInfo = `<p class="text-3xl font-black text-white/95">CATEGORIA: BOLSISTA / ALOJADO (ISENTO)</p>`;
+                saldoInfo = `<p class="text-3xl font-black ${pendente ? 'text-zinc-900' : 'text-white/95'}">CATEGORIA: BOLSISTA / ALOJADO (ISENTO)</p>`;
             } else if (data.financeiro.saldo_atual) {
-                saldoInfo = `<p class="text-4xl font-black text-white">SALDO RESTANTE: R$ ${data.financeiro.saldo_atual}</p>`;
+                saldoInfo = `<p class="text-4xl font-black ${pendente ? 'text-zinc-950' : 'text-white'}">SALDO ATUAL: R$ ${data.financeiro.saldo_atual}</p>`;
             }
         }
 
@@ -148,17 +184,17 @@ document.addEventListener("DOMContentLoaded", () => {
                     ${titulo}
                 </h1>
 
-                <h2 class="text-3xl md:text-5xl font-black text-white/95 uppercase tracking-wide mb-4">
+                <h2 class="text-3xl md:text-5xl font-black ${pendente ? 'text-zinc-950' : 'text-white/95'} uppercase tracking-wide mb-4">
                     ${alunoNome}
                 </h2>
 
-                <div class="mt-2 text-2xl md:text-4xl font-bold text-white px-10 py-4 bg-black/25 rounded-3xl max-w-4xl shadow-inner">
+                <div class="mt-2 text-2xl md:text-4xl font-bold ${pendente ? 'text-zinc-950 bg-black/10' : 'text-white bg-black/25'} px-10 py-4 rounded-3xl max-w-4xl shadow-inner">
                     ${data.mensagem}
                 </div>
 
                 ${subInfo}
 
-                <div class="mt-10 pt-8 border-t-4 border-white/30 w-full">
+                <div class="mt-10 pt-8 border-t-4 ${pendente ? 'border-zinc-900/30' : 'border-white/30'} w-full">
                     ${saldoInfo}
                 </div>
             </div>
@@ -167,10 +203,10 @@ document.addEventListener("DOMContentLoaded", () => {
         idleScreen.classList.add("hidden");
         activeScreen.classList.remove("hidden");
 
-        // Retorna ao estado de espera após 4.5 segundos
+        // Retorna ao estado de espera
         resetTimer = setTimeout(() => {
             activeScreen.classList.add("hidden");
             idleScreen.classList.remove("hidden");
-        }, 4500);
+        }, pendente ? 8000 : 4500);
     }
 });

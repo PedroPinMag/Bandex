@@ -69,6 +69,7 @@ class ValidarEntradaAPIView(View):
 
             matricula = str(data.get("matricula", "")).strip()
             ponto_codigo = data.get("ponto_codigo") or data.get("ponto_id")
+            autorizado_operador = bool(data.get("autorizado_operador", False))
 
             if not ponto_codigo:
                 return JsonResponse({"error": "Ponto de entrada não especificado."}, status=400)
@@ -78,6 +79,7 @@ class ValidarEntradaAPIView(View):
                 matricula_raw=matricula,
                 ponto_identificador=ponto_codigo,
                 operador=operador,
+                autorizado_operador=autorizado_operador,
             )
             return JsonResponse(resultado, status=200)
 

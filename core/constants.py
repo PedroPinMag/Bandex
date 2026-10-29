@@ -75,6 +75,9 @@ class MotivoDecisaoAcesso(models.TextChoices):
     LIBERADO_TROCA_2_ALMOCOS = "LIBERADO_TROCA_2_ALMOCOS", "Acesso Liberado (2º Almoço - Troca pelo Jantar de Hoje)"
     LIBERADO_TROCA_2_JANTARES = "LIBERADO_TROCA_2_JANTARES", "Acesso Liberado (2º Jantar - Troca pelo Almoço de Amanhã)"
 
+    # Códigos de Confirmação Manual / Pendência do Operador
+    PENDENTE_CONFIRMACAO_OPERADOR = "PENDENTE_CONFIRMACAO_OPERADOR", "Pendente: Repetição de Refeição Aguardando Liberação do Operador"
+
     # Códigos de Bloqueio / Negativa
     NEGADO_REFEICAO_FECHADA = "NEGADO_REFEICAO_FECHADA", "Negado: Turno de Refeição Fechado ou Bloqueado"
     NEGADO_MATRICULA_NAO_ENCONTRADA = "NEGADO_MATRICULA_NAO_ENCONTRADA", "Negado: Matrícula Inexistente no Sistema"

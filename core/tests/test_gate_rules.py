@@ -157,8 +157,16 @@ class GateServiceRulesTestCase(TestCase):
         self.assertEqual(r1["numero_entrada_no_turno"], 1)
         self.assertFalse(r1["foi_refeicao_troca"])
 
-        # 2ª entrada no almoço (troca pelo jantar de hoje) -> Liberado
-        r2 = GateAccessService.processar_leitura_catraca(self.aluno_geral_saldo.matricula, self.ponto.codigo)
+        # 2ª leitura no almoço sem autorização manual do operador (evita leitura duplicada) -> Pendente
+        r2_pendente = GateAccessService.processar_leitura_catraca(self.aluno_geral_saldo.matricula, self.ponto.codigo)
+        self.assertFalse(r2_pendente["acesso_liberado"])
+        self.assertTrue(r2_pendente["requer_confirmacao_operador"])
+        self.assertEqual(r2_pendente["codigo_decisao"], MotivoDecisaoAcesso.PENDENTE_CONFIRMACAO_OPERADOR)
+
+        # 2ª entrada autorizada expressamente pelo operador -> Liberado
+        r2 = GateAccessService.processar_leitura_catraca(
+            self.aluno_geral_saldo.matricula, self.ponto.codigo, autorizado_operador=True
+        )
         self.assertTrue(r2["acesso_liberado"])
         self.assertEqual(r2["numero_entrada_no_turno"], 2)
         self.assertTrue(r2["foi_refeicao_troca"])
@@ -192,8 +200,17 @@ class GateServiceRulesTestCase(TestCase):
         )
         self.assertTrue(r1["acesso_liberado"])
 
-        r2 = GateAccessService.processar_leitura_catraca(
+        # 2ª leitura no jantar sem autorização do operador -> Pendente
+        r2_pendente = GateAccessService.processar_leitura_catraca(
             self.aluno_geral_saldo.matricula, self.ponto.codigo, data_hora_customizada=ontem
+        )
+        self.assertFalse(r2_pendente["acesso_liberado"])
+        self.assertTrue(r2_pendente["requer_confirmacao_operador"])
+        self.assertEqual(r2_pendente["codigo_decisao"], MotivoDecisaoAcesso.PENDENTE_CONFIRMACAO_OPERADOR)
+
+        # 2ª leitura no jantar autorizada pelo operador -> Liberado
+        r2 = GateAccessService.processar_leitura_catraca(
+            self.aluno_geral_saldo.matricula, self.ponto.codigo, data_hora_customizada=ontem, autorizado_operador=True
         )
         self.assertTrue(r2["acesso_liberado"])
         self.assertTrue(r2["foi_refeicao_troca"])
@@ -242,3 +259,44 @@ class GateServiceRulesTestCase(TestCase):
         self.assertTrue(res["acesso_liberado"])
         self.assertEqual(res["nutricional"]["calorias_contabilizadas"], "0.00")
         self.assertFalse(res["nutricional"]["cardapio_presente"])
+
+    def test_prevencao_leitura_duplicada_e_liberacao_manual_operador(self):
+        """
+        Garante que leituras consecutivas rápidas acidentais não debitam o aluno
+        e que a 2ª refeição só é concedida após confirmação manual do operador.
+        """
+        self.config.almoco_aberto = True
+        self.config.save()
+
+        saldo_inicial = self.aluno_geral_saldo.saldo
+
+        # 1ª Leitura (Entrada Regular): instantânea e liberada
+        r1 = GateAccessService.processar_leitura_catraca(self.aluno_geral_saldo.matricula, self.ponto.codigo)
+        self.assertTrue(r1["acesso_liberado"])
+        self.aluno_geral_saldo.refresh_from_db()
+        self.assertEqual(self.aluno_geral_saldo.saldo, saldo_inicial - Decimal("1.45"))
+
+        saldo_apos_r1 = self.aluno_geral_saldo.saldo
+
+        # Leitura Duplicada Acidental (segundo bip no leitor sem autorização): bloqueado de debitar
+        r_duplicada = GateAccessService.processar_leitura_catraca(self.aluno_geral_saldo.matricula, self.ponto.codigo)
+        self.assertFalse(r_duplicada["acesso_liberado"])
+        self.assertTrue(r_duplicada["requer_confirmacao_operador"])
+        self.assertEqual(r_duplicada["codigo_decisao"], MotivoDecisaoAcesso.PENDENTE_CONFIRMACAO_OPERADOR)
+
+        # Saldo deve permanecer intocado após o bip duplicado
+        self.aluno_geral_saldo.refresh_from_db()
+        self.assertEqual(self.aluno_geral_saldo.saldo, saldo_apos_r1)
+
+        # Operador verifica o aluno e clica em LIBERAR 2ª REFEIÇÃO (autorizado_operador=True)
+        r_autorizada = GateAccessService.processar_leitura_catraca(
+            self.aluno_geral_saldo.matricula, self.ponto.codigo, autorizado_operador=True
+        )
+        self.assertTrue(r_autorizada["acesso_liberado"])
+        self.assertEqual(r_autorizada["numero_entrada_no_turno"], 2)
+        self.assertTrue(r_autorizada["foi_refeicao_troca"])
+
+        # Saldo agora foi devidamente debitado
+        self.aluno_geral_saldo.refresh_from_db()
+        self.assertEqual(self.aluno_geral_saldo.saldo, saldo_apos_r1 - Decimal("1.45"))
+

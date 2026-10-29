@@ -44,6 +44,7 @@ class GateAccessService:
         ponto_identificador: Union[int, str, PontoDeEntrada],
         operador=None,
         data_hora_customizada=None,
+        autorizado_operador: bool = False,
     ) -> dict:
         """
         Processa deterministicamente a leitura de QR Code em um ponto de entrada.
@@ -199,11 +200,43 @@ class GateAccessService:
                         codigo=MotivoDecisaoAcesso.NEGADO_LIMITE_ALMOCO_SEM_PERMISSAO_TROCA,
                         mensagem="Estudante já almoçou hoje e não possui autorização para retirar 2 almoços.",
                     )
+
+                preco_almoco = cls.obter_preco_refeicao(TipoRefeicao.ALMOCO)
+                if not estudante.is_isento and estudante.saldo < preco_almoco:
+                    return cls._registrar_resultado(
+                        ponto=ponto,
+                        operador=operador,
+                        agora=agora,
+                        hoje=hoje,
+                        matricula_lida=matricula_raw,
+                        estudante=estudante,
+                        tipo_refeicao=refeicao_ativa,
+                        liberado=False,
+                        codigo=MotivoDecisaoAcesso.NEGADO_SALDO_INSUFICIENTE,
+                        mensagem=f"Saldo Insuficiente para o 2º Almoço: possui R$ {estudante.saldo:.2f}, necessário R$ {preco_almoco:.2f}.",
+                    )
+
+                if not autorizado_operador:
+                    return cls._registrar_resultado(
+                        ponto=ponto,
+                        operador=operador,
+                        agora=agora,
+                        hoje=hoje,
+                        matricula_lida=matricula_raw,
+                        estudante=estudante,
+                        tipo_refeicao=refeicao_ativa,
+                        liberado=False,
+                        codigo=MotivoDecisaoAcesso.PENDENTE_CONFIRMACAO_OPERADOR,
+                        mensagem="Repetição de almoço detectada (1º almoço já realizado). Liberação manual do operador necessária para autorizar o 2º almoço.",
+                        requer_confirmacao_operador=True,
+                        tipo_troca=TipoTrocaRefeicao.DOIS_ALMOCOS_SEM_JANTA_HOJE,
+                    )
+
                 numero_entrada_turno = 2
                 foi_troca = True
                 tipo_troca = TipoTrocaRefeicao.DOIS_ALMOCOS_SEM_JANTA_HOJE
                 codigo_sucesso = MotivoDecisaoAcesso.LIBERADO_TROCA_2_ALMOCOS
-                msg_sucesso = "2º Almoço Liberado (Troca ativada: sem direito ao Jantar de hoje)."
+                msg_sucesso = "2º Almoço Liberado (Troca autorizada pelo operador: sem direito ao Jantar de hoje)."
             elif qtd_almoco_hoje >= 2:
                 return cls._registrar_resultado(
                     ponto=ponto,
@@ -262,11 +295,43 @@ class GateAccessService:
                         codigo=MotivoDecisaoAcesso.NEGADO_LIMITE_JANTA_SEM_PERMISSAO_TROCA,
                         mensagem="Estudante já jantou hoje e não possui autorização para retirar 2 jantares.",
                     )
+
+                preco_jantar = cls.obter_preco_refeicao(TipoRefeicao.JANTAR)
+                if not estudante.is_isento and estudante.saldo < preco_jantar:
+                    return cls._registrar_resultado(
+                        ponto=ponto,
+                        operador=operador,
+                        agora=agora,
+                        hoje=hoje,
+                        matricula_lida=matricula_raw,
+                        estudante=estudante,
+                        tipo_refeicao=refeicao_ativa,
+                        liberado=False,
+                        codigo=MotivoDecisaoAcesso.NEGADO_SALDO_INSUFICIENTE,
+                        mensagem=f"Saldo Insuficiente para o 2º Jantar: possui R$ {estudante.saldo:.2f}, necessário R$ {preco_jantar:.2f}.",
+                    )
+
+                if not autorizado_operador:
+                    return cls._registrar_resultado(
+                        ponto=ponto,
+                        operador=operador,
+                        agora=agora,
+                        hoje=hoje,
+                        matricula_lida=matricula_raw,
+                        estudante=estudante,
+                        tipo_refeicao=refeicao_ativa,
+                        liberado=False,
+                        codigo=MotivoDecisaoAcesso.PENDENTE_CONFIRMACAO_OPERADOR,
+                        mensagem="Repetição de jantar detectada (1º jantar já realizado). Liberação manual do operador necessária para autorizar o 2º jantar.",
+                        requer_confirmacao_operador=True,
+                        tipo_troca=TipoTrocaRefeicao.DUAS_JANTAS_SEM_ALMOCO_AMANHA,
+                    )
+
                 numero_entrada_turno = 2
                 foi_troca = True
                 tipo_troca = TipoTrocaRefeicao.DUAS_JANTAS_SEM_ALMOCO_AMANHA
                 codigo_sucesso = MotivoDecisaoAcesso.LIBERADO_TROCA_2_JANTARES
-                msg_sucesso = "2º Jantar Liberado (Troca ativada: sem direito ao Almoço de amanhã)."
+                msg_sucesso = "2º Jantar Liberado (Troca autorizada pelo operador: sem direito ao Almoço de amanhã)."
             elif qtd_janta_hoje >= 2:
                 return cls._registrar_resultado(
                     ponto=ponto,
@@ -351,6 +416,7 @@ class GateAccessService:
         saldo_antes: Optional[Decimal] = None,
         saldo_depois: Optional[Decimal] = None,
         cardapio: Optional[CardapioRefeicao] = None,
+        requer_confirmacao_operador: bool = False,
     ) -> dict:
         """
         Grava o log imutável e transação financeira (se houver débito),
@@ -399,6 +465,13 @@ class GateAccessService:
             )
 
         # Montagem do contrato JSON (Seção 8.2)
+        if requer_confirmacao_operador:
+            titulo_curto = "AGUARDANDO LIBERAÇÃO DO OPERADOR"
+        elif liberado:
+            titulo_curto = "ACESSO LIBERADO"
+        else:
+            titulo_curto = "ACESSO BLOQUEADO"
+
         payload = {
             "evento_id": log_acesso.pk,
             "timestamp": agora.isoformat(),
@@ -414,8 +487,9 @@ class GateAccessService:
                 "preco_base": str(cls.obter_preco_refeicao(tipo_refeicao)),
             },
             "acesso_liberado": liberado,
+            "requer_confirmacao_operador": requer_confirmacao_operador,
             "codigo_decisao": codigo,
-            "titulo_curto": "ACESSO LIBERADO" if liberado else "ACESSO BLOQUEADO",
+            "titulo_curto": titulo_curto,
             "mensagem": mensagem,
             "numero_entrada_no_turno": numero_entrada_turno if liberado else 0,
             "foi_refeicao_troca": foi_troca,
@@ -424,7 +498,7 @@ class GateAccessService:
                 "isento": estudante.is_isento if estudante else False,
                 "valor_debitado": str(valor_debitado),
                 "saldo_anterior": str(saldo_antes) if saldo_antes is not None else None,
-                "saldo_atual": str(saldo_depois) if saldo_depois is not None else None,
+                "saldo_atual": str(saldo_depois) if saldo_depois is not None else (str(estudante.saldo) if estudante else None),
             },
             "estudante": {
                 "id": estudante.pk if estudante else None,
