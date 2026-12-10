@@ -169,7 +169,7 @@ class Command(BaseCommand):
             "total_amostras": total_amostras,
             "features": list(X.columns),
             "metricas_validacao": bundle["metricas"],
-            "caminho_artefato": MODEL_PATH,
+            "caminho_artefato": os.path.relpath(MODEL_PATH, settings.BASE_DIR).replace("\\", "/"),
         }
 
         with open(METADATA_PATH, "w", encoding="utf-8") as f:

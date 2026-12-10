@@ -4,6 +4,9 @@ __pycache__/
 *$py.class
 *.so
 .Python
+*.egg-info/
+dist/
+build/
 
 # Virtual Environment
 .venv/
@@ -11,12 +14,30 @@ venv/
 ENV/
 env/
 
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
 # Django
 *.log
 local_settings.py
-db.sqlite3
-db.sqlite3-journal
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 media/
+staticfiles/
+
+# Generated Assets
+cardapios_instagram/
+
+# Tests & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
 
 # IDEs
 .idea/
@@ -24,7 +45,10 @@ media/
 *.swp
 *.swo
 
-# OS
+# OS & Temp
 Thumbs.db
 Desktop.ini
 .DS_Store
+*.tmp
+*.bak
+*.orig

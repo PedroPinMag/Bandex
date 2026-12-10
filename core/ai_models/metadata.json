@@ -23,5 +23,5 @@
         "mape": 25.57,
         "wape": 14.08
     },
-    "caminho_artefato": "C:\\Users\\pedro\\PycharmProjects\\Bandex\\core\\ai_models\\demand_forecaster_v1.joblib"
+    "caminho_artefato": "core/ai_models/demand_forecaster_v1.joblib"
 }
