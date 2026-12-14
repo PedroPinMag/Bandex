@@ -11,18 +11,29 @@ document.addEventListener("DOMContentLoaded", () => {
     const monitorStatus = document.getElementById("monitor-status");
 
     // Ping / Pong para verificar se o monitor do aluno está conectado
-    setInterval(() => {
+    let ultimoPongEm = 0;
+    const pingInterval = setInterval(() => {
         channel.postMessage({ tipo: "PING" });
+        if (monitorStatus && (ultimoPongEm === 0 || Date.now() - ultimoPongEm > 6000)) {
+            monitorStatus.textContent = "Desconectado";
+            monitorStatus.className = "text-zinc-400 font-semibold";
+        }
     }, 2000);
 
     channel.onmessage = (event) => {
         if (event.data && event.data.tipo === "PONG") {
+            ultimoPongEm = Date.now();
             if (monitorStatus) {
                 monitorStatus.textContent = "Conectado";
                 monitorStatus.className = "text-emerald-700 font-bold";
             }
         }
     };
+
+    window.addEventListener("beforeunload", () => {
+        clearInterval(pingInterval);
+        channel.close();
+    });
 
     // Mantém o input de leitura focado permanentemente
     function focarInput() {
@@ -32,8 +43,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     focarInput();
     document.addEventListener("click", (e) => {
-        // Não rouba foco se o clique foi no botão de liberar
-        if (e.target && e.target.closest("#btn-confirmar-liberacao")) return;
+        // Não rouba foco se o clique foi em elementos interativos ou controles da tela
+        if (e.target && e.target.closest("button, a, input, select, textarea, header, [role='button']")) return;
         focarInput();
     });
 
@@ -284,7 +295,7 @@ document.addEventListener("DOMContentLoaded", () => {
             window.open(
                 `/portaria/visor/${pontoCodigo}/`,
                 `BandexMonitor_${pontoCodigo}`,
-                "popup,width=1280,height=720,left=1920,top=0"
+                "popup,width=1280,height=720,left=1920,top=0,noopener,noreferrer"
             );
         });
     }

@@ -21,8 +21,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let stream = null;
     let capturedDataUrl = "";
+    let abrindoCamera = false;
+    let modalAberto = false;
 
     function fecharCamera() {
+        modalAberto = false;
         if (stream) {
             stream.getTracks().forEach((track) => track.stop());
             stream = null;
@@ -35,17 +38,19 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function abrirCamera() {
-        if (!modal || !video) return;
+        if (!modal || !video || abrindoCamera) return;
+        abrindoCamera = true;
+        modalAberto = true;
         capturedDataUrl = "";
         modal.classList.remove("hidden");
 
         if (snapshotImg) snapshotImg.classList.add("hidden");
         video.classList.remove("hidden");
-        btnCaptureNow.classList.remove("hidden");
-        confirmActions.classList.add("hidden");
+        if (btnCaptureNow) btnCaptureNow.classList.remove("hidden");
+        if (confirmActions) confirmActions.classList.add("hidden");
 
         try {
-            stream = await navigator.mediaDevices.getUserMedia({
+            const novoStream = await navigator.mediaDevices.getUserMedia({
                 video: {
                     width: { ideal: 640 },
                     height: { ideal: 640 },
@@ -53,11 +58,19 @@ document.addEventListener("DOMContentLoaded", () => {
                 },
                 audio: false,
             });
+            // Se o usuário fechou o modal enquanto aguardava a permissão, libera o hardware imediatamente
+            if (!modalAberto) {
+                novoStream.getTracks().forEach((track) => track.stop());
+                return;
+            }
+            stream = novoStream;
             video.srcObject = stream;
-            video.play();
+            await video.play();
         } catch (err) {
             alert("Não foi possível acessar a câmera: " + err.message);
             fecharCamera();
+        } finally {
+            abrindoCamera = false;
         }
     }
 
@@ -68,6 +81,15 @@ document.addEventListener("DOMContentLoaded", () => {
     if (btnCloseModal) {
         btnCloseModal.addEventListener("click", fecharCamera);
     }
+
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && modal && !modal.classList.contains("hidden")) {
+            fecharCamera();
+        }
+    });
+
+    window.addEventListener("pagehide", fecharCamera);
+    window.addEventListener("beforeunload", fecharCamera);
 
     if (btnCaptureNow) {
         btnCaptureNow.addEventListener("click", () => {

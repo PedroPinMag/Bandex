@@ -704,11 +704,11 @@
     </div>
 
     <!-- POP-UP MODAL 1: ADICIONAR ITEM PERSONALIZADO -->
-    <div x-show="modalAberto" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" style="display: none;">
+    <div x-show="modalAberto" role="dialog" aria-modal="true" aria-labelledby="modalNovoItemTitulo" @keydown.escape.window="if (modalAberto) fecharModalPersonalizado()" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" style="display: none;">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl">
             <div class="flex justify-between items-center mb-6">
-                <h3 class="text-lg font-black text-slate-900 dark:text-white">Novo Item Culinário</h3>
-                <button type="button" @click="fecharModalPersonalizado" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center">
+                <h3 id="modalNovoItemTitulo" class="text-lg font-black text-slate-900 dark:text-white">Novo Item Culinário</h3>
+                <button type="button" @click="fecharModalPersonalizado" aria-label="Fechar modal" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center">
                     ✕
                 </button>
             </div>
@@ -778,18 +778,18 @@
     </div>
 
     <!-- POP-UP MODAL 2: SALVAR COMO REFEIÇÃO PRÉ-PROGRAMADA -->
-    <div x-show="modalSalvarModeloAberto" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" style="display: none;">
+    <div x-show="modalSalvarModeloAberto" role="dialog" aria-modal="true" aria-labelledby="modalSalvarModeloTitulo" @keydown.escape.window="if (modalSalvarModeloAberto) modalSalvarModeloAberto = false" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" style="display: none;">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl">
             <div class="flex justify-between items-center mb-6">
                 <div>
-                    <h3 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                    <h3 id="modalSalvarModeloTitulo" class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                         <span>⭐</span> Salvar Refeição Pré-Programada
                     </h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
                         Esta combinação atual será guardada como modelo reutilizável.
                     </p>
                 </div>
-                <button type="button" @click="modalSalvarModeloAberto = false" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center">
+                <button type="button" @click="modalSalvarModeloAberto = false" aria-label="Fechar modal" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold flex items-center justify-center">
                     ✕
                 </button>
             </div>
@@ -1089,9 +1089,11 @@ function cardapioApp() {
         },
 
         fecharDropdown(campo) {
-            if (this.dropdownAberto === campo) {
-                setTimeout(() => { this.dropdownAberto = null; }, 200);
-            }
+            setTimeout(() => {
+                if (this.dropdownAberto === campo) {
+                    this.dropdownAberto = null;
+                }
+            }, 200);
         },
 
         filtrarLocal(campo, tipo, termo) {

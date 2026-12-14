@@ -104,11 +104,11 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-zinc-200">
-                    {% for est in estudantes %}.
+                    {% for est in estudantes %}
                     <tr class="hover:bg-zinc-50 transition-colors">
                         <td class="py-4 px-6">
                             {% if est.foto %}
-                            <img src="{{ est.foto.url }}" class="w-12 h-12 object-cover rounded-xl border border-zinc-300">
+                            <img src="{{ est.foto.url }}" alt="Foto de {{ est.nome_completo }}" class="w-12 h-12 object-cover rounded-xl border border-zinc-300">
                             {% else %}
                             <div class="w-12 h-12 bg-zinc-200 rounded-xl flex items-center justify-center text-zinc-600 font-bold text-xs">
                                 S/F

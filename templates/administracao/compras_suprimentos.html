@@ -512,9 +512,44 @@
                     item.precisa_comprar = item.qtd_a_comprar > 0;
                     item.status_estoque = novoEstoque < item.estoque_minimo ? "CRITICO" : (novoEstoque <= item.estoque_minimo * 1.2 ? "ALERTA" : "OK");
 
-                    // Recalcula totais globais
-                    DADOS_COMPRAS.totais.custo_total_compra = DADOS_COMPRAS.itens.reduce((acc, i) => acc + i.custo_total, 0);
+                    // Recalcula totais globais e resumo por categoria
+                    DADOS_COMPRAS.totais.custo_total_compra = Math.round(
+                        DADOS_COMPRAS.itens.reduce((acc, i) => acc + Number(i.custo_total || 0), 0) * 100
+                    ) / 100;
                     DADOS_COMPRAS.totais.total_itens_comprar = DADOS_COMPRAS.itens.filter(i => i.precisa_comprar).length;
+                    DADOS_COMPRAS.totais.economia_estoque_atual = Math.round(
+                        DADOS_COMPRAS.itens.reduce(
+                            (acc, i) => acc + Math.min(Number(i.demanda_com_margem || 0), Number(i.estoque_atual || 0)) * Number(i.custo_unitario || 0),
+                            0
+                        ) * 100
+                    ) / 100;
+
+                    const categoriasMap = {};
+                    for (const it of DADOS_COMPRAS.itens) {
+                        const catNome = it.categoria_display || "Outros";
+                        if (!categoriasMap[catNome]) {
+                            categoriasMap[catNome] = {
+                                categoria_nome: catNome,
+                                categoria_codigo: it.categoria_codigo,
+                                total_itens: 0,
+                                itens_a_comprar: 0,
+                                custo_total_categoria: 0.0,
+                                itens: [],
+                            };
+                        }
+                        categoriasMap[catNome].total_itens += 1;
+                        if (it.precisa_comprar) {
+                            categoriasMap[catNome].itens_a_comprar += 1;
+                        }
+                        categoriasMap[catNome].custo_total_categoria = Math.round(
+                            (categoriasMap[catNome].custo_total_categoria + Number(it.custo_total || 0)) * 100
+                        ) / 100;
+                        categoriasMap[catNome].itens.push(it);
+                    }
+                    DADOS_COMPRAS.resumo_por_categoria = Object.values(categoriasMap).sort(
+                        (a, b) => b.custo_total_categoria - a.custo_total_categoria
+                    );
+
                     renderizarPainelCompras(DADOS_COMPRAS);
                 }
             } else {
@@ -526,26 +561,25 @@
         }
     }
 
-    function exportarExcel() {
-        const dataInicio = document.getElementById("inputDataInicio").value;
-        const dataFim = document.getElementById("inputDataFim").value;
-        const margem = parseFloat(document.getElementById("inputMargem").value) / 100.0;
-        const splitAnimal = parseFloat(document.getElementById("inputSplitAnimal").value) / 100.0;
-        const usarP85 = document.getElementById("checkUsarP85").checked;
+    function _montarQueryExportacao() {
+        const params = new URLSearchParams({
+            data_inicio: document.getElementById("inputDataInicio").value,
+            data_fim: document.getElementById("inputDataFim").value,
+            margem: String((parseFloat(document.getElementById("inputMargem").value) || 0) / 100.0),
+            split_animal: String((parseFloat(document.getElementById("inputSplitAnimal").value) || 0) / 100.0),
+            usar_p85: String(document.getElementById("checkUsarP85").checked),
+        });
+        return params.toString();
+    }
 
-        const url = `{% url 'core:admin_compras_exportar_excel' %}?data_inicio=${dataInicio}&data_fim=${dataFim}&margem=${margem}&split_animal=${splitAnimal}&usar_p85=${usarP85}`;
+    function exportarExcel() {
+        const url = `{% url 'core:admin_compras_exportar_excel' %}?${_montarQueryExportacao()}`;
         window.location.href = url;
     }
 
     function exportarPDF() {
-        const dataInicio = document.getElementById("inputDataInicio").value;
-        const dataFim = document.getElementById("inputDataFim").value;
-        const margem = parseFloat(document.getElementById("inputMargem").value) / 100.0;
-        const splitAnimal = parseFloat(document.getElementById("inputSplitAnimal").value) / 100.0;
-        const usarP85 = document.getElementById("checkUsarP85").checked;
-
-        const url = `{% url 'core:admin_compras_exportar_pdf' %}?data_inicio=${dataInicio}&data_fim=${dataFim}&margem=${margem}&split_animal=${splitAnimal}&usar_p85=${usarP85}`;
-        window.open(url, "_blank");
+        const url = `{% url 'core:admin_compras_exportar_pdf' %}?${_montarQueryExportacao()}`;
+        window.open(url, "_blank", "noopener,noreferrer");
     }
 
     // Renderiza inicialmente

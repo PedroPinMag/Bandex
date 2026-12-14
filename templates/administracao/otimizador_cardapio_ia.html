@@ -351,16 +351,16 @@
 </div>
 
 <!-- Modal para Troca Rápida de Prato pelo Nutricionista -->
-<div id="modalTroca" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+<div id="modalTroca" role="dialog" aria-modal="true" aria-labelledby="modalTrocaTitulo" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full shadow-2xl space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
             <div>
-                <h3 class="text-base font-black text-slate-950 dark:text-white flex items-center gap-2">
+                <h3 id="modalTrocaTitulo" class="text-base font-black text-slate-950 dark:text-white flex items-center gap-2">
                     <span>✏️</span> Substituir Item Culinário
                 </h3>
                 <p id="modalSubtitulo" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"></p>
             </div>
-            <button type="button" onclick="fecharModalTroca()" class="text-slate-400 hover:text-slate-600 dark:hover:text-white font-black text-lg p-1">
+            <button type="button" onclick="fecharModalTroca()" aria-label="Fechar modal" class="text-slate-400 hover:text-slate-600 dark:hover:text-white font-black text-lg p-1">
                 ✕
             </button>
         </div>
@@ -400,6 +400,13 @@
     let GRADE_ATUAL = null;
     let TROCA_CONTEXTO = null;
 
+    function _formatarDataLocalISO(dt) {
+        const ano = dt.getFullYear();
+        const mes = String(dt.getMonth() + 1).padStart(2, "0");
+        const dia = String(dt.getDate()).padStart(2, "0");
+        return `${ano}-${mes}-${dia}`;
+    }
+
     function aplicarPresetHorizonte(dias) {
         const inputInicio = document.getElementById("inputDataInicio");
         const inputFim = document.getElementById("inputDataFim");
@@ -412,7 +419,7 @@
         const dataFim = new Date(dataInicio);
         dataFim.setDate(dataFim.getDate() + (dias - 1));
 
-        inputFim.value = dataFim.toISOString().split("T")[0];
+        inputFim.value = _formatarDataLocalISO(dataFim);
     }
 
     async function executarOtimizacao(event) {
@@ -670,6 +677,44 @@
         TROCA_CONTEXTO = null;
     }
 
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && TROCA_CONTEXTO) {
+            fecharModalTroca();
+        }
+    });
+
+    function _recalcularCaloriasSlot(slot) {
+        const protKcal = slot.proteina_principal ? Number(slot.proteina_principal.kcal || 0) : null;
+        const vegKcal = slot.opcao_vegana ? Number(slot.opcao_vegana.kcal || 0) : null;
+        const protItens = [protKcal, vegKcal].filter(v => v !== null);
+        const mediaProteica = protItens.length > 0
+            ? protItens.reduce((acc, v) => acc + v, 0) / protItens.length
+            : 0;
+
+        const guarnKcal = slot.guarnicao ? Number(slot.guarnicao.kcal || 0) : 0;
+        const acompKcal = (slot.acompanhamentos || []).reduce((acc, a) => acc + Number((a && a.kcal) || 0), 0);
+        const saladaKcal = (slot.saladas || []).reduce((acc, s) => acc + Number((s && s.kcal) || 0), 0);
+        const bebidaKcal = slot.bebida ? Number(slot.bebida.kcal || 0) : 0;
+        const sobremesaKcal = slot.sobremesa ? Number(slot.sobremesa.kcal || 0) : 0;
+
+        return Math.round((mediaProteica + guarnKcal + acompKcal + saladaKcal + bebidaKcal + sobremesaKcal) * 100) / 100;
+    }
+
+    function _recalcularResumoGrade(grade) {
+        if (!grade || !Array.isArray(grade.slots) || grade.slots.length === 0) return;
+        const resumo = grade.resumo || (grade.resumo = {});
+
+        let somaCalorias = 0;
+        const distProteinas = {};
+        for (const s of grade.slots) {
+            somaCalorias += Number(s.calorias_totais || 0);
+            const cat = (s.proteina_principal && s.proteina_principal.categoria_proteica) || "Bovina";
+            distProteinas[cat] = (distProteinas[cat] || 0) + 1;
+        }
+        resumo.media_calorias = Math.round((somaCalorias / grade.slots.length) * 10) / 10;
+        resumo.distribuicao_proteinas = distProteinas;
+    }
+
     function confirmarTrocaPrato() {
         if (!TROCA_CONTEXTO || !GRADE_ATUAL) return;
 
@@ -688,6 +733,9 @@
         } else if (TROCA_CONTEXTO.tipoComponente === "GUARNICAO") {
             slot.guarnicao = novoComp;
         }
+
+        slot.calorias_totais = _recalcularCaloriasSlot(slot);
+        _recalcularResumoGrade(GRADE_ATUAL);
 
         renderizarGrade(GRADE_ATUAL);
         fecharModalTroca();

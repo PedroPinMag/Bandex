@@ -1,8 +1,13 @@
 /**
  * Gerenciador de Tema Claro / Escuro para a Administração do Bandex
+ * Aplicado sincronamente no <head> para evitar flash de tema incorreto (FOUC).
  */
 function aplicarTemaSalvo() {
-    const tema = localStorage.getItem('bandex_admin_theme') || 'dark';
+    let tema = 'dark';
+    try {
+        tema = localStorage.getItem('bandex_admin_theme') || 'dark';
+    } catch (e) {}
+
     if (tema === 'dark') {
         document.documentElement.classList.add('dark');
     } else {
@@ -11,16 +16,14 @@ function aplicarTemaSalvo() {
 }
 
 function alternarTemaAdmin() {
-    if (document.documentElement.classList.contains('dark')) {
-        document.documentElement.classList.remove('dark');
-        localStorage.setItem('bandex_admin_theme', 'light');
-    } else {
-        document.documentElement.classList.add('dark');
-        localStorage.setItem('bandex_admin_theme', 'dark');
-    }
+    const proximoTema = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    document.documentElement.classList.toggle('dark', proximoTema === 'dark');
+    try {
+        localStorage.setItem('bandex_admin_theme', proximoTema);
+    } catch (e) {}
     window.dispatchEvent(new CustomEvent('bandex_theme_changed', {
-        detail: { tema: document.documentElement.classList.contains('dark') ? 'dark' : 'light' }
+        detail: { tema: proximoTema }
     }));
 }
 
-document.addEventListener('DOMContentLoaded', aplicarTemaSalvo);
+aplicarTemaSalvo();
