@@ -241,7 +241,7 @@ function liveDashboardApp() {
             try {
                 const resp = await fetch('/api/v1/administracao/turno/', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: window.BandexUtils ? window.BandexUtils.jsonHeaders() : { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ acao }),
                 });
                 const res = await resp.json();

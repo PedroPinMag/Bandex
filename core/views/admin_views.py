@@ -6,9 +6,7 @@ from django.core.exceptions import ValidationError
 from django.http import JsonResponse, StreamingHttpResponse, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse_lazy
-from django.utils.decorators import method_decorator
 from django.views import View
-from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import TemplateView, ListView, DetailView, CreateView, UpdateView
 from django.utils import timezone
 
@@ -49,7 +47,6 @@ class AdminDashboardLiveView(PermissaoAdminMixin, TemplateView):
         return context
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class AlterarStatusTurnoAPIView(PermissaoAdminMixin, View):
     def post(self, request, *args, **kwargs):
         try:
@@ -149,7 +146,6 @@ class CardapioListCreateView(PermissaoCardapiosMixin, View):
         })
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class CardapioCadastrarView(PermissaoCardapiosMixin, View):
     """
     Tela avançada de cadastro e edição de refeição com:
@@ -347,7 +343,6 @@ class ComponenteBuscaAPIView(PermissaoCardapiosMixin, View):
         return JsonResponse({"componentes": resultados})
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class ComponenteRapidoAPIView(PermissaoCardapiosMixin, View):
     """
     Criação rápida de um item culinário via modal/popup instantâneo.
@@ -404,7 +399,6 @@ class ComponenteRapidoAPIView(PermissaoCardapiosMixin, View):
             return JsonResponse({"error": f"Erro ao criar item culinário: {str(e)}"}, status=500)
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class RefeicaoPreProgramadaListAPIView(PermissaoCardapiosMixin, View):
     """
     Retorna lista de modelos de refeições pré-programadas em formato JSON.
@@ -420,7 +414,6 @@ class RefeicaoPreProgramadaListAPIView(PermissaoCardapiosMixin, View):
         return JsonResponse({"modelos": modelos})
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class RefeicaoPreProgramadaSalvarAPIView(PermissaoCardapiosMixin, View):
     """
     Salva a composição atual como uma nova refeição pré-programada (modelo).
@@ -484,7 +477,6 @@ class RefeicaoPreProgramadaSalvarAPIView(PermissaoCardapiosMixin, View):
             return JsonResponse({"error": f"Erro ao salvar refeição pré-programada: {str(e)}"}, status=500)
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class RefeicaoPreProgramadaExcluirAPIView(PermissaoCardapiosMixin, View):
     """
     Desativa um modelo pré-programado.
@@ -499,7 +491,6 @@ class RefeicaoPreProgramadaExcluirAPIView(PermissaoCardapiosMixin, View):
             return JsonResponse({"error": f"Erro ao desativar modelo: {str(e)}"}, status=500)
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class ComponenteCreateView(PermissaoCardapiosMixin, CreateView):
     model = ComponenteCardapio
     form_class = ComponenteCardapioForm
@@ -858,7 +849,6 @@ class InstagramCardapioZipStreamView(PermissaoCardapiosMixin, View):
         return response
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class InstagramCardapioSeedSemanaAPIView(PermissaoCardapiosMixin, View):
     """
     API para gerar automaticamente dados de cardápio realistas no banco para uma semana completa.
@@ -936,7 +926,6 @@ class MenuOptimizationView(PermissaoCardapiosMixin, TemplateView):
         return context
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class MenuOptimizationGenerateAPIView(PermissaoCardapiosMixin, View):
     """
     API assíncrona para executar a otimização MILP do cardápio via SciPy HiGHS.
@@ -986,7 +975,6 @@ class MenuOptimizationGenerateAPIView(PermissaoCardapiosMixin, View):
             return JsonResponse({"sucesso": False, "mensagem": f"Erro na otimização MILP: {str(e)}"}, status=500)
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class MenuOptimizationApproveAPIView(PermissaoCardapiosMixin, View):
     """
     API assíncrona para aprovação e gravação da grade no banco de dados (CardapioRefeicao).
@@ -1046,7 +1034,6 @@ class ProcurementDashboardView(PermissaoAdminMixin, TemplateView):
         return context
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class ProcurementCalculateAPIView(PermissaoAdminMixin, View):
     """
     API assíncrona para recalcular a ordem de compras com filtros e conferência de estoque físico.
@@ -1085,7 +1072,6 @@ class ProcurementCalculateAPIView(PermissaoAdminMixin, View):
             return JsonResponse({"sucesso": False, "mensagem": f"Erro no cálculo de compras: {str(e)}"}, status=500)
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 class ProcurementUpdateStockAPIView(PermissaoAdminMixin, View):
     """
     API para atualizar imediatamente o estoque atual de um insumo no banco de dados.

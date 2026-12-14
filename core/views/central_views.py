@@ -1,20 +1,22 @@
 import json
-from decimal import Decimal
+import logging
+from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.http import JsonResponse
-from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import redirect
 from django.urls import reverse_lazy
 from django.utils import timezone
-from django.utils.decorators import method_decorator
 from django.views import View
-from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import ListView, CreateView, UpdateView, DetailView
 
 from core.forms import EstudanteForm
 from core.models import Estudante, TransacaoFinanceira
-from core.permissions import PermissaoCentralMixin, funcionario_pode_central
+from core.permissions import PermissaoCentralMixin
 from core.services.credit_service import CreditService
+
+logger = logging.getLogger(__name__)
 
 
 class CentralCreditosHubView(PermissaoCentralMixin, ListView):
@@ -25,9 +27,10 @@ class CentralCreditosHubView(PermissaoCentralMixin, ListView):
 
     def get_queryset(self):
         query = self.request.GET.get("q", "").strip()
+        qs = Estudante.objects.all()
         if query:
-            return Estudante.objects.filter(matricula=query) | Estudante.objects.filter(nome_completo__icontains=query)
-        return Estudante.objects.all().order_by("-atualizado_em")
+            qs = qs.filter(Q(matricula=query) | Q(nome_completo__icontains=query))
+        return qs.order_by("-atualizado_em")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -38,13 +41,8 @@ class CentralCreditosHubView(PermissaoCentralMixin, ListView):
         return context
 
 
-class EstudanteCreateView(PermissaoCentralMixin, CreateView):
-    model = Estudante
-    form_class = EstudanteForm
-    template_name = "central/form_estudante.html"
-    success_url = reverse_lazy("core:central_hub")
-
-    def form_valid(self, form):
+class _EstudanteFotoMixin:
+    def _salvar_estudante_com_foto(self, form):
         estudante = form.save(commit=False)
         foto_b64 = form.cleaned_data.get("foto_base64")
         if foto_b64:
@@ -52,24 +50,29 @@ class EstudanteCreateView(PermissaoCentralMixin, CreateView):
             if arquivo_foto:
                 estudante.foto = arquivo_foto
         estudante.save()
+        return estudante
+
+
+class EstudanteCreateView(PermissaoCentralMixin, _EstudanteFotoMixin, CreateView):
+    model = Estudante
+    form_class = EstudanteForm
+    template_name = "central/form_estudante.html"
+    success_url = reverse_lazy("core:central_hub")
+
+    def form_valid(self, form):
+        estudante = self._salvar_estudante_com_foto(form)
         messages.success(self.request, f"Estudante {estudante.nome_completo} ({estudante.matricula}) cadastrado com sucesso!")
         return redirect("core:cartao_qr", pk=estudante.pk)
 
 
-class EstudanteUpdateView(PermissaoCentralMixin, UpdateView):
+class EstudanteUpdateView(PermissaoCentralMixin, _EstudanteFotoMixin, UpdateView):
     model = Estudante
     form_class = EstudanteForm
     template_name = "central/form_estudante.html"
     success_url = reverse_lazy("core:central_hub")
 
     def form_valid(self, form):
-        estudante = form.save(commit=False)
-        foto_b64 = form.cleaned_data.get("foto_base64")
-        if foto_b64:
-            arquivo_foto = CreditService.processar_foto_base64(foto_b64, estudante.matricula)
-            if arquivo_foto:
-                estudante.foto = arquivo_foto
-        estudante.save()
+        estudante = self._salvar_estudante_com_foto(form)
         messages.success(self.request, f"Cadastro de {estudante.nome_completo} atualizado com sucesso!")
         return redirect("core:central_hub")
 
@@ -87,35 +90,38 @@ class CartaoQRCodeView(PermissaoCentralMixin, DetailView):
         return context
 
 
-@method_decorator(csrf_exempt, name="dispatch")
-class AdicionarSaldoAPIView(View):
+class AdicionarSaldoAPIView(PermissaoCentralMixin, View):
     def post(self, request, *args, **kwargs):
-        if not funcionario_pode_central(request.user):
-            return JsonResponse({"error": "Acesso não autorizado para operadores sem permissão da Central."}, status=403)
-
         try:
             if request.content_type == "application/json":
                 data = json.loads(request.body.decode("utf-8"))
             else:
                 data = request.POST
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({"error": "Corpo da requisição JSON inválido."}, status=400)
 
-            matricula = str(data.get("matricula", "")).strip()
-            valor = data.get("valor")
-            codigo_documento = str(data.get("codigo_documento", "")).strip()
+        matricula = str(data.get("matricula", "")).strip()
+        valor = data.get("valor")
+        codigo_documento = str(data.get("codigo_documento", "")).strip()
 
-            if not matricula:
-                return JsonResponse({"error": "A matrícula é obrigatória."}, status=400)
-            if not valor:
-                return JsonResponse({"error": "O valor da recarga é obrigatório."}, status=400)
-            if not codigo_documento:
-                return JsonResponse({"error": "O código do documento comprobatório é estritamente obrigatório."}, status=400)
+        if not matricula:
+            return JsonResponse({"error": "A matrícula é obrigatória."}, status=400)
+        if valor is None or str(valor).strip() == "":
+            return JsonResponse({"error": "O valor da recarga é obrigatório."}, status=400)
+        if not codigo_documento:
+            return JsonResponse({"error": "O código do documento comprobatório é estritamente obrigatório."}, status=400)
 
-            operador = request.user if request.user.is_authenticated else None
+        try:
+            valor_dec = Decimal(str(valor).replace(",", "."))
+        except InvalidOperation:
+            return JsonResponse({"error": "Valor da recarga inválido."}, status=400)
+
+        try:
             estudante, transacao = CreditService.adicionar_saldo(
                 matricula=matricula,
-                valor=Decimal(str(valor)),
+                valor=valor_dec,
                 codigo_documento=codigo_documento,
-                operador=operador,
+                operador=request.user,
             )
 
             return JsonResponse({
@@ -127,20 +133,18 @@ class AdicionarSaldoAPIView(View):
                 "saldo_atual": str(transacao.saldo_posterior),
                 "codigo_documento": transacao.codigo_documento,
                 "transacao_id": transacao.pk,
-                "horario": transacao.criado_em.strftime("%d/%m/%Y %H:%M:%S"),
+                "horario": timezone.localtime(transacao.criado_em).strftime("%d/%m/%Y %H:%M:%S"),
             })
 
         except ValidationError as e:
-            return JsonResponse({"error": str(e.message if hasattr(e, 'message') else e)}, status=400)
-        except Exception as e:
-            return JsonResponse({"error": f"Erro interno ao processar recarga: {str(e)}"}, status=500)
+            return JsonResponse({"error": str(e.message if hasattr(e, "message") else e)}, status=400)
+        except Exception:
+            logger.exception("Erro interno ao processar recarga de saldo.")
+            return JsonResponse({"error": "Erro interno ao processar recarga."}, status=500)
 
 
-class ConsultarEstudanteAPIView(View):
+class ConsultarEstudanteAPIView(PermissaoCentralMixin, View):
     def get(self, request, matricula, *args, **kwargs):
-        if not (funcionario_pode_central(request.user) or request.user.is_authenticated):
-            return JsonResponse({"error": "Acesso restrito."}, status=403)
-
         estudante = Estudante.objects.filter(matricula=str(matricula).strip()).first()
         if not estudante:
             return JsonResponse({"encontrado": False, "mensagem": f"Matrícula '{matricula}' não encontrada."}, status=404)

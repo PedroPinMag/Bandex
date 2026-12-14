@@ -123,6 +123,25 @@ class ViewsIntegrationTestCase(TestCase):
             "matricula": "00000000001",
             "ponto_codigo": "catraca-teste",
         }
+        # Sem autenticação deve retornar 401 JSON
+        resp_anon = self.client.post(
+            reverse("core:api_validar_entrada"),
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_anon.status_code, 401)
+
+        # Usuário sem permissão de catraca deve retornar 403 JSON
+        self.client.force_login(self.caixa_user)
+        resp_forbidden = self.client.post(
+            reverse("core:api_validar_entrada"),
+            data=json.dumps(payload),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_forbidden.status_code, 403)
+
+        # Operador autorizado consegue validar
+        self.client.force_login(self.op_user)
         resp = self.client.post(
             reverse("core:api_validar_entrada"),
             data=json.dumps(payload),
@@ -132,6 +151,39 @@ class ViewsIntegrationTestCase(TestCase):
         data = resp.json()
         self.assertTrue(data["acesso_liberado"])
         self.assertEqual(data["estudante"]["matricula"], "00000000001")
+
+        # Visor público (sem login) não expõe matrícula nem saldo anterior
+        self.client.logout()
+        resp_estado = self.client.get(reverse("core:api_estado_ponto", kwargs={"codigo_ponto": "catraca-teste"}))
+        self.assertEqual(resp_estado.status_code, 200)
+        payload_publico = resp_estado.json()["ponto"]["ultimo_evento_payload"]
+        self.assertNotIn("matricula", payload_publico["estudante"])
+        self.assertNotIn("saldo_anterior", payload_publico["financeiro"])
+
+    def test_api_consultar_estudante_rbac_e_csrf(self):
+        # Operador de catraca (sem permissão da Central) não pode consultar estudante na API da Central
+        self.client.force_login(self.op_user)
+        resp_forbidden = self.client.get(
+            reverse("core:api_consultar_estudante", kwargs={"matricula": "00000000001"})
+        )
+        self.assertEqual(resp_forbidden.status_code, 403)
+
+        # Caixa da central pode consultar
+        self.client.force_login(self.caixa_user)
+        resp_ok = self.client.get(
+            reverse("core:api_consultar_estudante", kwargs={"matricula": "00000000001"})
+        )
+        self.assertEqual(resp_ok.status_code, 200)
+
+        # CSRF ativo nas APIs de mutação (sem token deve retornar 403)
+        csrf_client = Client(enforce_csrf_checks=True)
+        csrf_client.force_login(self.op_user)
+        resp_no_csrf = csrf_client.post(
+            reverse("core:api_validar_entrada"),
+            data=json.dumps({"matricula": "00000000001", "ponto_codigo": "catraca-teste"}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_no_csrf.status_code, 403)
 
     def test_central_hub_e_recarga_api(self):
         self.client.force_login(self.caixa_user)

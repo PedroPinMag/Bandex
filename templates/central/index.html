@@ -181,7 +181,7 @@ function centralCreditos() {
             try {
                 const resp = await fetch('/api/v1/central/recarga/', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: window.BandexUtils ? window.BandexUtils.jsonHeaders() : { 'Content-Type': 'application/json' },
                     body: JSON.stringify(this.recarga),
                 });
                 const data = await resp.json();

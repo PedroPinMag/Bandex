@@ -65,6 +65,7 @@
         window.BANDEX_PONTO_CODIGO = "{{ ponto.codigo }}";
         window.BANDEX_ULTIMO_EVENTO_ID = {{ ponto.ultimo_evento_id|default:0 }};
     </script>
+    <script src="{% static 'js/bandex_utils.js' %}"></script>
     <script src="{% static 'js/gate_monitor.js' %}"></script>
 </body>
 </html>

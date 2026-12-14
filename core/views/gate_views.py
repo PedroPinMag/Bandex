@@ -1,15 +1,56 @@
 import json
+import logging
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
-from django.utils.decorators import method_decorator
+from django.utils import timezone
 from django.views import View
-from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import TemplateView, ListView
 
 from core.models import PontoDeEntrada, ConfiguracaoOperacional, CardapioRefeicao
-from core.permissions import PermissaoCatracaMixin
+from core.permissions import PermissaoCatracaMixin, funcionario_pode_catraca
 from core.services.gate_service import GateAccessService
-from django.utils import timezone
+
+logger = logging.getLogger(__name__)
+
+
+def _parse_bool(value, default=False) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in ("true", "1", "yes", "sim", "on")
+    return bool(value)
+
+
+def _sanitizar_payload_visor(payload):
+    """Retorna apenas os campos mínimos necessários ao visor público do estudante."""
+    if not isinstance(payload, dict):
+        return None
+    estudante = payload.get("estudante")
+    financeiro = payload.get("financeiro")
+    return {
+        "acesso_liberado": bool(payload.get("acesso_liberado")),
+        "requer_confirmacao_operador": bool(payload.get("requer_confirmacao_operador")),
+        "foi_refeicao_troca": bool(payload.get("foi_refeicao_troca")),
+        "mensagem": payload.get("mensagem", ""),
+        "estudante": (
+            {
+                "nome_completo": estudante.get("nome_completo"),
+                "foto_url": estudante.get("foto_url"),
+            }
+            if isinstance(estudante, dict)
+            else None
+        ),
+        "financeiro": (
+            {
+                "isento": bool(financeiro.get("isento")),
+                "saldo_atual": financeiro.get("saldo_atual"),
+            }
+            if isinstance(financeiro, dict)
+            else None
+        ),
+    }
 
 
 class SelecionarPontoEntradaView(PermissaoCatracaMixin, ListView):
@@ -58,39 +99,47 @@ class MonitorEstudanteView(TemplateView):
         return context
 
 
-@method_decorator(csrf_exempt, name="dispatch")
-class ValidarEntradaAPIView(View):
+class ValidarEntradaAPIView(PermissaoCatracaMixin, View):
     def post(self, request, *args, **kwargs):
         try:
             if request.content_type == "application/json":
                 data = json.loads(request.body.decode("utf-8"))
             else:
                 data = request.POST
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({"error": "Corpo da requisição JSON inválido."}, status=400)
 
-            matricula = str(data.get("matricula", "")).strip()
-            ponto_codigo = data.get("ponto_codigo") or data.get("ponto_id")
-            autorizado_operador = bool(data.get("autorizado_operador", False))
+        matricula = str(data.get("matricula", "")).strip()
+        ponto_codigo = data.get("ponto_codigo") or data.get("ponto_id")
+        autorizado_operador = _parse_bool(data.get("autorizado_operador"), False)
 
-            if not ponto_codigo:
-                return JsonResponse({"error": "Ponto de entrada não especificado."}, status=400)
+        if not ponto_codigo:
+            return JsonResponse({"error": "Ponto de entrada não especificado."}, status=400)
 
-            operador = request.user if request.user.is_authenticated else None
+        try:
             resultado = GateAccessService.processar_leitura_catraca(
                 matricula_raw=matricula,
                 ponto_identificador=ponto_codigo,
-                operador=operador,
+                operador=request.user,
                 autorizado_operador=autorizado_operador,
             )
             return JsonResponse(resultado, status=200)
-
-        except Exception as e:
-            return JsonResponse({"error": f"Erro interno ao validar acesso: {str(e)}"}, status=500)
+        except PontoDeEntrada.DoesNotExist:
+            return JsonResponse({"error": "Ponto de entrada não encontrado ou inativo."}, status=404)
+        except Exception:
+            logger.exception("Erro interno ao validar entrada na catraca.")
+            return JsonResponse({"error": "Erro interno ao validar acesso."}, status=500)
 
 
 class EstadoPontoAPIView(View):
     def get(self, request, codigo_ponto, *args, **kwargs):
-        ponto = get_object_or_404(PontoDeEntrada, codigo=codigo_ponto)
+        ponto = get_object_or_404(PontoDeEntrada, codigo=codigo_ponto, ativo=True)
         config, _ = ConfiguracaoOperacional.objects.get_or_create(pk=1)
+
+        if funcionario_pode_catraca(request.user):
+            payload = ponto.ultimo_evento_payload
+        else:
+            payload = _sanitizar_payload_visor(ponto.ultimo_evento_payload)
 
         return JsonResponse({
             "ponto": {
@@ -98,7 +147,7 @@ class EstadoPontoAPIView(View):
                 "nome": ponto.nome,
                 "ativo": ponto.ativo,
                 "ultimo_evento_id": ponto.ultimo_evento_id,
-                "ultimo_evento_payload": ponto.ultimo_evento_payload,
+                "ultimo_evento_payload": payload,
                 "ultimo_evento_em": ponto.ultimo_evento_em.isoformat() if ponto.ultimo_evento_em else None,
             },
             "turno_ativo": config.get_refeicao_ativa(),

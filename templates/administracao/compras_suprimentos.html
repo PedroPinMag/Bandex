@@ -344,9 +344,7 @@
         try {
             const response = await fetch("{% url 'core:api_compras_calcular' %}", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                headers: window.BandexUtils ? window.BandexUtils.jsonHeaders() : { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     data_inicio: dataInicio,
                     data_fim: dataFim,
@@ -493,9 +491,7 @@
         try {
             const response = await fetch("{% url 'core:api_compras_atualizar_estoque' %}", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                headers: window.BandexUtils ? window.BandexUtils.jsonHeaders() : { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     insumo_id: insumoId,
                     novo_estoque: novoEstoque,

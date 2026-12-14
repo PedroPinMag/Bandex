@@ -66,9 +66,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             const response = await fetch("/api/v1/portaria/validar/", {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
+                headers: window.BandexUtils ? window.BandexUtils.jsonHeaders() : { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     matricula: matricula,
                     ponto_codigo: pontoCodigo,
