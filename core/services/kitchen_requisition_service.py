@@ -157,12 +157,16 @@ class KitchenRequisitionService:
                 observacoes=observacoes or f"Requisição gerada via cardápio de {cardapio.data_refeicao:%d/%m/%Y}.",
             )
 
-            for insumo_pk, qtd_total in demanda_por_insumo.items():
-                ItemRequisicaoProducao.objects.create(
-                    requisicao=requisicao,
-                    insumo=insumos_map[insumo_pk],
-                    quantidade_teorica_calculada=qtd_total,
-                )
+            ItemRequisicaoProducao.objects.bulk_create(
+                [
+                    ItemRequisicaoProducao(
+                        requisicao=requisicao,
+                        insumo=insumos_map[insumo_pk],
+                        quantidade_teorica_calculada=qtd_total,
+                    )
+                    for insumo_pk, qtd_total in demanda_por_insumo.items()
+                ]
+            )
 
         logger.info(
             f"Requisição {codigo_req} criada com sucesso para {comensais_previstos} comensais: "

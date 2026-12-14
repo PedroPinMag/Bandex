@@ -10,12 +10,25 @@ document.addEventListener("DOMContentLoaded", () => {
     let resetTimer = null;
     let ultimoEventoId = window.BANDEX_ULTIMO_EVENTO_ID || 0;
 
+    let ultimoBroadcastEm = 0;
+    let pollTimer = null;
+    let pollEmAndamento = false;
+    let pollController = null;
+    let pollFalhasConsecutivas = 0;
+    const POLL_BASE_MS = 1200;
+    const POLL_MAX_MS = 10000;
+    const BROADCAST_GRACE_MS = 5000;
+
     channel.onmessage = (event) => {
         if (!event.data) return;
+        ultimoBroadcastEm = Date.now();
 
         if (event.data.tipo === "PING") {
             channel.postMessage({ tipo: "PONG" });
         } else if (event.data.tipo === "LEITURA_RESULTADO") {
+            if (event.data.payload && event.data.payload.evento_id > ultimoEventoId) {
+                ultimoEventoId = event.data.payload.evento_id;
+            }
             renderizarResultadoEstudante(event.data.payload);
         } else if (event.data.tipo === "RESET_MONITOR") {
             if (resetTimer) clearTimeout(resetTimer);
@@ -26,19 +39,61 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
-    // Polling de fallback
-    setInterval(async () => {
+    function agendarProximoPoll() {
+        if (pollTimer) clearTimeout(pollTimer);
+        const atraso = Math.min(POLL_MAX_MS, POLL_BASE_MS * Math.pow(2, pollFalhasConsecutivas));
+        pollTimer = setTimeout(executarPollFallback, atraso);
+    }
+
+    async function executarPollFallback() {
+        // Pausa polling quando a aba está oculta ou quando BroadcastChannel está ativo
+        const canalAtivo = (Date.now() - ultimoBroadcastEm) < BROADCAST_GRACE_MS;
+        if (document.visibilityState === "hidden" || canalAtivo || pollEmAndamento) {
+            agendarProximoPoll();
+            return;
+        }
+
+        pollEmAndamento = true;
+        pollController = new AbortController();
         try {
-            const resp = await fetch(`/api/v1/portaria/estado/${pontoCodigo}/`);
+            const resp = await fetch(`/api/v1/portaria/estado/${encodeURIComponent(pontoCodigo)}/`, {
+                signal: pollController.signal,
+            });
+            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const data = await resp.json();
+            pollFalhasConsecutivas = 0;
             if (data.ponto && data.ponto.ultimo_evento_id > ultimoEventoId) {
                 ultimoEventoId = data.ponto.ultimo_evento_id;
                 if (data.ponto.ultimo_evento_payload) {
                     renderizarResultadoEstudante(data.ponto.ultimo_evento_payload);
                 }
             }
-        } catch (e) {}
-    }, 800);
+        } catch (e) {
+            if (e.name !== "AbortError") {
+                pollFalhasConsecutivas = Math.min(pollFalhasConsecutivas + 1, 4);
+            }
+        } finally {
+            pollEmAndamento = false;
+            pollController = null;
+            agendarProximoPoll();
+        }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+            pollFalhasConsecutivas = 0;
+            agendarProximoPoll();
+        }
+    });
+
+    window.addEventListener("beforeunload", () => {
+        if (pollTimer) clearTimeout(pollTimer);
+        if (resetTimer) clearTimeout(resetTimer);
+        if (pollController) pollController.abort();
+        channel.close();
+    });
+
+    agendarProximoPoll();
 
     // Síntese de áudio (Web Audio API)
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;

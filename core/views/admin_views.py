@@ -190,10 +190,24 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
     template_name = "administracao/cardapio_cadastrar.html"
 
     def get(self, request, pk=None, *args, **kwargs):
-        hoje = timezone.localtime(timezone.now()).date()
         cardapio_edit = None
         if pk:
-            cardapio_edit = get_object_or_404(CardapioRefeicao, pk=pk)
+            cardapio_edit = get_object_or_404(
+                CardapioRefeicao.objects.select_related(
+                    "proteina_principal",
+                    "proteina_secundaria",
+                    "opcao_vegana",
+                    "guarnicao",
+                    "bebida",
+                    "fruta",
+                ).prefetch_related(
+                    "acompanhamentos",
+                    "saladas",
+                    "bebidas",
+                    "sobremesas",
+                ),
+                pk=pk,
+            )
 
         # Componentes ativos agrupados para uso inicial
         componentes = ComponenteCardapio.objects.filter(ativo=True).order_by("nome")
@@ -218,6 +232,17 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
             )
         ]
 
+        def _comp_dict(comp):
+            return {
+                "id": comp.pk,
+                "nome": comp.nome,
+                "kcal": float(comp.valor_energetico_kcal),
+                "ingredientes": comp.ingredientes or "",
+            }
+
+        bebidas_edit = list(cardapio_edit.bebidas.all()) if cardapio_edit else []
+        sobremesas_edit = list(cardapio_edit.sobremesas.all()) if cardapio_edit else []
+
         # Dados iniciais para edição ou novo
         # ATENÇÃO: Se for novo cadastro, 'data_refeicao' É ESTRITAMENTE VAZIA (""),
         # NUNCA sugerida automaticamente a pedido do usuário.
@@ -225,51 +250,17 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
             "id": cardapio_edit.pk if cardapio_edit else None,
             "data_refeicao": str(cardapio_edit.data_refeicao) if cardapio_edit else "",
             "tipo_refeicao": cardapio_edit.tipo_refeicao if cardapio_edit else "ALMOCO",
-            "proteina_principal": {
-                "id": cardapio_edit.proteina_principal.pk,
-                "nome": cardapio_edit.proteina_principal.nome,
-                "kcal": float(cardapio_edit.proteina_principal.valor_energetico_kcal),
-                "ingredientes": cardapio_edit.proteina_principal.ingredientes or "",
-            } if cardapio_edit and cardapio_edit.proteina_principal else None,
-            "proteina_secundaria": {
-                "id": cardapio_edit.proteina_secundaria.pk,
-                "nome": cardapio_edit.proteina_secundaria.nome,
-                "kcal": float(cardapio_edit.proteina_secundaria.valor_energetico_kcal),
-                "ingredientes": cardapio_edit.proteina_secundaria.ingredientes or "",
-            } if cardapio_edit and cardapio_edit.proteina_secundaria else None,
-            "opcao_vegana": {
-                "id": cardapio_edit.opcao_vegana.pk,
-                "nome": cardapio_edit.opcao_vegana.nome,
-                "kcal": float(cardapio_edit.opcao_vegana.valor_energetico_kcal),
-                "ingredientes": cardapio_edit.opcao_vegana.ingredientes or "",
-            } if cardapio_edit and cardapio_edit.opcao_vegana else None,
-            "guarnicao": {
-                "id": cardapio_edit.guarnicao.pk,
-                "nome": cardapio_edit.guarnicao.nome,
-                "kcal": float(cardapio_edit.guarnicao.valor_energetico_kcal),
-                "ingredientes": cardapio_edit.guarnicao.ingredientes or "",
-            } if cardapio_edit and cardapio_edit.guarnicao else None,
-            "acompanhamentos": [
-                {"id": a.pk, "nome": a.nome, "kcal": float(a.valor_energetico_kcal), "ingredientes": a.ingredientes or ""}
-                for a in cardapio_edit.acompanhamentos.all()
-            ] if cardapio_edit else [],
-            "saladas": [
-                {"id": s.pk, "nome": s.nome, "kcal": float(s.valor_energetico_kcal), "ingredientes": s.ingredientes or ""}
-                for s in cardapio_edit.saladas.all()
-            ] if cardapio_edit else [],
-            "bebidas": [
-                {"id": b.pk, "nome": b.nome, "kcal": float(b.valor_energetico_kcal), "ingredientes": b.ingredientes or ""}
-                for b in cardapio_edit.bebidas.all()
-            ] if cardapio_edit and cardapio_edit.bebidas.exists() else (
-                [{"id": cardapio_edit.bebida.pk, "nome": cardapio_edit.bebida.nome, "kcal": float(cardapio_edit.bebida.valor_energetico_kcal), "ingredientes": cardapio_edit.bebida.ingredientes or ""}]
-                if cardapio_edit and cardapio_edit.bebida else []
+            "proteina_principal": _comp_dict(cardapio_edit.proteina_principal) if cardapio_edit and cardapio_edit.proteina_principal else None,
+            "proteina_secundaria": _comp_dict(cardapio_edit.proteina_secundaria) if cardapio_edit and cardapio_edit.proteina_secundaria else None,
+            "opcao_vegana": _comp_dict(cardapio_edit.opcao_vegana) if cardapio_edit and cardapio_edit.opcao_vegana else None,
+            "guarnicao": _comp_dict(cardapio_edit.guarnicao) if cardapio_edit and cardapio_edit.guarnicao else None,
+            "acompanhamentos": [_comp_dict(a) for a in cardapio_edit.acompanhamentos.all()] if cardapio_edit else [],
+            "saladas": [_comp_dict(s) for s in cardapio_edit.saladas.all()] if cardapio_edit else [],
+            "bebidas": [_comp_dict(b) for b in bebidas_edit] if bebidas_edit else (
+                [_comp_dict(cardapio_edit.bebida)] if cardapio_edit and cardapio_edit.bebida else []
             ),
-            "sobremesas": [
-                {"id": f.pk, "nome": f.nome, "kcal": float(f.valor_energetico_kcal), "ingredientes": f.ingredientes or ""}
-                for f in cardapio_edit.sobremesas.all()
-            ] if cardapio_edit and cardapio_edit.sobremesas.exists() else (
-                [{"id": cardapio_edit.fruta.pk, "nome": cardapio_edit.fruta.nome, "kcal": float(cardapio_edit.fruta.valor_energetico_kcal), "ingredientes": cardapio_edit.fruta.ingredientes or ""}]
-                if cardapio_edit and cardapio_edit.fruta else []
+            "sobremesas": [_comp_dict(f) for f in sobremesas_edit] if sobremesas_edit else (
+                [_comp_dict(cardapio_edit.fruta)] if cardapio_edit and cardapio_edit.fruta else []
             ),
         }
 
@@ -818,11 +809,18 @@ class InstagramCardapioGeneratorView(PermissaoCardapiosMixin, TemplateView):
         else:
             dia_ativo = segunda
 
+        cardapios_semana = set(
+            CardapioRefeicao.objects.filter(
+                data_refeicao__range=(segunda, domingo),
+                tipo_refeicao__in=[TipoRefeicao.ALMOCO, TipoRefeicao.JANTAR],
+            ).values_list("data_refeicao", "tipo_refeicao")
+        )
+
         dias_semana = []
         for i in range(7):
             d = segunda + timedelta(days=i)
-            tem_almoco = CardapioRefeicao.objects.filter(data_refeicao=d, tipo_refeicao=TipoRefeicao.ALMOCO).exists()
-            tem_jantar = CardapioRefeicao.objects.filter(data_refeicao=d, tipo_refeicao=TipoRefeicao.JANTAR).exists()
+            tem_almoco = (d, TipoRefeicao.ALMOCO) in cardapios_semana
+            tem_jantar = (d, TipoRefeicao.JANTAR) in cardapios_semana
             dias_semana.append({
                 "data": d,
                 "data_str": str(d),
@@ -835,8 +833,24 @@ class InstagramCardapioGeneratorView(PermissaoCardapiosMixin, TemplateView):
                 "tem_jantar": tem_jantar,
             })
 
-        almoco_ativo = CardapioRefeicao.objects.filter(data_refeicao=dia_ativo, tipo_refeicao=TipoRefeicao.ALMOCO).first()
-        jantar_ativo = CardapioRefeicao.objects.filter(data_refeicao=dia_ativo, tipo_refeicao=TipoRefeicao.JANTAR).first()
+        cardapios_dia_ativo = {
+            c.tipo_refeicao: c
+            for c in CardapioRefeicao.objects.select_related(
+                "proteina_principal",
+                "proteina_secundaria",
+                "opcao_vegana",
+                "guarnicao",
+                "bebida",
+                "fruta",
+            )
+            .prefetch_related("acompanhamentos", "saladas", "bebidas", "sobremesas")
+            .filter(
+                data_refeicao=dia_ativo,
+                tipo_refeicao__in=[TipoRefeicao.ALMOCO, TipoRefeicao.JANTAR],
+            )
+        }
+        almoco_ativo = cardapios_dia_ativo.get(TipoRefeicao.ALMOCO)
+        jantar_ativo = cardapios_dia_ativo.get(TipoRefeicao.JANTAR)
 
         context.update({
             "segunda": segunda,

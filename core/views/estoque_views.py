@@ -1,13 +1,12 @@
-import json
 import logging
-from datetime import date, datetime, timedelta
-from decimal import Decimal
-from typing import Any, Dict, List
+import uuid
+from datetime import datetime
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Q
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.db.models import F, Q
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views import View
@@ -17,9 +16,7 @@ from core.constants import (
     StatusInventario,
     StatusLote,
     StatusRequisicaoProducao,
-    TipoLocalArmazenamento,
     TipoMovimentacaoEstoque,
-    TipoRefeicao,
 )
 from core.models import (
     AlmoxarifadoLocal,
@@ -28,7 +25,6 @@ from core.models import (
     Insumo,
     InventarioEstoque,
     ItemInventario,
-    ItemRequisicaoProducao,
     LoteInsumo,
     MovimentacaoEstoque,
     RequisicaoProducao,
@@ -38,7 +34,6 @@ from core.services.kitchen_requisition_service import KitchenRequisitionService
 from core.services.stock_engine_service import (
     EstoqueException,
     EstoqueInsuficienteError,
-    LoteInvalidoError,
     RequisicaoJaDispensadaError,
     StockEngineService,
 )
@@ -70,12 +65,12 @@ class EstoqueHubDashboardView(PermissaoEstoqueMixin, View):
         if filtro_categoria:
             insumos_qs = insumos_qs.filter(categoria=filtro_categoria)
 
-        insumos_lista = list(insumos_qs.order_by("nome"))
-
         if filtro_status == "abaixo_minimo":
-            insumos_lista = [i for i in insumos_lista if i.is_abaixo_estoque_minimo]
+            insumos_qs = insumos_qs.filter(estoque_atual__lte=F("estoque_minimo"))
         elif filtro_status == "zerado":
-            insumos_lista = [i for i in insumos_lista if i.estoque_atual <= Decimal("0.000")]
+            insumos_qs = insumos_qs.filter(estoque_atual__lte=Decimal("0.000"))
+
+        insumos_lista = list(insumos_qs.order_by("nome"))
 
         # Movimentações mais recentes no ledger (audit trail)
         movimentacoes_recentes = (
@@ -162,17 +157,24 @@ class EntradaNotaFiscalView(PermissaoEstoqueMixin, View):
 
             itens = []
             for i in range(len(insumo_ids)):
-                if not insumo_ids[i] or not lotes[i] or not quantidades[i]:
+                ins_val = insumo_ids[i].strip() if i < len(insumo_ids) else ""
+                lote_val = lotes[i].strip() if i < len(lotes) else ""
+                qtd_val = quantidades[i].strip() if i < len(quantidades) else ""
+                if not ins_val or not lote_val or not qtd_val:
                     continue
 
+                if i >= len(locais_id) or i >= len(custos) or i >= len(validades):
+                    messages.error(request, f"Item #{i + 1}: dados incompletos (local, custo ou validade ausente).")
+                    return redirect("core:estoque_entrada_nf")
+
                 item_dict = {
-                    "insumo_id": int(insumo_ids[i]),
-                    "numero_lote": lotes[i].strip(),
+                    "insumo_id": int(ins_val),
+                    "numero_lote": lote_val,
                     "local_armazenamento_id": int(locais_id[i]),
-                    "quantidade": Decimal(str(quantidades[i])),
-                    "custo_unitario": Decimal(str(custos[i])),
+                    "quantidade": Decimal(qtd_val),
+                    "custo_unitario": Decimal(custos[i].strip()),
                     "data_validade": validades[i].strip(),
-                    "data_fabricacao": fabricacoes[i].strip() if i < len(fabricacoes) and fabricacoes[i] else None,
+                    "data_fabricacao": fabricacoes[i].strip() if i < len(fabricacoes) and fabricacoes[i].strip() else None,
                 }
                 itens.append(item_dict)
 
@@ -448,9 +450,13 @@ class InventarioEstoqueListView(PermissaoEstoqueMixin, View):
 
         local = get_object_or_404(AlmoxarifadoLocal, pk=local_id)
 
-        # Gera código único de inventário
-        hoje = timezone.localtime(timezone.now()).date()
-        codigo_inv = f"INV-{local.codigo[:8].upper()}-{hoje.strftime('%Y%m%d')}-{timezone.now().strftime('%H%M')}"
+        # Gera código único de inventário com precisão de segundos + sufixo aleatório
+        agora_local = timezone.localtime(timezone.now())
+        hoje = agora_local.date()
+        codigo_inv = (
+            f"INV-{local.codigo[:8].upper()}-{hoje.strftime('%Y%m%d')}-"
+            f"{agora_local.strftime('%H%M%S')}-{uuid.uuid4().hex[:4].upper()}"
+        )
 
         with transaction.atomic():
             inventario = InventarioEstoque.objects.create(
@@ -461,23 +467,27 @@ class InventarioEstoqueListView(PermissaoEstoqueMixin, View):
                 status=StatusInventario.ABERTO,
             )
 
-            # Pré-carrega itens do local para conferência
+            # Pré-carrega itens do local para conferência em lote (bulk_create)
             lotes_locais = LoteInsumo.objects.filter(
                 local_armazenamento=local,
                 status=StatusLote.ATIVO,
                 quantidade_atual__gt=Decimal("0.000"),
             ).select_related("insumo")
 
-            for lote in lotes_locais:
-                ItemInventario.objects.create(
-                    inventario=inventario,
-                    insumo=lote.insumo,
-                    lote=lote,
-                    saldo_sistema_congelado=lote.quantidade_atual,
-                    saldo_fisico_contado=lote.quantidade_atual,
-                    diferenca=Decimal("0.000"),
-                    custo_unitario_momento=lote.custo_unitario_aquisicao,
-                )
+            ItemInventario.objects.bulk_create(
+                [
+                    ItemInventario(
+                        inventario=inventario,
+                        insumo=lote.insumo,
+                        lote=lote,
+                        saldo_sistema_congelado=lote.quantidade_atual,
+                        saldo_fisico_contado=lote.quantidade_atual,
+                        diferenca=Decimal("0.000"),
+                        custo_unitario_momento=lote.custo_unitario_aquisicao,
+                    )
+                    for lote in lotes_locais
+                ]
+            )
 
         messages.success(request, f"Auditoria {codigo_inv} aberta para o local '{local.nome}'.")
         return redirect("core:estoque_inventario_contagem", pk=inventario.pk)
@@ -492,11 +502,11 @@ class InventarioContagemView(PermissaoEstoqueMixin, View):
         inventario = get_object_or_404(
             InventarioEstoque.objects.select_related(
                 "local", "responsavel_abertura", "responsavel_aprovacao"
-            ).prefetch_related("itens__insumo", "itens__lote"),
+            ).prefetch_related("itens_contados__insumo", "itens_contados__lote"),
             pk=pk,
         )
 
-        itens = list(inventario.itens.all())
+        itens = list(inventario.itens_contados.all())
         divergencia_total = sum((item.valor_divergencia for item in itens), Decimal("0.00"))
 
         context = {
@@ -507,68 +517,103 @@ class InventarioContagemView(PermissaoEstoqueMixin, View):
         return render(request, "estoque/inventario_contagem.html", context)
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
-        inventario = get_object_or_404(InventarioEstoque, pk=pk)
-
         acao = request.POST.get("acao", "salvar")
 
-        if inventario.status == StatusInventario.APROVADO:
-            messages.warning(request, "Este inventário já foi aprovado e finalizado.")
-            return redirect("core:estoque_inventario_contagem", pk=pk)
-
         with transaction.atomic():
+            inventario = get_object_or_404(
+                InventarioEstoque.objects.select_for_update().select_related("local"),
+                pk=pk,
+            )
+
+            if inventario.status == StatusInventario.APROVADO:
+                messages.warning(request, "Este inventário já foi aprovado e finalizado.")
+                return redirect("core:estoque_inventario_contagem", pk=pk)
+
             itens_ids = request.POST.getlist("item_id[]")
             contagens = request.POST.getlist("quantidade_contada[]")
 
-            for i in range(len(itens_ids)):
-                item_obj = ItemInventario.objects.filter(
-                    pk=itens_ids[i], inventario=inventario
-                ).first()
-                if item_obj and i < len(contagens) and contagens[i]:
-                    qtd_contada = Decimal(str(contagens[i]))
-                    item_obj.quantidade_contada = qtd_contada
-                    item_obj.calcular_divergencia()
-                    item_obj.save()
+            itens_existentes = {
+                str(it.pk): it
+                for it in inventario.itens_contados.select_related("insumo", "lote")
+            }
+
+            itens_para_atualizar = []
+            for raw_id, raw_qtd in zip(itens_ids, contagens):
+                item_obj = itens_existentes.get(str(raw_id).strip())
+                raw_qtd_str = str(raw_qtd).strip()
+                if not item_obj or not raw_qtd_str:
+                    continue
+                try:
+                    qtd_contada = Decimal(raw_qtd_str)
+                except InvalidOperation:
+                    messages.error(request, f"Quantidade inválida informada para '{item_obj.insumo.nome}'.")
+                    return redirect("core:estoque_inventario_contagem", pk=pk)
+
+                if not qtd_contada.is_finite() or qtd_contada < Decimal("0.000"):
+                    messages.error(
+                        request,
+                        f"A contagem física de '{item_obj.insumo.nome}' deve ser um número válido e não negativo.",
+                    )
+                    return redirect("core:estoque_inventario_contagem", pk=pk)
+
+                item_obj.quantidade_contada = round(qtd_contada, 3)
+                item_obj.calcular_divergencia()
+                itens_para_atualizar.append(item_obj)
+
+            if itens_para_atualizar:
+                ItemInventario.objects.bulk_update(
+                    itens_para_atualizar,
+                    ["saldo_fisico_contado", "diferenca"],
+                )
 
             if acao == "aprovar":
-                # Finaliza o inventário e grava ajustes no ledger de estoque
+                # Finaliza o inventário e grava ajustes no ledger de estoque com bloqueio pessimista
                 inventario.status = StatusInventario.APROVADO
                 inventario.responsavel_aprovacao = request.user
                 inventario.data_conclusao = timezone.now()
 
+                itens_lista = sorted(
+                    list(inventario.itens_contados.select_related("insumo", "lote")),
+                    key=lambda it: (it.insumo_id, it.lote_id or 0),
+                )
+
                 total_div = Decimal("0.00")
-                for it in inventario.itens.all():
+                for it in itens_lista:
                     it.calcular_divergencia()
-                    it.save()
+                    it.save(update_fields=["diferenca"])
                     total_div += it.valor_divergencia
 
                     # Ajusta saldo do lote se houver divergência
-                    if it.lote and it.quantidade_contada != it.quantidade_sistema:
+                    if it.lote_id and it.quantidade_contada != it.quantidade_sistema:
+                        insumo_locked = Insumo.objects.select_for_update().get(pk=it.insumo_id)
+                        lote_locked = LoteInsumo.objects.select_for_update().get(pk=it.lote_id)
+
                         delta = it.quantidade_contada - it.quantidade_sistema
                         tipo_ajuste = (
                             TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_SOBRA
                             if delta > 0
                             else TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_FALTA
                         )
-                        saldo_ant = it.insumo.estoque_atual
+                        saldo_ant = insumo_locked.estoque_atual
                         saldo_pos = saldo_ant + delta
 
-                        it.lote.quantidade_atual = max(Decimal("0.000"), it.quantidade_contada)
-                        if it.lote.quantidade_atual == Decimal("0.000"):
-                            it.lote.status = StatusLote.ESGOTADO
-                        it.lote.save()
+                        lote_locked.quantidade_atual = max(Decimal("0.000"), it.quantidade_contada)
+                        if lote_locked.quantidade_atual == Decimal("0.000"):
+                            lote_locked.status = StatusLote.ESGOTADO
+                        lote_locked.save(update_fields=["quantidade_atual", "status", "atualizado_em"])
 
-                        it.insumo.estoque_atual = max(Decimal("0.000"), saldo_pos)
-                        it.insumo.save()
+                        insumo_locked.estoque_atual = max(Decimal("0.000"), saldo_pos)
+                        insumo_locked.save(update_fields=["estoque_atual", "atualizado_em"])
 
                         MovimentacaoEstoque.objects.create(
-                            insumo=it.insumo,
-                            lote=it.lote,
+                            insumo=insumo_locked,
+                            lote=lote_locked,
                             local_origem=inventario.local if delta < 0 else None,
                             local_destino=inventario.local if delta > 0 else None,
                             tipo=tipo_ajuste,
                             quantidade=abs(delta),
                             saldo_anterior=saldo_ant,
-                            saldo_posterior=it.insumo.estoque_atual,
+                            saldo_posterior=insumo_locked.estoque_atual,
                             custo_unitario_momento=it.custo_unitario_momento,
                             valor_total_movimento=round(abs(delta) * it.custo_unitario_momento, 2),
                             operador=request.user,
@@ -576,7 +621,14 @@ class InventarioContagemView(PermissaoEstoqueMixin, View):
                         )
 
                 inventario.valor_total_divergencia = total_div
-                inventario.save()
+                inventario.save(
+                    update_fields=[
+                        "status",
+                        "responsavel_aprovacao",
+                        "data_conclusao",
+                        "valor_total_divergencia",
+                    ]
+                )
 
                 messages.success(
                     request,

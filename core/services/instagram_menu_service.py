@@ -175,14 +175,25 @@ class InstagramMenuService:
             font=font_col_title,
         )
 
-        # 5. Busca refeições no banco
-        cardapio_almoco = CardapioRefeicao.objects.filter(
-            data_refeicao=data_refeicao, tipo_refeicao=TipoRefeicao.ALMOCO
-        ).first()
-
-        cardapio_jantar = CardapioRefeicao.objects.filter(
-            data_refeicao=data_refeicao, tipo_refeicao=TipoRefeicao.JANTAR
-        ).first()
+        # 5. Busca refeições no banco em consulta única com relações pré-carregadas
+        cardapios_dia = {
+            c.tipo_refeicao: c
+            for c in CardapioRefeicao.objects.select_related(
+                "proteina_principal",
+                "proteina_secundaria",
+                "opcao_vegana",
+                "guarnicao",
+                "bebida",
+                "fruta",
+            )
+            .prefetch_related("acompanhamentos", "saladas", "bebidas", "sobremesas")
+            .filter(
+                data_refeicao=data_refeicao,
+                tipo_refeicao__in=[TipoRefeicao.ALMOCO, TipoRefeicao.JANTAR],
+            )
+        }
+        cardapio_almoco = cardapios_dia.get(TipoRefeicao.ALMOCO)
+        cardapio_jantar = cardapios_dia.get(TipoRefeicao.JANTAR)
 
         dados_almoco = cls._extrair_dados_refeicao(cardapio_almoco)
         dados_jantar = cls._extrair_dados_refeicao(cardapio_jantar)

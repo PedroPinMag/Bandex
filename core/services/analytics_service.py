@@ -1,6 +1,6 @@
 import csv
 import io
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Generator, Optional
 from django.db.models import Count, Sum, Q
@@ -27,46 +27,52 @@ class AnalyticsService:
 
         logs_hoje = LogAcessoBandejao.objects.filter(data_referencia=hoje)
 
-        total_leituras = logs_hoje.count()
-        total_liberadas = logs_hoje.filter(acesso_liberado=True).count()
-        total_bloqueadas = logs_hoje.filter(acesso_liberado=False).count()
+        agg = logs_hoje.aggregate(
+            total_leituras=Count("id"),
+            total_liberadas=Count("id", filter=Q(acesso_liberado=True)),
+            total_bloqueadas=Count("id", filter=Q(acesso_liberado=False)),
+            liberadas_cafe=Count("id", filter=Q(acesso_liberado=True, tipo_refeicao=TipoRefeicao.CAFE)),
+            liberadas_almoco=Count("id", filter=Q(acesso_liberado=True, tipo_refeicao=TipoRefeicao.ALMOCO)),
+            liberadas_jantar=Count("id", filter=Q(acesso_liberado=True, tipo_refeicao=TipoRefeicao.JANTAR)),
+            cat_geral=Count("id", filter=Q(acesso_liberado=True, categoria_estudante_snapshot=CategoriaEstudante.GERAL)),
+            cat_bolsista=Count("id", filter=Q(acesso_liberado=True, categoria_estudante_snapshot=CategoriaEstudante.BOLSISTA)),
+            cat_alojado=Count("id", filter=Q(acesso_liberado=True, categoria_estudante_snapshot=CategoriaEstudante.ALOJADO)),
+            trocas_2_almoco=Count(
+                "id",
+                filter=Q(acesso_liberado=True, foi_refeicao_troca=True, tipo_refeicao=TipoRefeicao.ALMOCO),
+            ),
+            trocas_2_jantar=Count(
+                "id",
+                filter=Q(acesso_liberado=True, foi_refeicao_troca=True, tipo_refeicao=TipoRefeicao.JANTAR),
+            ),
+            arrecadacao_catraca=Sum("valor_debitado", filter=Q(acesso_liberado=True)),
+            calorias_totais=Sum("calorias_consumidas", filter=Q(acesso_liberado=True)),
+        )
 
-        # Entradas liberadas por turno
-        liberadas_cafe = logs_hoje.filter(acesso_liberado=True, tipo_refeicao=TipoRefeicao.CAFE).count()
-        liberadas_almoco = logs_hoje.filter(acesso_liberado=True, tipo_refeicao=TipoRefeicao.ALMOCO).count()
-        liberadas_jantar = logs_hoje.filter(acesso_liberado=True, tipo_refeicao=TipoRefeicao.JANTAR).count()
+        total_leituras = agg["total_leituras"] or 0
+        total_liberadas = agg["total_liberadas"] or 0
+        total_bloqueadas = agg["total_bloqueadas"] or 0
+        liberadas_cafe = agg["liberadas_cafe"] or 0
+        liberadas_almoco = agg["liberadas_almoco"] or 0
+        liberadas_jantar = agg["liberadas_jantar"] or 0
+        cat_geral = agg["cat_geral"] or 0
+        cat_bolsista = agg["cat_bolsista"] or 0
+        cat_alojado = agg["cat_alojado"] or 0
+        trocas_2_almoco = agg["trocas_2_almoco"] or 0
+        trocas_2_jantar = agg["trocas_2_jantar"] or 0
+        arrecadacao_catraca = agg["arrecadacao_catraca"] or Decimal("0.00")
+        calorias_totais = agg["calorias_totais"] or Decimal("0.00")
 
-        # Distribuição por categoria nas entradas liberadas
-        cat_geral = logs_hoje.filter(acesso_liberado=True, categoria_estudante_snapshot=CategoriaEstudante.GERAL).count()
-        cat_bolsista = logs_hoje.filter(acesso_liberado=True, categoria_estudante_snapshot=CategoriaEstudante.BOLSISTA).count()
-        cat_alojado = logs_hoje.filter(acesso_liberado=True, categoria_estudante_snapshot=CategoriaEstudante.ALOJADO).count()
-
-        # Refeições de troca hoje
-        trocas_2_almoco = logs_hoje.filter(
-            acesso_liberado=True,
-            foi_refeicao_troca=True,
-            tipo_refeicao=TipoRefeicao.ALMOCO,
-        ).count()
-        trocas_2_jantar = logs_hoje.filter(
-            acesso_liberado=True,
-            foi_refeicao_troca=True,
-            tipo_refeicao=TipoRefeicao.JANTAR,
-        ).count()
-
-        # Arrecadação e valores financeiros de hoje formatados a 2 casas decimais
-        arrecadacao_catraca = logs_hoje.filter(acesso_liberado=True).aggregate(
-            total=Sum("valor_debitado")
-        )["total"] or Decimal("0.00")
+        # Range indexado no fuso horário local para evitar full scan com __date
+        tz_atual = timezone.get_current_timezone()
+        inicio_dia = timezone.make_aware(datetime.combine(hoje, time.min), tz_atual)
+        fim_dia = inicio_dia + timedelta(days=1)
 
         total_recargas_central = TransacaoFinanceira.objects.filter(
             tipo=TipoTransacao.RECARGA,
-            criado_em__date=hoje,
+            criado_em__gte=inicio_dia,
+            criado_em__lt=fim_dia,
         ).aggregate(total=Sum("valor"))["total"] or Decimal("0.00")
-
-        # Total de calorias servidas
-        calorias_totais = logs_hoje.filter(acesso_liberado=True).aggregate(
-            total=Sum("calorias_consumidas")
-        )["total"] or Decimal("0.00")
 
         # Top motivos de bloqueio
         top_motivos = list(
@@ -76,9 +82,9 @@ class AnalyticsService:
             .order_by("-total")[:5]
         )
 
-        # Últimas 15 leituras de catraca
+        # Últimas 15 leituras de catraca (sem join desnecessário com Estudante)
         ultimas_leituras = list(
-            logs_hoje.select_related("estudante", "ponto_entrada")
+            logs_hoje.select_related("ponto_entrada")
             .order_by("-data_hora")[:15]
             .values(
                 "id",
@@ -143,29 +149,27 @@ class AnalyticsService:
         Gera métricas analíticas e histórico detalhado aluno a aluno (Módulo 3.3).
         """
         estudante = Estudante.objects.get(pk=estudante_id)
-        logs = LogAcessoBandejao.objects.filter(estudante=estudante).order_by("-data_hora")
+        logs = LogAcessoBandejao.objects.filter(estudante=estudante)
 
-        total_acessos_liberados = logs.filter(acesso_liberado=True).count()
-        total_acessos_bloqueados = logs.filter(acesso_liberado=False).count()
+        agg = logs.aggregate(
+            total_liberados=Count("id", filter=Q(acesso_liberado=True)),
+            total_bloqueados=Count("id", filter=Q(acesso_liberado=False)),
+            cafe_liberados=Count("id", filter=Q(acesso_liberado=True, tipo_refeicao=TipoRefeicao.CAFE)),
+            almoco_liberados=Count("id", filter=Q(acesso_liberado=True, tipo_refeicao=TipoRefeicao.ALMOCO)),
+            jantar_liberados=Count("id", filter=Q(acesso_liberado=True, tipo_refeicao=TipoRefeicao.JANTAR)),
+            trocas_dois_almocos=Count(
+                "id",
+                filter=Q(acesso_liberado=True, foi_refeicao_troca=True, tipo_refeicao=TipoRefeicao.ALMOCO),
+            ),
+            trocas_duas_jantas=Count(
+                "id",
+                filter=Q(acesso_liberado=True, foi_refeicao_troca=True, tipo_refeicao=TipoRefeicao.JANTAR),
+            ),
+            calorias_acumuladas=Sum("calorias_consumidas", filter=Q(acesso_liberado=True)),
+        )
 
-        cafe_liberados = logs.filter(acesso_liberado=True, tipo_refeicao=TipoRefeicao.CAFE).count()
-        almoco_liberados = logs.filter(acesso_liberado=True, tipo_refeicao=TipoRefeicao.ALMOCO).count()
-        jantar_liberados = logs.filter(acesso_liberado=True, tipo_refeicao=TipoRefeicao.JANTAR).count()
-
-        trocas_dois_almocos = logs.filter(
-            acesso_liberado=True,
-            foi_refeicao_troca=True,
-            tipo_refeicao=TipoRefeicao.ALMOCO,
-        ).count()
-        trocas_duas_jantas = logs.filter(
-            acesso_liberado=True,
-            foi_refeicao_troca=True,
-            tipo_refeicao=TipoRefeicao.JANTAR,
-        ).count()
-
-        calorias_acumuladas = logs.filter(acesso_liberado=True).aggregate(
-            total=Sum("calorias_consumidas")
-        )["total"] or Decimal("0.00")
+        total_acessos_liberados = agg["total_liberados"] or 0
+        calorias_acumuladas = agg["calorias_acumuladas"] or Decimal("0.00")
 
         media_calorias = (
             round(calorias_acumuladas / total_acessos_liberados, 2)
@@ -177,16 +181,16 @@ class AnalyticsService:
             "estudante": estudante,
             "metricas": {
                 "total_liberados": total_acessos_liberados,
-                "total_bloqueados": total_acessos_bloqueados,
-                "cafe_liberados": cafe_liberados,
-                "almoco_liberados": almoco_liberados,
-                "jantar_liberados": jantar_liberados,
-                "trocas_dois_almocos": trocas_dois_almocos,
-                "trocas_duas_jantas": trocas_duas_jantas,
+                "total_bloqueados": agg["total_bloqueados"] or 0,
+                "cafe_liberados": agg["cafe_liberados"] or 0,
+                "almoco_liberados": agg["almoco_liberados"] or 0,
+                "jantar_liberados": agg["jantar_liberados"] or 0,
+                "trocas_dois_almocos": agg["trocas_dois_almocos"] or 0,
+                "trocas_duas_jantas": agg["trocas_duas_jantas"] or 0,
                 "calorias_acumuladas": calorias_acumuladas,
                 "media_calorias": media_calorias,
             },
-            "historico_logs": logs[:100],
+            "historico_logs": logs.select_related("ponto_entrada").order_by("-data_hora")[:100],
         }
 
     @staticmethod

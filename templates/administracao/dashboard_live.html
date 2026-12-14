@@ -224,16 +224,39 @@ function liveDashboardApp() {
         },
         relogio: new Date().toLocaleTimeString(),
         chartCategorias: null,
+        _ultimoGraficoKey: null,
+        _pollTimer: null,
+        _emAndamento: false,
+        _falhasConsecutivas: 0,
+        _themeHandler: null,
+        _visibilityHandler: null,
+
+        _agendarProximoPoll() {
+            if (this._pollTimer) clearTimeout(this._pollTimer);
+            const atraso = Math.min(15000, 2500 * Math.pow(2, this._falhasConsecutivas));
+            this._pollTimer = setTimeout(() => this.atualizarMetricas(), atraso);
+        },
 
         async atualizarMetricas() {
+            if (document.visibilityState === 'hidden' || this._emAndamento) {
+                this._agendarProximoPoll();
+                return;
+            }
+            this._emAndamento = true;
             try {
                 const resp = await fetch('/api/v1/administracao/live-metrics/');
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
                 this.dados = await resp.json();
                 this.statusTurnos = this.dados.status_turnos || this.statusTurnos;
                 this.relogio = new Date().toLocaleTimeString();
+                this._falhasConsecutivas = 0;
                 this.atualizarGrafico();
             } catch (e) {
+                this._falhasConsecutivas = Math.min(this._falhasConsecutivas + 1, 3);
                 console.error("Falha ao atualizar métricas:", e);
+            } finally {
+                this._emAndamento = false;
+                this._agendarProximoPoll();
             }
         },
 
@@ -247,6 +270,7 @@ function liveDashboardApp() {
                 const res = await resp.json();
                 if (resp.ok) {
                     this.statusTurnos = res;
+                    this._falhasConsecutivas = 0;
                     this.atualizarMetricas();
                 } else {
                     alert(res.error || "Erro ao alterar turno.");
@@ -264,20 +288,20 @@ function liveDashboardApp() {
         atualizarGrafico() {
             const isDark = document.documentElement.classList.contains('dark');
             const textColor = isDark ? '#94a3b8' : '#475569';
+            const geral = this.dados.por_categoria ? this.dados.por_categoria.geral : 0;
+            const bolsista = this.dados.por_categoria ? this.dados.por_categoria.bolsista : 0;
+            const alojado = this.dados.por_categoria ? this.dados.por_categoria.alojado : 0;
+            const chaveAtual = `${geral}|${bolsista}|${alojado}|${isDark}`;
 
             if (!this.chartCategorias) {
                 const ctx = document.getElementById('chart-categorias');
-                if (!ctx) return;
+                if (!ctx || typeof Chart === 'undefined') return;
                 this.chartCategorias = new Chart(ctx, {
                     type: 'doughnut',
                     data: {
                         labels: ['Geral', 'Bolsista', 'Alojado'],
                         datasets: [{
-                            data: [
-                                this.dados.por_categoria ? this.dados.por_categoria.geral : 0,
-                                this.dados.por_categoria ? this.dados.por_categoria.bolsista : 0,
-                                this.dados.por_categoria ? this.dados.por_categoria.alojado : 0,
-                            ],
+                            data: [geral, bolsista, alojado],
                             backgroundColor: ['#10b981', '#0284c7', '#a855f7'],
                             borderWidth: 0,
                         }]
@@ -290,21 +314,33 @@ function liveDashboardApp() {
                         }
                     }
                 });
-            } else {
-                this.chartCategorias.data.datasets[0].data = [
-                    this.dados.por_categoria ? this.dados.por_categoria.geral : 0,
-                    this.dados.por_categoria ? this.dados.por_categoria.bolsista : 0,
-                    this.dados.por_categoria ? this.dados.por_categoria.alojado : 0,
-                ];
+                this._ultimoGraficoKey = chaveAtual;
+            } else if (this._ultimoGraficoKey !== chaveAtual) {
+                this.chartCategorias.data.datasets[0].data = [geral, bolsista, alojado];
                 this.chartCategorias.options.plugins.legend.labels.color = textColor;
-                this.chartCategorias.update();
+                this.chartCategorias.update('none');
+                this._ultimoGraficoKey = chaveAtual;
             }
         },
 
         init() {
             this.atualizarMetricas();
-            setInterval(() => this.atualizarMetricas(), 2500);
-            window.addEventListener('bandex_theme_changed', () => this.atualizarGrafico());
+            this._themeHandler = () => this.atualizarGrafico();
+            this._visibilityHandler = () => {
+                if (document.visibilityState === 'visible') {
+                    this._falhasConsecutivas = 0;
+                    this.atualizarMetricas();
+                }
+            };
+            window.addEventListener('bandex_theme_changed', this._themeHandler);
+            document.addEventListener('visibilitychange', this._visibilityHandler);
+        },
+
+        destroy() {
+            if (this._pollTimer) clearTimeout(this._pollTimer);
+            if (this._themeHandler) window.removeEventListener('bandex_theme_changed', this._themeHandler);
+            if (this._visibilityHandler) document.removeEventListener('visibilitychange', this._visibilityHandler);
+            if (this.chartCategorias) this.chartCategorias.destroy();
         }
     }
 }

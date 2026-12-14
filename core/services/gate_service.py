@@ -372,9 +372,19 @@ class GateAccessService:
         saldo_depois = estudante.saldo
 
         # 9. Busca Cardápio do Turno (Apenas associado se acesso for liberado)
-        cardapio = CardapioRefeicao.objects.filter(
-            data_refeicao=hoje, tipo_refeicao=refeicao_ativa
-        ).first()
+        cardapio = (
+            CardapioRefeicao.objects.select_related(
+                "proteina_principal",
+                "proteina_secundaria",
+                "opcao_vegana",
+                "guarnicao",
+                "bebida",
+                "fruta",
+            )
+            .prefetch_related("acompanhamentos", "saladas", "bebidas", "sobremesas")
+            .filter(data_refeicao=hoje, tipo_refeicao=refeicao_ativa)
+            .first()
+        )
 
         return cls._registrar_resultado(
             ponto=ponto,

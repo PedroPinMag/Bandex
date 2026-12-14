@@ -1,4 +1,5 @@
 from core.permissions import (
+    _get_perfil_ativo,
     funcionario_pode_catraca,
     funcionario_pode_central,
     funcionario_pode_admin,
@@ -19,9 +20,8 @@ def perfil_usuario(request):
             "funcionario_nome": "",
         }
 
-    nome = user.username
-    if hasattr(user, "perfil_funcionario") and user.perfil_funcionario.nome_completo:
-        nome = user.perfil_funcionario.nome_completo
+    perfil = _get_perfil_ativo(user)
+    nome = perfil.nome_completo if perfil and perfil.nome_completo else user.username
 
     return {
         "pode_catraca": funcionario_pode_catraca(user),
