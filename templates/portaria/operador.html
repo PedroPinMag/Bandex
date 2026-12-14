@@ -41,7 +41,7 @@
         <div class="lg:col-span-2 space-y-8">
             <!-- Caixa de Leitura Rápida Gigante -->
             <div class="bg-white border-2 border-zinc-300 rounded-3xl p-6 sm:p-8 shadow-sm">
-                <label for=\"qr-input\" class="block text-xs uppercase font-black text-zinc-500 tracking-wider mb-3">
+                <label for="qr-input" class="block text-xs uppercase font-black text-zinc-500 tracking-wider mb-3">
                     Leitura de Cartão / Matrícula
                 </label>
                 <form id="qr-form" class="flex flex-col sm:flex-row gap-3">
@@ -91,7 +91,7 @@
 
 {% block extra_scripts %}
 <script>
-    window.BANDEX_PONTO_CODIGO = "{{ ponto.codigo }}";
+    window.BANDEX_PONTO_CODIGO = "{{ ponto.codigo|escapejs }}";
 </script>
 <script src="{% static 'js/gate_operator.js' %}"></script>
 {% endblock %}

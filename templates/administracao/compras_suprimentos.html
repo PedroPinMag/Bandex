@@ -296,18 +296,15 @@
     </div>
 </div>
 
+{{ dados_compras_data|json_script:"bandex-dados-compras" }}
 <script>
-    let DADOS_COMPRAS = {{ dados_compras_json|safe }};
+    let DADOS_COMPRAS = JSON.parse(document.getElementById("bandex-dados-compras").textContent || "{}");
 
-    function alternarTemaAdmin() {
-        const html = document.documentElement;
-        if (html.classList.contains("dark")) {
-            html.classList.remove("dark");
-            localStorage.setItem("tema_bandex", "claro");
-        } else {
-            html.classList.add("dark");
-            localStorage.setItem("tema_bandex", "escuro");
-        }
+    function _formatarDataLocalISO(dt) {
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, "0");
+        const d = String(dt.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
     }
 
     function aplicarPresetCompras(dias) {
@@ -322,7 +319,7 @@
         const dataFim = new Date(dataInicio);
         dataFim.setDate(dataFim.getDate() + (dias - 1));
 
-        inputFim.value = dataFim.toISOString().split("T")[0];
+        inputFim.value = _formatarDataLocalISO(dataFim);
         recalcularCompras();
     }
 
@@ -372,6 +369,7 @@
     }
 
     function renderizarPainelCompras(dados) {
+        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
         const totais = dados.totais || {};
         document.getElementById("kpiRefeicoes").textContent = totais.total_refeicoes_planejadas || 0;
         document.getElementById("kpiComensais").textContent = Number(totais.total_comensais_previstos || 0).toLocaleString("pt-BR");
@@ -388,13 +386,14 @@
         categorias.forEach(cat => {
             const card = document.createElement("div");
             card.className = "p-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between";
+            const catNome = esc(cat.categoria_nome);
             card.innerHTML = `
                 <div>
-                    <span class="text-xs font-bold text-slate-900 dark:text-white block truncate" title="${cat.categoria_nome}">
-                        ${cat.categoria_nome}
+                    <span class="text-xs font-bold text-slate-900 dark:text-white block truncate" title="${catNome}">
+                        ${catNome}
                     </span>
                     <span class="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                        ${cat.itens_a_comprar} de ${cat.total_itens} item(ns) a comprar
+                        ${Number(cat.itens_a_comprar || 0)} de ${Number(cat.total_itens || 0)} item(ns) a comprar
                     </span>
                 </div>
                 <div class="mt-3 pt-2 border-t border-slate-200 dark:border-slate-700/60 flex items-center justify-between">
@@ -412,6 +411,7 @@
 
     function filtrarTabelaInsumos() {
         if (!DADOS_COMPRAS || !DADOS_COMPRAS.itens) return;
+        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
 
         const busca = (document.getElementById("filtroBuscaInsumo").value || "").toLowerCase().trim();
         const catFiltro = document.getElementById("filtroCategoria").value;
@@ -444,29 +444,32 @@
             }
 
             const destaqueComprar = item.precisa_comprar ? "bg-emerald-50/50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 font-black" : "text-slate-400";
+            const insumoIdNum = Number(item.insumo_id);
 
             tr.innerHTML = `
                 <td class="py-3 px-4">
-                    <span class="font-bold text-slate-900 dark:text-white block">${item.nome}</span>
-                    <span class="text-[10px] font-mono text-slate-400 block">${item.codigo_sku}</span>
+                    <span class="font-bold text-slate-900 dark:text-white block">${esc(item.nome)}</span>
+                    <span class="text-[10px] font-mono text-slate-400 block">${esc(item.codigo_sku)}</span>
                 </td>
-                <td class="py-3 px-3 text-slate-500 dark:text-slate-400">${item.categoria_display}</td>
-                <td class="py-3 px-2 text-center font-bold text-slate-600 dark:text-slate-400">${item.unidade_base}</td>
-                <td class="py-3 px-2 text-right font-mono text-slate-500">${item.fator_correcao.toFixed(3)}</td>
-                <td class="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300">${item.demanda_bruta.toLocaleString("pt-BR", { minimumFractionDigits: 3 })}</td>
-                <td class="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300">${item.demanda_com_margem.toLocaleString("pt-BR", { minimumFractionDigits: 3 })}</td>
+                <td class="py-3 px-3 text-slate-500 dark:text-slate-400">${esc(item.categoria_display)}</td>
+                <td class="py-3 px-2 text-center font-bold text-slate-600 dark:text-slate-400">${esc(item.unidade_base)}</td>
+                <td class="py-3 px-2 text-right font-mono text-slate-500">${Number(item.fator_correcao).toFixed(3)}</td>
+                <td class="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300">${Number(item.demanda_bruta).toLocaleString("pt-BR", { minimumFractionDigits: 3 })}</td>
+                <td class="py-3 px-3 text-right font-mono text-slate-700 dark:text-slate-300">${Number(item.demanda_com_margem).toLocaleString("pt-BR", { minimumFractionDigits: 3 })}</td>
                 <td class="py-3 px-3 text-right bg-slate-100 dark:bg-slate-800/80">
                     <div class="flex items-center justify-end gap-1.5">
                         <input
                             type="number"
+                            min="0"
                             step="0.001"
-                            id="inputEstoque_${item.insumo_id}"
-                            value="${item.estoque_atual}"
+                            id="inputEstoque_${insumoIdNum}"
+                            value="${Number(item.estoque_atual)}"
                             class="w-20 px-2 py-1 text-right font-mono font-bold rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs outline-none"
                         />
                         <button
                             type="button"
-                            onclick="atualizarEstoqueItem(${item.insumo_id})"
+                            onclick="atualizarEstoqueItem(${insumoIdNum})"
+                            aria-label="Salvar estoque físico de ${esc(item.nome)}"
                             title="Salvar Estoque Físico no Banco"
                             class="p-1 text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 text-xs font-bold"
                         >
@@ -474,10 +477,10 @@
                         </button>
                     </div>
                 </td>
-                <td class="py-3 px-2 text-right font-mono text-slate-400">${item.estoque_minimo.toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</td>
-                <td class="py-3 px-3 text-right font-mono ${destaqueComprar}">${item.qtd_a_comprar.toLocaleString("pt-BR", { minimumFractionDigits: 3 })}</td>
-                <td class="py-3 px-3 text-right font-mono text-slate-500">R$ ${item.custo_unitario.toFixed(2).replace(".", ",")}</td>
-                <td class="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">R$ ${item.custo_total.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
+                <td class="py-3 px-2 text-right font-mono text-slate-400">${Number(item.estoque_minimo).toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</td>
+                <td class="py-3 px-3 text-right font-mono ${destaqueComprar}">${Number(item.qtd_a_comprar).toLocaleString("pt-BR", { minimumFractionDigits: 3 })}</td>
+                <td class="py-3 px-3 text-right font-mono text-slate-500">R$ ${Number(item.custo_unitario).toFixed(2).replace(".", ",")}</td>
+                <td class="py-3 px-4 text-right font-mono font-bold text-slate-900 dark:text-white">R$ ${Number(item.custo_total).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
                 <td class="py-3 px-3 text-center">${statusBadge}</td>
             `;
             tbody.appendChild(tr);

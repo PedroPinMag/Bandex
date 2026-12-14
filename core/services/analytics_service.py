@@ -223,25 +223,53 @@ class AnalyticsService:
         buffer.seek(0)
         buffer.truncate(0)
 
-        for log in queryset.select_related("ponto_entrada", "estudante").iterator(chunk_size=1000):
+        def _safe_csv(val) -> str:
+            text = "" if val is None else str(val)
+            if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+                return f"'{text}"
+            return text
+
+        qs_otimizado = queryset.select_related("ponto_entrada").only(
+            "id",
+            "data_hora",
+            "data_referencia",
+            "ponto_entrada__codigo",
+            "matricula_lida",
+            "nome_estudante_snapshot",
+            "categoria_estudante_snapshot",
+            "tipo_refeicao",
+            "acesso_liberado",
+            "numero_entrada_no_turno",
+            "foi_refeicao_troca",
+            "tipo_troca",
+            "codigo_decisao",
+            "mensagem_decisao",
+            "valor_debitado",
+            "saldo_anterior_snapshot",
+            "saldo_posterior_snapshot",
+            "calorias_consumidas",
+        )
+
+        for log in qs_otimizado.iterator(chunk_size=1000):
+            data_local = timezone.localtime(log.data_hora) if timezone.is_aware(log.data_hora) else log.data_hora
             linha = [
                 log.pk,
-                log.data_hora.strftime("%Y-%m-%d %H:%M:%S"),
+                data_local.strftime("%Y-%m-%d %H:%M:%S"),
                 str(log.data_referencia),
-                log.ponto_entrada.codigo if log.ponto_entrada else "",
+                _safe_csv(log.ponto_entrada.codigo if log.ponto_entrada else ""),
                 f"'{log.matricula_lida}'",  # Força Excel a tratar como string pura com zeros à esquerda
-                log.nome_estudante_snapshot,
-                log.categoria_estudante_snapshot,
+                _safe_csv(log.nome_estudante_snapshot),
+                _safe_csv(log.categoria_estudante_snapshot),
                 log.tipo_refeicao,
                 "SIM" if log.acesso_liberado else "NAO",
                 log.numero_entrada_no_turno,
                 "SIM" if log.foi_refeicao_troca else "NAO",
-                log.tipo_troca,
-                log.codigo_decisao,
-                log.mensagem_decisao,
+                _safe_csv(log.tipo_troca),
+                _safe_csv(log.codigo_decisao),
+                _safe_csv(log.mensagem_decisao),
                 str(log.valor_debitado),
-                str(log.saldo_anterior_snapshot or ""),
-                str(log.saldo_posterior_snapshot or ""),
+                "" if log.saldo_anterior_snapshot is None else str(log.saldo_anterior_snapshot),
+                "" if log.saldo_posterior_snapshot is None else str(log.saldo_posterior_snapshot),
                 str(log.calorias_consumidas),
             ]
             writer.writerow(linha)

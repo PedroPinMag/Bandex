@@ -140,12 +140,19 @@ document.addEventListener("DOMContentLoaded", () => {
             titulo = "ACESSO BLOQUEADO";
         }
 
+        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
+        const safeUrl = window.BandexUtils ? window.BandexUtils.safeUrl : (v => esc(v));
+
         let fotoHtml = `<div class="w-56 h-56 rounded-3xl bg-black/20 flex items-center justify-center text-white/50 text-7xl font-bold shadow-2xl border-4 border-white/30">?</div>`;
         if (data.estudante && data.estudante.foto_url) {
-            fotoHtml = `<img src="${data.estudante.foto_url}" class="w-56 h-56 object-cover rounded-3xl shadow-2xl border-4 ${pendente ? 'border-zinc-900' : 'border-white'}">`;
+            const urlSegura = safeUrl(data.estudante.foto_url);
+            if (urlSegura) {
+                fotoHtml = `<img src="${urlSegura}" alt="Foto do estudante" class="w-56 h-56 object-cover rounded-3xl shadow-2xl border-4 ${pendente ? 'border-zinc-900' : 'border-white'}">`;
+            }
         }
 
-        let alunoNome = data.estudante && data.estudante.nome_completo ? data.estudante.nome_completo : "ESTUDANTE NÃO IDENTIFICADO";
+        const alunoNome = esc(data.estudante && data.estudante.nome_completo ? data.estudante.nome_completo : "ESTUDANTE NÃO IDENTIFICADO");
+        const mensagem = esc(data.mensagem || "");
         let subInfo = "";
 
         if (pendente) {
@@ -168,8 +175,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (data.financeiro) {
             if (data.financeiro.isento) {
                 saldoInfo = `<p class="text-3xl font-black ${pendente ? 'text-zinc-900' : 'text-white/95'}">CATEGORIA: BOLSISTA / ALOJADO (ISENTO)</p>`;
-            } else if (data.financeiro.saldo_atual) {
-                saldoInfo = `<p class="text-4xl font-black ${pendente ? 'text-zinc-950' : 'text-white'}">SALDO ATUAL: R$ ${data.financeiro.saldo_atual}</p>`;
+            } else if (data.financeiro.saldo_atual !== undefined && data.financeiro.saldo_atual !== null) {
+                saldoInfo = `<p class="text-4xl font-black ${pendente ? 'text-zinc-950' : 'text-white'}">SALDO ATUAL: R$ ${esc(data.financeiro.saldo_atual)}</p>`;
             }
         }
 
@@ -189,7 +196,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 </h2>
 
                 <div class="mt-2 text-2xl md:text-4xl font-bold ${pendente ? 'text-zinc-950 bg-black/10' : 'text-white bg-black/25'} px-10 py-4 rounded-3xl max-w-4xl shadow-inner">
-                    ${data.mensagem}
+                    ${mensagem}
                 </div>
 
                 ${subInfo}

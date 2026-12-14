@@ -242,6 +242,9 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
 
         return render(request, self.template_name, {
             "cardapio_edit": cardapio_edit,
+            "cardapio_data": cardapio_data,
+            "componentes_data": componentes_json,
+            "modelos_preprogramados_data": modelos_preprogramados,
             "cardapio_data_json": json.dumps(cardapio_data),
             "componentes_json": json.dumps(componentes_json),
             "modelos_preprogramados_json": json.dumps(modelos_preprogramados),
@@ -920,6 +923,7 @@ class MenuOptimizationView(PermissaoCardapiosMixin, TemplateView):
             "data_inicio_sugerida": proxima_segunda.isoformat(),
             "data_fim_7d_sugerida": fim_semana.isoformat(),
             "data_fim_30d_sugerida": fim_mes.isoformat(),
+            "componentes_data": componentes_json,
             "componentes_json": json.dumps(componentes_json),
             "tipos_refeicao": TipoRefeicao.choices,
         })
@@ -1028,6 +1032,7 @@ class ProcurementDashboardView(PermissaoAdminMixin, TemplateView):
             "hoje": hoje,
             "data_inicio_sugerida": proxima_segunda.isoformat(),
             "data_fim_sugerida": proximo_domingo.isoformat(),
+            "dados_compras_data": dados_iniciais,
             "dados_compras_json": json.dumps(dados_iniciais),
             "categorias_insumo": CategoriaInsumo.choices,
         })

@@ -1,8 +1,9 @@
 import io
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
+from xml.sax.saxutils import escape as xml_escape
 
 import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -23,19 +24,23 @@ from reportlab.platypus import (
 )
 
 from django.db import transaction
-from django.db.models import Prefetch
 from django.utils import timezone
 
-from core.constants import CategoriaInsumo, TipoComponenteCardapio, TipoRefeicao
 from core.models import (
     CardapioRefeicao,
-    ComponenteCardapio,
     ComponenteIngrediente,
     Insumo,
 )
 from core.services.demand_forecasting_service import DemandForecastingService
 
 logger = logging.getLogger(__name__)
+
+
+def _safe_excel_text(value: Any) -> str:
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{text}"
+    return text
 
 
 class ProcurementService:
@@ -380,10 +385,10 @@ class ProcurementService:
         itens_ordenados = sorted(dados_compras["itens"], key=lambda x: (x["categoria_display"], x["nome"]))
 
         for item in itens_ordenados:
-            ws_ordem.cell(row=row_num, column=1, value=item["codigo_sku"]).alignment = align_center
-            ws_ordem.cell(row=row_num, column=2, value=item["categoria_display"]).alignment = align_left
-            ws_ordem.cell(row=row_num, column=3, value=item["nome"]).alignment = align_left
-            ws_ordem.cell(row=row_num, column=4, value=item["unidade_base"]).alignment = align_center
+            ws_ordem.cell(row=row_num, column=1, value=_safe_excel_text(item["codigo_sku"])).alignment = align_center
+            ws_ordem.cell(row=row_num, column=2, value=_safe_excel_text(item["categoria_display"])).alignment = align_left
+            ws_ordem.cell(row=row_num, column=3, value=_safe_excel_text(item["nome"])).alignment = align_left
+            ws_ordem.cell(row=row_num, column=4, value=_safe_excel_text(item["unidade_base"])).alignment = align_center
 
             c_fc = ws_ordem.cell(row=row_num, column=5, value=item["fator_correcao"])
             c_fc.number_format = "0.000"
@@ -421,7 +426,7 @@ class ProcurementService:
             c_ct.alignment = align_right
             c_ct.font = font_bold if item["precisa_comprar"] else font_regular
 
-            c_st = ws_ordem.cell(row=row_num, column=13, value=item["status_estoque"])
+            c_st = ws_ordem.cell(row=row_num, column=13, value=_safe_excel_text(item["status_estoque"]))
             c_st.alignment = align_center
             if item["status_estoque"] == "CRITICO":
                 c_st.font = font_danger
@@ -438,8 +443,9 @@ class ProcurementService:
         ws_ordem.merge_cells(start_row=total_row, start_column=1, end_row=total_row, end_column=9)
         ws_ordem.cell(row=total_row, column=1).alignment = align_right
 
+        total_formula = f"=SUM(L5:L{total_row - 1})" if total_row > 5 else 0.0
         c_total_val = ws_ordem.cell(
-            row=total_row, column=12, value=f"=SUM(L5:L{total_row - 1})"
+            row=total_row, column=12, value=total_formula
         )
         c_total_val.number_format = "R$ #,##0.00"
         c_total_val.font = font_bold
@@ -675,10 +681,10 @@ class ProcurementService:
             )
 
             row = [
-                Paragraph(item["codigo_sku"], style_td),
-                Paragraph(item["categoria_display"][:20], style_td),
-                Paragraph(item["nome"][:32], style_td),
-                Paragraph(item["unidade_base"], ParagraphStyle("P_UN", parent=style_td, alignment=1)),
+                Paragraph(xml_escape(str(item["codigo_sku"])), style_td),
+                Paragraph(xml_escape(str(item["categoria_display"])[:20]), style_td),
+                Paragraph(xml_escape(str(item["nome"])[:32]), style_td),
+                Paragraph(xml_escape(str(item["unidade_base"])), ParagraphStyle("P_UN", parent=style_td, alignment=1)),
                 Paragraph(f"{item['fator_correcao']:.3f}", style_td_right),
                 Paragraph(f"{item['demanda_bruta']:,.3f}", style_td_right),
                 Paragraph(f"{item['demanda_com_margem']:,.3f}", style_td_right),

@@ -120,13 +120,21 @@ document.addEventListener("DOMContentLoaded", () => {
         const liberado = data.acesso_liberado;
         const pendente = data.requer_confirmacao_operador;
 
+        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
+        const safeUrl = window.BandexUtils ? window.BandexUtils.safeUrl : (v => esc(v));
+
         let fotoHtml = `<div class="w-24 h-24 rounded-2xl bg-zinc-100 flex items-center justify-center text-zinc-400 text-2xl font-bold border border-zinc-200 shrink-0">?</div>`;
         if (data.estudante && data.estudante.foto_url) {
-            fotoHtml = `<img src="${data.estudante.foto_url}" class="w-24 h-24 object-cover rounded-2xl border-2 border-zinc-200 shadow-sm shrink-0">`;
+            const urlSegura = safeUrl(data.estudante.foto_url);
+            if (urlSegura) {
+                fotoHtml = `<img src="${urlSegura}" alt="Foto do estudante" class="w-24 h-24 object-cover rounded-2xl border-2 border-zinc-200 shadow-sm shrink-0">`;
+            }
         }
 
-        const nome = data.estudante && data.estudante.nome_completo ? data.estudante.nome_completo : (liberado ? "Estudante" : "Não Identificado");
-        const matricula = data.estudante ? data.estudante.matricula : (data.matricula_lida || "---");
+        const nome = esc(data.estudante && data.estudante.nome_completo ? data.estudante.nome_completo : (liberado ? "Estudante" : "Não Identificado"));
+        const matricula = esc(data.estudante ? data.estudante.matricula : (data.matricula_lida || "---"));
+        const horario = esc(data.horario_formatado || "");
+        const mensagem = esc(data.mensagem || "");
 
         // 1. CASO: REPETIÇÃO PENDENTE (Design ultra-minimalista: foto, nome e BOTÃO GRANDE LIBERAR)
         if (pendente && data.estudante) {
@@ -136,7 +144,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <span class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-200 text-amber-900">
                             Repetição de Refeição
                         </span>
-                        <span class="text-xs font-mono font-bold text-zinc-400">${data.horario_formatado || ""}</span>
+                        <span class="text-xs font-mono font-bold text-zinc-400">${horario}</span>
                     </div>
 
                     <div class="flex items-center gap-5">
@@ -195,7 +203,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <span class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-600 text-white">
                             Acesso Liberado
                         </span>
-                        <span class="text-xs font-mono font-bold text-zinc-400">${data.horario_formatado || ""}</span>
+                        <span class="text-xs font-mono font-bold text-zinc-400">${horario}</span>
                     </div>
 
                     <div class="flex items-center gap-5">
@@ -203,7 +211,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         <div class="min-w-0 flex-1">
                             <h3 class="text-2xl font-black text-zinc-950 truncate">${nome}</h3>
                             <p class="font-mono text-sm text-zinc-600 mt-0.5">Matrícula: <strong class="text-zinc-900">${matricula}</strong></p>
-                            <p class="text-sm font-bold text-emerald-800 mt-1">${data.mensagem}</p>
+                            <p class="text-sm font-bold text-emerald-800 mt-1">${mensagem}</p>
                         </div>
                     </div>
                 </div>
@@ -218,7 +226,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-red-600 text-white">
                         Acesso Bloqueado
                     </span>
-                    <span class="text-xs font-mono font-bold text-zinc-400">${data.horario_formatado || ""}</span>
+                    <span class="text-xs font-mono font-bold text-zinc-400">${horario}</span>
                 </div>
 
                 <div class="flex items-center gap-5">
@@ -226,7 +234,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <div class="min-w-0 flex-1">
                         <h3 class="text-2xl font-black text-zinc-950 truncate">${nome}</h3>
                         <p class="font-mono text-sm text-zinc-600 mt-0.5">Matrícula: <strong class="text-zinc-900">${matricula}</strong></p>
-                        <p class="text-sm font-bold text-red-800 mt-1">${data.mensagem}</p>
+                        <p class="text-sm font-bold text-red-800 mt-1">${mensagem}</p>
                     </div>
                 </div>
             </div>
@@ -235,6 +243,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function adicionarAoHistorico(data) {
         if (!historyList) return;
+        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
         const liberado = data.acesso_liberado;
         const pendente = data.requer_confirmacao_operador;
 
@@ -249,7 +258,8 @@ document.addEventListener("DOMContentLoaded", () => {
             colorClass = "text-emerald-700 bg-emerald-50 border-emerald-200";
         }
 
-        const mat = (data.estudante && data.estudante.matricula) || data.matricula_lida || "???";
+        const mat = esc((data.estudante && data.estudante.matricula) || data.matricula_lida || "???");
+        const horario = esc(data.horario_formatado || "");
 
         const item = document.createElement("li");
         item.className = `p-3 border ${colorClass} rounded-2xl text-xs flex justify-between items-center font-semibold`;
@@ -259,7 +269,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <span class="font-mono font-black text-sm text-zinc-900">${mat}</span>
                 ${pendente ? `<span class="text-[10px] uppercase font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">Pendente</span>` : ""}
             </div>
-            <span class="text-zinc-500 font-mono text-xs">${data.horario_formatado || ""}</span>
+            <span class="text-zinc-500 font-mono text-xs">${horario}</span>
         `;
         historyList.prepend(item);
 

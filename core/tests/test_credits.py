@@ -47,22 +47,38 @@ class CreditServiceTestCase(TestCase):
             )
 
     def test_recarga_falha_valor_invalido(self):
+        for valor_invalido in [Decimal("0.00"), Decimal("-5.00"), Decimal("NaN"), Decimal("Infinity")]:
+            with self.assertRaises(ValidationError):
+                CreditService.adicionar_saldo(
+                    matricula="500",
+                    valor=valor_invalido,
+                    codigo_documento="DOC-123",
+                )
+
+    def test_recarga_impede_duplicidade_codigo_documento(self):
+        CreditService.adicionar_saldo(
+            matricula="500",
+            valor=Decimal("10.00"),
+            codigo_documento="DOC-UNICO-777",
+        )
         with self.assertRaises(ValidationError):
             CreditService.adicionar_saldo(
                 matricula="500",
-                valor=Decimal("0.00"),
-                codigo_documento="DOC-123",
+                valor=Decimal("10.00"),
+                codigo_documento="DOC-UNICO-777",
             )
+
+    def test_foto_base64_rejeita_conteudo_nao_imagem(self):
+        import base64
+        payload_falso = "data:image/jpeg;base64," + base64.b64encode(b"nao-e-uma-imagem").decode("ascii")
         with self.assertRaises(ValidationError):
-            CreditService.adicionar_saldo(
-                matricula="500",
-                valor=Decimal("-5.00"),
-                codigo_documento="DOC-123",
-            )
+            CreditService.processar_foto_base64(payload_falso, "500")
 
     def test_geracao_qrcode_cartao_base64(self):
         qr_b64 = CreditService.gerar_qrcode_cartao_base64("00000000001")
         self.assertTrue(qr_b64.startswith("data:image/png;base64,"))
+        with self.assertRaises(ValidationError):
+            CreditService.gerar_qrcode_cartao_base64("00000000001\n")
 
     def test_carteirinha_termica_80mm_view(self):
         user = User.objects.create_user(username="caixa_termica", password="123")
