@@ -1,9 +1,11 @@
 import json
+import logging
 from datetime import datetime, date, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.http import JsonResponse, StreamingHttpResponse, HttpResponse
+from django.db.models import Q
+from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse_lazy
 from django.views import View
@@ -23,6 +25,7 @@ from core.models import (
     CardapioRefeicao,
     ComponenteCardapio,
     Estudante,
+    Insumo,
     LogAcessoBandejao,
     PerfilFuncionario,
     PontoDeEntrada,
@@ -34,6 +37,35 @@ from core.services.menu_service import MenuService
 from core.services.instagram_menu_service import InstagramMenuService, DIAS_SEMANA_PT
 from core.services.menu_optimization_service import MenuOptimizationSolver
 from core.services.procurement_service import ProcurementService
+
+logger = logging.getLogger(__name__)
+
+
+def _parse_request_data(request):
+    if request.content_type and "application/json" in request.content_type:
+        body = request.body.decode("utf-8") if request.body else "{}"
+        parsed = json.loads(body or "{}")
+        if not isinstance(parsed, dict):
+            raise ValueError("Payload JSON deve ser um objeto.")
+        return parsed
+    return request.POST
+
+
+def _parse_date_or_none(valor: str):
+    if not valor:
+        return None
+    try:
+        return date.fromisoformat(valor)
+    except ValueError:
+        return None
+
+
+def _parse_bool(valor, default: bool = False) -> bool:
+    if valor is None:
+        return default
+    if isinstance(valor, bool):
+        return valor
+    return str(valor).strip().lower() in ("1", "true", "sim", "yes", "on")
 
 
 class AdminDashboardLiveView(PermissaoAdminMixin, TemplateView):
@@ -50,38 +82,38 @@ class AdminDashboardLiveView(PermissaoAdminMixin, TemplateView):
 class AlterarStatusTurnoAPIView(PermissaoAdminMixin, View):
     def post(self, request, *args, **kwargs):
         try:
-            if request.content_type == "application/json":
-                data = json.loads(request.body.decode("utf-8"))
-            else:
-                data = request.POST
+            data = _parse_request_data(request)
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"error": "Payload JSON inválido."}, status=400)
 
-            acao = data.get("acao")
-            config, _ = ConfiguracaoOperacional.objects.get_or_create(pk=1)
+        acao = data.get("acao")
+        config, _ = ConfiguracaoOperacional.objects.get_or_create(pk=1)
 
-            if acao == "ABRIR_CAFE":
-                config.cafe_aberto = True
-                config.almoco_aberto = False
-                config.jantar_aberto = False
-                config.bloqueio_emergencia = False
-            elif acao == "ABRIR_ALMOCO":
-                config.cafe_aberto = False
-                config.almoco_aberto = True
-                config.jantar_aberto = False
-                config.bloqueio_emergencia = False
-            elif acao == "ABRIR_JANTAR":
-                config.cafe_aberto = False
-                config.almoco_aberto = False
-                config.jantar_aberto = True
-                config.bloqueio_emergencia = False
-            elif acao == "FECHAR_TODOS":
-                config.cafe_aberto = False
-                config.almoco_aberto = False
-                config.jantar_aberto = False
-            elif acao == "TOGGLE_EMERGENCIA":
-                config.bloqueio_emergencia = not config.bloqueio_emergencia
-            else:
-                return JsonResponse({"error": f"Ação '{acao}' não reconhecida."}, status=400)
+        if acao == "ABRIR_CAFE":
+            config.cafe_aberto = True
+            config.almoco_aberto = False
+            config.jantar_aberto = False
+            config.bloqueio_emergencia = False
+        elif acao == "ABRIR_ALMOCO":
+            config.cafe_aberto = False
+            config.almoco_aberto = True
+            config.jantar_aberto = False
+            config.bloqueio_emergencia = False
+        elif acao == "ABRIR_JANTAR":
+            config.cafe_aberto = False
+            config.almoco_aberto = False
+            config.jantar_aberto = True
+            config.bloqueio_emergencia = False
+        elif acao == "FECHAR_TODOS":
+            config.cafe_aberto = False
+            config.almoco_aberto = False
+            config.jantar_aberto = False
+        elif acao == "TOGGLE_EMERGENCIA":
+            config.bloqueio_emergencia = not config.bloqueio_emergencia
+        else:
+            return JsonResponse({"error": f"Ação '{acao}' não reconhecida."}, status=400)
 
+        try:
             if request.user.is_authenticated:
                 config.atualizado_por = request.user
             config.save()
@@ -94,8 +126,9 @@ class AlterarStatusTurnoAPIView(PermissaoAdminMixin, View):
                 "jantar_aberto": config.jantar_aberto,
                 "bloqueio_emergencia": config.bloqueio_emergencia,
             })
-        except Exception as e:
-            return JsonResponse({"error": str(e)}, status=500)
+        except Exception:
+            logger.exception("Erro ao alterar status do turno (%s).", acao)
+            return JsonResponse({"error": "Erro interno ao atualizar o status do turno."}, status=500)
 
 
 class LiveMetricsAPIView(PermissaoAdminMixin, View):
@@ -252,11 +285,11 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
 
     def post(self, request, pk=None, *args, **kwargs):
         try:
-            if request.content_type == "application/json":
-                data = json.loads(request.body.decode("utf-8"))
-            else:
-                data = request.POST
+            data = _parse_request_data(request)
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"error": "Payload JSON inválido."}, status=400)
 
+        try:
             data_refeicao_str = str(data.get("data_refeicao", "")).strip()
             tipo_refeicao = str(data.get("tipo_refeicao", "")).strip()
 
@@ -312,10 +345,14 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
                 "redirect_url": reverse_lazy("core:cardapios_hub"),
             })
 
-        except ValidationError as e:
-            return JsonResponse({"error": str(e.message if hasattr(e, "message") else e)}, status=400)
-        except Exception as e:
-            return JsonResponse({"error": f"Erro ao processar cardápio: {str(e)}"}, status=500)
+        except Http404:
+            return JsonResponse({"error": "Um ou mais componentes culinários selecionados não foram encontrados."}, status=404)
+        except (ValidationError, ValueError, TypeError) as e:
+            msg = e.message if hasattr(e, "message") else str(e)
+            return JsonResponse({"error": str(msg)}, status=400)
+        except Exception:
+            logger.exception("Erro inesperado ao processar cadastro de cardápio.")
+            return JsonResponse({"error": "Erro interno ao processar cardápio."}, status=500)
 
 
 class ComponenteBuscaAPIView(PermissaoCardapiosMixin, View):
@@ -353,11 +390,11 @@ class ComponenteRapidoAPIView(PermissaoCardapiosMixin, View):
     """
     def post(self, request, *args, **kwargs):
         try:
-            if request.content_type == "application/json":
-                data = json.loads(request.body.decode("utf-8"))
-            else:
-                data = request.POST
+            data = _parse_request_data(request)
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"error": "Payload JSON inválido."}, status=400)
 
+        try:
             nome = str(data.get("nome", "")).strip()
             tipo = str(data.get("tipo", "")).strip()
             kcal = data.get("valor_energetico_kcal")
@@ -370,17 +407,21 @@ class ComponenteRapidoAPIView(PermissaoCardapiosMixin, View):
             if kcal is None or str(kcal).strip() == "":
                 return JsonResponse({"error": "O valor calórico (kcal) é obrigatório."}, status=400)
 
+            kcal_dec = Decimal(str(kcal))
+            if not kcal_dec.is_finite() or kcal_dec < Decimal("0"):
+                return JsonResponse({"error": "O valor calórico (kcal) deve ser um número válido e não negativo."}, status=400)
+
             comp, created = ComponenteCardapio.objects.get_or_create(
                 nome=nome,
                 tipo=tipo,
                 defaults={
-                    "valor_energetico_kcal": Decimal(str(kcal)),
+                    "valor_energetico_kcal": kcal_dec,
                     "ingredientes": ingredientes,
                     "ativo": True,
                 },
             )
             if not created:
-                comp.valor_energetico_kcal = Decimal(str(kcal))
+                comp.valor_energetico_kcal = kcal_dec
                 if ingredientes:
                     comp.ingredientes = ingredientes
                 comp.ativo = True
@@ -398,8 +439,11 @@ class ComponenteRapidoAPIView(PermissaoCardapiosMixin, View):
                     "ingredientes": comp.ingredientes or "",
                 },
             })
-        except Exception as e:
-            return JsonResponse({"error": f"Erro ao criar item culinário: {str(e)}"}, status=500)
+        except (InvalidOperation, ValueError, TypeError):
+            return JsonResponse({"error": "Valor calórico (kcal) inválido."}, status=400)
+        except Exception:
+            logger.exception("Erro ao criar item culinário rápido.")
+            return JsonResponse({"error": "Erro interno ao criar item culinário."}, status=500)
 
 
 class RefeicaoPreProgramadaListAPIView(PermissaoCardapiosMixin, View):
@@ -423,11 +467,11 @@ class RefeicaoPreProgramadaSalvarAPIView(PermissaoCardapiosMixin, View):
     """
     def post(self, request, *args, **kwargs):
         try:
-            if request.content_type == "application/json":
-                data = json.loads(request.body.decode("utf-8"))
-            else:
-                data = request.POST
+            data = _parse_request_data(request)
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"error": "Payload JSON inválido."}, status=400)
 
+        try:
             nome = str(data.get("nome", "")).strip()
             if not nome:
                 return JsonResponse({"error": "O nome do modelo de refeição é obrigatório."}, status=400)
@@ -476,8 +520,13 @@ class RefeicaoPreProgramadaSalvarAPIView(PermissaoCardapiosMixin, View):
                 "mensagem": f"Refeição pré-programada '{modelo.nome}' salva com sucesso!",
                 "modelo": modelo.to_dict(),
             })
-        except Exception as e:
-            return JsonResponse({"error": f"Erro ao salvar refeição pré-programada: {str(e)}"}, status=500)
+        except Http404:
+            return JsonResponse({"error": "Componente culinário informado não foi encontrado."}, status=404)
+        except (ValueError, TypeError) as e:
+            return JsonResponse({"error": str(e)}, status=400)
+        except Exception:
+            logger.exception("Erro ao salvar refeição pré-programada.")
+            return JsonResponse({"error": "Erro interno ao salvar refeição pré-programada."}, status=500)
 
 
 class RefeicaoPreProgramadaExcluirAPIView(PermissaoCardapiosMixin, View):
@@ -490,8 +539,11 @@ class RefeicaoPreProgramadaExcluirAPIView(PermissaoCardapiosMixin, View):
             modelo.ativo = False
             modelo.save(update_fields=["ativo"])
             return JsonResponse({"sucesso": True, "mensagem": f"Refeição pré-programada '{modelo.nome}' desativada."})
-        except Exception as e:
-            return JsonResponse({"error": f"Erro ao desativar modelo: {str(e)}"}, status=500)
+        except Http404:
+            return JsonResponse({"error": "Refeição pré-programada não encontrada."}, status=404)
+        except Exception:
+            logger.exception("Erro ao desativar modelo pré-programado pk=%s.", pk)
+            return JsonResponse({"error": "Erro interno ao desativar modelo."}, status=500)
 
 
 class ComponenteCreateView(PermissaoCardapiosMixin, CreateView):
@@ -540,7 +592,7 @@ class AnaliseAlunosListView(PermissaoAdminMixin, ListView):
         status = self.request.GET.get("status", "").strip()
 
         if q:
-            qs = qs.filter(matricula__icontains=q) | qs.filter(nome_completo__icontains=q)
+            qs = qs.filter(Q(matricula__icontains=q) | Q(nome_completo__icontains=q))
         if categoria:
             qs = qs.filter(categoria=categoria)
         if status:
@@ -578,8 +630,8 @@ class SuperLogAuditoriaView(PermissaoAdminMixin, ListView):
         qs = LogAcessoBandejao.objects.select_related("estudante", "ponto_entrada").order_by("-data_hora")
 
         matricula = self.request.GET.get("matricula", "").strip()
-        data_inicio = self.request.GET.get("data_inicio", "").strip()
-        data_fim = self.request.GET.get("data_fim", "").strip()
+        data_inicio = _parse_date_or_none(self.request.GET.get("data_inicio", "").strip())
+        data_fim = _parse_date_or_none(self.request.GET.get("data_fim", "").strip())
         refeicao = self.request.GET.get("refeicao", "").strip()
         resultado = self.request.GET.get("resultado", "").strip()
         somente_trocas = self.request.GET.get("somente_trocas", "").strip()
@@ -612,8 +664,8 @@ class ExportarSuperLogCSVView(PermissaoAdminMixin, View):
         qs = LogAcessoBandejao.objects.all().order_by("-data_hora")
 
         matricula = request.GET.get("matricula", "").strip()
-        data_inicio = request.GET.get("data_inicio", "").strip()
-        data_fim = request.GET.get("data_fim", "").strip()
+        data_inicio = _parse_date_or_none(request.GET.get("data_inicio", "").strip())
+        data_fim = _parse_date_or_none(request.GET.get("data_fim", "").strip())
         refeicao = request.GET.get("refeicao", "").strip()
         resultado = request.GET.get("resultado", "").strip()
         somente_trocas = request.GET.get("somente_trocas", "").strip()
@@ -637,7 +689,7 @@ class ExportarSuperLogCSVView(PermissaoAdminMixin, View):
             AnalyticsService.gerar_csv_super_log(qs),
             content_type="text/csv; charset=utf-8",
         )
-        timestamp = timezone.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = timezone.localtime(timezone.now()).strftime("%Y%m%d_%H%M%S")
         response["Content-Disposition"] = f'attachment; filename="super_log_bandex_{timestamp}.csv"'
         return response
 
@@ -858,12 +910,12 @@ class InstagramCardapioSeedSemanaAPIView(PermissaoCardapiosMixin, View):
     """
     def post(self, request, *args, **kwargs):
         try:
-            if request.content_type == "application/json":
-                data = json.loads(request.body.decode("utf-8"))
-            else:
-                data = request.POST
+            data = _parse_request_data(request)
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"error": "Payload JSON inválido."}, status=400)
 
-            semana_str = data.get("semana", "").strip()
+        try:
+            semana_str = str(data.get("semana", "")).strip()
             if semana_str:
                 base_date = datetime.strptime(semana_str, "%Y-%m-%d").date()
                 segunda = base_date - timedelta(days=base_date.weekday())
@@ -880,8 +932,11 @@ class InstagramCardapioSeedSemanaAPIView(PermissaoCardapiosMixin, View):
                 "mensagem": f"14 refeições foram geradas e salvas no banco de dados para a semana de {segunda.strftime('%d/%m/%Y')} a {(segunda + timedelta(days=6)).strftime('%d/%m/%Y')}!",
                 "total_refeicoes": len(cardapios),
             })
-        except Exception as e:
-            return JsonResponse({"error": f"Erro ao gerar cardápios da semana: {str(e)}"}, status=500)
+        except ValueError:
+            return JsonResponse({"error": "Data da semana inválida. Use o formato YYYY-MM-DD."}, status=400)
+        except Exception:
+            logger.exception("Erro ao gerar cardápios da semana.")
+            return JsonResponse({"error": "Erro interno ao gerar cardápios da semana."}, status=500)
 
 
 class MenuOptimizationView(PermissaoCardapiosMixin, TemplateView):
@@ -936,29 +991,29 @@ class MenuOptimizationGenerateAPIView(PermissaoCardapiosMixin, View):
     """
     def post(self, request, *args, **kwargs):
         try:
-            if request.content_type == "application/json":
-                data = json.loads(request.body.decode("utf-8"))
-            else:
-                data = request.POST
+            data = _parse_request_data(request)
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"sucesso": False, "mensagem": "Payload JSON inválido."}, status=400)
 
+        try:
             data_inicio_str = data.get("data_inicio")
             data_fim_str = data.get("data_fim")
             dias = int(data.get("dias", 7))
             turnos = data.get("turnos") or [TipoRefeicao.ALMOCO, TipoRefeicao.JANTAR]
-            apenas_dias_uteis = bool(data.get("apenas_dias_uteis", False))
+            apenas_dias_uteis = _parse_bool(data.get("apenas_dias_uteis"), default=False)
             kcal_min = float(data.get("kcal_min", 750.0))
             kcal_max = float(data.get("kcal_max", 1200.0))
             custo_max = float(data.get("custo_max")) if data.get("custo_max") else 16.0
             cooldown_dias = int(data.get("cooldown_proteina_dias", 4))
-            evitar_cocao = bool(data.get("evitar_cocao_consecutiva", True))
+            evitar_cocao = _parse_bool(data.get("evitar_cocao_consecutiva"), default=True)
 
             if data_inicio_str:
-                data_inicio = date.fromisoformat(data_inicio_str)
+                data_inicio = date.fromisoformat(str(data_inicio_str))
             else:
                 hoje = timezone.localtime(timezone.now()).date()
                 data_inicio = hoje + timedelta(days=1)
 
-            data_fim = date.fromisoformat(data_fim_str) if data_fim_str else None
+            data_fim = date.fromisoformat(str(data_fim_str)) if data_fim_str else None
 
             solver = MenuOptimizationSolver(
                 data_inicio=data_inicio,
@@ -975,8 +1030,11 @@ class MenuOptimizationGenerateAPIView(PermissaoCardapiosMixin, View):
 
             resultado = solver.otimizar()
             return JsonResponse(resultado)
-        except Exception as e:
-            return JsonResponse({"sucesso": False, "mensagem": f"Erro na otimização MILP: {str(e)}"}, status=500)
+        except (ValueError, TypeError):
+            return JsonResponse({"sucesso": False, "mensagem": "Parâmetros inválidos para a otimização de cardápio."}, status=400)
+        except Exception:
+            logger.exception("Erro inesperado na otimização MILP de cardápio.")
+            return JsonResponse({"sucesso": False, "mensagem": "Erro interno ao executar a otimização MILP."}, status=500)
 
 
 class MenuOptimizationApproveAPIView(PermissaoCardapiosMixin, View):
@@ -985,15 +1043,15 @@ class MenuOptimizationApproveAPIView(PermissaoCardapiosMixin, View):
     """
     def post(self, request, *args, **kwargs):
         try:
-            if request.content_type == "application/json":
-                data = json.loads(request.body.decode("utf-8"))
-            else:
-                data = request.POST
+            data = _parse_request_data(request)
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"sucesso": False, "mensagem": "Payload JSON inválido."}, status=400)
 
+        try:
             slots = data.get("slots", [])
-            sobrescrever = bool(data.get("sobrescrever", True))
+            sobrescrever = _parse_bool(data.get("sobrescrever"), default=True)
 
-            if not slots:
+            if not slots or not isinstance(slots, list):
                 return JsonResponse({"sucesso": False, "mensagem": "Nenhuma refeição informada para gravação."}, status=400)
 
             resultado = MenuOptimizationSolver.salvar_grade_aprovada(
@@ -1001,8 +1059,11 @@ class MenuOptimizationApproveAPIView(PermissaoCardapiosMixin, View):
                 sobrescrever_existentes=sobrescrever,
             )
             return JsonResponse(resultado)
-        except Exception as e:
-            return JsonResponse({"sucesso": False, "mensagem": f"Erro ao salvar grade oficial: {str(e)}"}, status=500)
+        except (ValueError, TypeError, KeyError) as e:
+            return JsonResponse({"sucesso": False, "mensagem": f"Dados de grade inválidos: {e}"}, status=400)
+        except Exception:
+            logger.exception("Erro ao salvar grade oficial otimizada.")
+            return JsonResponse({"sucesso": False, "mensagem": "Erro interno ao salvar grade oficial."}, status=500)
 
 
 class ProcurementDashboardView(PermissaoAdminMixin, TemplateView):
@@ -1045,24 +1106,26 @@ class ProcurementCalculateAPIView(PermissaoAdminMixin, View):
     """
     def post(self, request, *args, **kwargs):
         try:
-            if request.content_type == "application/json":
-                data = json.loads(request.body.decode("utf-8"))
-            else:
-                data = request.POST
+            data = _parse_request_data(request)
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"sucesso": False, "mensagem": "Payload JSON inválido."}, status=400)
 
+        try:
             data_inicio_str = data.get("data_inicio")
             data_fim_str = data.get("data_fim")
             margem = float(data.get("margem_seguranca", 0.04))
             split_animal = float(data.get("split_proteina_animal", 0.88))
-            usar_p85 = bool(data.get("usar_p85", True))
+            usar_p85 = _parse_bool(data.get("usar_p85"), default=True)
             conferencia_estoque = data.get("conferencia_estoque", {})
+            if not isinstance(conferencia_estoque, dict):
+                raise ValueError("conferencia_estoque deve ser um objeto.")
 
             # Converte chaves de estoque para inteiros
             estoque_formatado = {int(k): float(v) for k, v in conferencia_estoque.items() if str(v).strip() != ""}
 
             hoje = timezone.localtime(timezone.now()).date()
-            data_inicio = date.fromisoformat(data_inicio_str) if data_inicio_str else hoje
-            data_fim = date.fromisoformat(data_fim_str) if data_fim_str else (data_inicio + timedelta(days=6))
+            data_inicio = date.fromisoformat(str(data_inicio_str)) if data_inicio_str else hoje
+            data_fim = date.fromisoformat(str(data_fim_str)) if data_fim_str else (data_inicio + timedelta(days=6))
 
             resultado = ProcurementService.calcular_ordem_compras(
                 data_inicio=data_inicio,
@@ -1073,8 +1136,11 @@ class ProcurementCalculateAPIView(PermissaoAdminMixin, View):
                 conferencia_estoque=estoque_formatado,
             )
             return JsonResponse({"sucesso": True, "dados": resultado})
-        except Exception as e:
-            return JsonResponse({"sucesso": False, "mensagem": f"Erro no cálculo de compras: {str(e)}"}, status=500)
+        except (ValueError, TypeError):
+            return JsonResponse({"sucesso": False, "mensagem": "Parâmetros inválidos para o cálculo de compras."}, status=400)
+        except Exception:
+            logger.exception("Erro inesperado no cálculo de ordem de compras.")
+            return JsonResponse({"sucesso": False, "mensagem": "Erro interno no cálculo de compras."}, status=500)
 
 
 class ProcurementUpdateStockAPIView(PermissaoAdminMixin, View):
@@ -1083,22 +1149,31 @@ class ProcurementUpdateStockAPIView(PermissaoAdminMixin, View):
     """
     def post(self, request, *args, **kwargs):
         try:
-            if request.content_type == "application/json":
-                data = json.loads(request.body.decode("utf-8"))
-            else:
-                data = request.POST
+            data = _parse_request_data(request)
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({"sucesso": False, "mensagem": "Payload JSON inválido."}, status=400)
 
+        try:
             insumo_id = int(data.get("insumo_id"))
             novo_estoque = float(data.get("novo_estoque", 0.0))
 
-            insumo = ProcurementService.atualizar_estoque_fisico(insumo_id, novo_estoque)
+            insumo = ProcurementService.atualizar_estoque_fisico(
+                insumo_id,
+                novo_estoque,
+                operador=request.user,
+            )
             return JsonResponse({
                 "sucesso": True,
                 "mensagem": f"Estoque de {insumo.nome} atualizado para {insumo.estoque_atual} {insumo.unidade_base}!",
                 "estoque_atual": float(insumo.estoque_atual),
             })
-        except Exception as e:
-            return JsonResponse({"sucesso": False, "mensagem": f"Erro ao atualizar estoque: {str(e)}"}, status=500)
+        except Insumo.DoesNotExist:
+            return JsonResponse({"sucesso": False, "mensagem": "Insumo não encontrado."}, status=404)
+        except (ValueError, TypeError) as e:
+            return JsonResponse({"sucesso": False, "mensagem": str(e)}, status=400)
+        except Exception:
+            logger.exception("Erro inesperado ao atualizar estoque físico.")
+            return JsonResponse({"sucesso": False, "mensagem": "Erro interno ao atualizar estoque."}, status=500)
 
 
 class ProcurementExportExcelView(PermissaoAdminMixin, View):
@@ -1134,8 +1209,11 @@ class ProcurementExportExcelView(PermissaoAdminMixin, View):
             )
             response["Content-Disposition"] = f'attachment; filename="{nome_arquivo}"'
             return response
-        except Exception as e:
-            return HttpResponse(f"Erro ao exportar Excel: {str(e)}", status=500)
+        except ValueError:
+            return HttpResponse("Parâmetros de exportação inválidos.", status=400)
+        except Exception:
+            logger.exception("Erro ao exportar planilha Excel de compras.")
+            return HttpResponse("Erro interno ao exportar planilha Excel.", status=500)
 
 
 class ProcurementExportPDFView(PermissaoAdminMixin, View):
@@ -1168,6 +1246,9 @@ class ProcurementExportPDFView(PermissaoAdminMixin, View):
             response = HttpResponse(pdf_buffer.getvalue(), content_type="application/pdf")
             response["Content-Disposition"] = f'attachment; filename="{nome_arquivo}"'
             return response
-        except Exception as e:
-            return HttpResponse(f"Erro ao exportar PDF: {str(e)}", status=500)
+        except ValueError:
+            return HttpResponse("Parâmetros de exportação inválidos.", status=400)
+        except Exception:
+            logger.exception("Erro ao exportar relatório PDF de compras.")
+            return HttpResponse("Erro interno ao exportar relatório PDF.", status=500)
 

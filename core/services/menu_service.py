@@ -108,16 +108,16 @@ class MenuService:
 
         cardapio.acompanhamentos.set(acompanhamentos)
         cardapio.saladas.set(saladas)
-        if bebidas_finais:
+        if bebidas is not None or bebidas_finais:
             cardapio.bebidas.set(bebidas_finais)
-        if sobremesas_finais:
+        if sobremesas is not None or sobremesas_finais:
             cardapio.sobremesas.set(sobremesas_finais)
 
         # Recalcula as calorias totais
         cardapio.calorias_totais = cardapio.calcular_calorias_totais()
         cardapio.save(update_fields=["calorias_totais"])
 
-        # Atualiza contadores de uso dos componentes
+        # Atualiza contadores de uso dos componentes de forma atômica
         todos_componentes = [
             proteina_principal,
             opcao_vegana,
@@ -130,10 +130,12 @@ class MenuService:
         if proteina_secundaria:
             todos_componentes.append(proteina_secundaria)
 
-        ids = [c.pk for c in todos_componentes if c is not None]
-        for c in ComponenteCardapio.objects.filter(pk__in=ids):
-            c.vezes_utilizado += 1
-            c.ultima_utilizacao = data_refeicao
-            c.save(update_fields=["vezes_utilizado", "ultima_utilizacao"])
+        ids = list({c.pk for c in todos_componentes if c is not None})
+        if ids:
+            from django.db.models import F
+            ComponenteCardapio.objects.filter(pk__in=ids).update(
+                vezes_utilizado=F("vezes_utilizado") + 1,
+                ultima_utilizacao=data_refeicao,
+            )
 
         return cardapio

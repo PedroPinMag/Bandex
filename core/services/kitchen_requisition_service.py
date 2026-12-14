@@ -185,21 +185,33 @@ class KitchenRequisitionService:
             raise EstoqueException(f"Requisição ID {requisicao_id} não encontrada.")
 
         hoje = timezone.localtime(timezone.now()).date()
+        itens_req = list(requisicao.itens.select_related("insumo").all())
+        insumo_ids = [it.insumo_id for it in itens_req]
+
+        # 1 única query para todos os lotes válidos de todos os insumos da requisição
+        lotes_por_insumo: Dict[int, List[LoteInsumo]] = {iid: [] for iid in insumo_ids}
+        if insumo_ids:
+            lotes_qs = (
+                LoteInsumo.objects.filter(
+                    insumo_id__in=insumo_ids,
+                    status=StatusLote.ATIVO,
+                    quantidade_atual__gt=Decimal("0.000"),
+                    data_validade__gte=hoje,
+                )
+                .select_related("local_armazenamento")
+                .order_by("data_validade", "criado_em")
+            )
+            for lote in lotes_qs:
+                lotes_por_insumo[lote.insumo_id].append(lote)
+
         itens_diagnostico = []
         todos_atendidos = True
         total_deficit_itens = 0
 
-        for item in requisicao.itens.all():
+        for item in itens_req:
             insumo = item.insumo
             qtd_requerida = item.quantidade_teorica_calculada
-
-            # Soma saldos apenas de lotes válidos
-            lotes_validos = LoteInsumo.objects.filter(
-                insumo=insumo,
-                status=StatusLote.ATIVO,
-                quantidade_atual__gt=Decimal("0.000"),
-                data_validade__gte=hoje,
-            )
+            lotes_validos = lotes_por_insumo.get(insumo.pk, [])
             saldo_vigente = sum((l.quantidade_atual for l in lotes_validos), Decimal("0.000"))
 
             atende = saldo_vigente >= qtd_requerida
@@ -233,7 +245,7 @@ class KitchenRequisitionService:
                         "saldo": float(l.quantidade_atual),
                         "local": l.local_armazenamento.nome,
                     }
-                    for l in lotes_validos.select_related("local_armazenamento").order_by("data_validade")
+                    for l in lotes_validos
                 ],
             })
 
@@ -276,6 +288,11 @@ class KitchenRequisitionService:
                     f"A requisição '{requisicao.codigo}' já foi dispensada anteriormente."
                 )
 
+            if requisicao.status == StatusRequisicaoProducao.CANCELADA:
+                raise EstoqueException(
+                    f"A requisição '{requisicao.codigo}' está cancelada e não pode ser dispensada."
+                )
+
             # Conferência preventiva de saldo
             if conferir_saldo_antes:
                 diagnostico = cls.consultar_disponibilidade_requisicao(requisicao_id)
@@ -292,9 +309,12 @@ class KitchenRequisitionService:
 
             movimentacoes_totais = []
             itens_atendidos = []
+            itens_ordenados = sorted(requisicao.itens.all(), key=lambda i: i.insumo_id)
 
-            for item in requisicao.itens.all():
+            for item in itens_ordenados:
                 qtd_baixa = item.quantidade_teorica_calculada
+                if qtd_baixa <= Decimal("0.000"):
+                    continue
 
                 movs = StockEngineService.debitar_insumo_fefo(
                     insumo_id=item.insumo.pk,
@@ -334,7 +354,7 @@ class KitchenRequisitionService:
             "codigo": requisicao.codigo,
             "status": requisicao.status,
             "almoxarife": getattr(almoxarife, "username", str(almoxarife)),
-            "data_dispensa": requisicao.finalizado_em.strftime("%d/%m/%Y %H:%M"),
+            "data_dispensa": timezone.localtime(requisicao.finalizado_em).strftime("%d/%m/%Y %H:%M"),
             "total_itens_dispensados": len(itens_atendidos),
             "total_movimentacoes_geradas": len(movimentacoes_totais),
             "itens": itens_atendidos,

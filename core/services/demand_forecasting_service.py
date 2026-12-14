@@ -1,22 +1,21 @@
+import logging
 import os
-import json
-from datetime import date, timedelta
-from decimal import Decimal
-from typing import Dict, Any, Optional
+from datetime import date
+from typing import Any, Dict, Optional
 
 import joblib
 import numpy as np
 import pandas as pd
 from django.conf import settings
-from django.utils import timezone
 
 from core.constants import TipoRefeicao
 from core.models import (
     CardapioRefeicao,
-    ComponenteCardapio,
     CalendarioAcademico,
     MetricaConsumoRefeicao,
 )
+
+logger = logging.getLogger(__name__)
 
 
 CATEGORIAS_PROTEINA_MAP = {
@@ -38,6 +37,12 @@ TIPO_REFEICAO_MAP = {
     TipoRefeicao.ALMOCO: 0,
     TipoRefeicao.JANTAR: 1,
     TipoRefeicao.CAFE: 2,
+}
+
+FALLBACK_MEDIA_TURNO = {
+    TipoRefeicao.CAFE: 550.0,
+    TipoRefeicao.ALMOCO: 2100.0,
+    TipoRefeicao.JANTAR: 1400.0,
 }
 
 MODELOS_DIR = os.path.join(settings.BASE_DIR, "core", "ai_models")
@@ -70,7 +75,7 @@ class DemandForecastingService:
 
         # Contexto do Calendário Acadêmico
         cal = CalendarioAcademico.objects.filter(data=data_refeicao).first()
-        is_letivo = int(cal.is_letivo) if cal else int(dia_sem < 6)
+        is_letivo = int(cal.is_letivo) if cal else int(dia_sem < 5)
         semana_sem = cal.semana_semestre if cal else (1 if is_letivo else 0)
         is_provas = int(cal.is_semana_provas) if cal else 0
         is_recesso = int(cal.is_recesso) if cal else 0
@@ -100,11 +105,11 @@ class DemandForecastingService:
         media_mesmo_dia = (
             float(np.mean(mesmo_dia_checkins))
             if mesmo_dia_checkins
-            else (2100.0 if tipo_refeicao == TipoRefeicao.ALMOCO else 1400.0)
+            else FALLBACK_MEDIA_TURNO.get(tipo_refeicao, 1400.0)
         )
 
         # 2. Média histórica de público quando esta categoria de proteína foi servida neste turno
-        historico_proteina = (
+        historico_proteina = list(
             MetricaConsumoRefeicao.objects.filter(
                 data_refeicao__lt=data_refeicao,
                 tipo_refeicao=tipo_refeicao,
@@ -147,7 +152,7 @@ class DemandForecastingService:
                 cls._modelo_carregado = joblib.load(MODEL_PATH)
                 return cls._modelo_carregado
             except Exception:
-                pass
+                logger.exception("Falha ao carregar modelo preditivo em %s", MODEL_PATH)
         return None
 
     @classmethod
@@ -200,7 +205,11 @@ class DemandForecastingService:
                     "features_utilizadas": features,
                 }
             except Exception:
-                pass
+                logger.exception(
+                    "Falha na inferência ML para %s (%s); acionando heurística failsafe.",
+                    data_refeicao,
+                    tipo_refeicao,
+                )
 
         # Fallback Determinístico de Segurança (Fail-safe)
         base = features["media_mesmo_dia_semana_4sem"]

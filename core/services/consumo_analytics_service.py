@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Optional
 
 from django.db import transaction
+from django.db.models import Count, Q
 from django.utils import timezone
 
 from core.constants import TipoRefeicao, CategoriaEstudante, TipoComponenteCardapio
@@ -48,6 +49,7 @@ class ConsumoAnalyticsService:
         return hashlib.sha256(assinatura.encode("utf-8")).hexdigest()
 
     @classmethod
+    @transaction.atomic
     def consolidar_turno(
         cls,
         data_refeicao: date,
@@ -58,34 +60,51 @@ class ConsumoAnalyticsService:
         Consolida o consumo de um turno específico na tabela analítica MetricaConsumoRefeicao.
         Lê os registros do LogAcessoBandejao e do CardapioRefeicao correspondente.
         """
-        logs = LogAcessoBandejao.objects.filter(
+        agg = LogAcessoBandejao.objects.filter(
             data_referencia=data_refeicao,
             tipo_refeicao=tipo_refeicao,
             acesso_liberado=True,
+        ).aggregate(
+            total_checkins=Count("id"),
+            total_bolsistas=Count(
+                "id",
+                filter=Q(
+                    categoria_estudante_snapshot__in=[
+                        CategoriaEstudante.BOLSISTA,
+                        CategoriaEstudante.ALOJADO,
+                    ]
+                ),
+            ),
         )
 
-        total_checkins = logs.count()
-        total_bolsistas = logs.filter(
-            categoria_estudante_snapshot__in=[CategoriaEstudante.BOLSISTA, CategoriaEstudante.ALOJADO]
-        ).count()
-        total_pagantes = total_checkins - total_bolsistas
+        total_checkins = agg["total_checkins"] or 0
+        total_bolsistas = agg["total_bolsistas"] or 0
+        total_pagantes = max(0, total_checkins - total_bolsistas)
 
         # Cardápio do turno
-        cardapio = CardapioRefeicao.objects.filter(
-            data_refeicao=data_refeicao,
-            tipo_refeicao=tipo_refeicao,
-        ).first()
+        cardapio = (
+            CardapioRefeicao.objects.select_related("proteina_principal")
+            .filter(data_refeicao=data_refeicao, tipo_refeicao=tipo_refeicao)
+            .first()
+        )
 
         hash_cardapio = cls.gerar_hash_cardapio(cardapio) if cardapio else ""
         cat_proteina = ""
         if cardapio and cardapio.proteina_principal:
             cat_proteina = cardapio.proteina_principal.categoria_proteica or cardapio.proteina_principal.nome
 
-        # Se não fornecido desperdício medido, estima em 35g de restos/sobras limpas por comensal
-        if desperdicio_kg is None:
-            desperdicio_calc = round(Decimal(str(total_checkins)) * Decimal("0.035"), 2)
-        else:
+        existente = MetricaConsumoRefeicao.objects.filter(
+            data_refeicao=data_refeicao,
+            tipo_refeicao=tipo_refeicao,
+        ).first()
+
+        # Preserva desperdício real já medido se não foi passado novo valor explícito
+        if desperdicio_kg is not None:
             desperdicio_calc = desperdicio_kg
+        elif existente and existente.desperdicio_total_kg and existente.desperdicio_total_kg > Decimal("0.00"):
+            desperdicio_calc = existente.desperdicio_total_kg
+        else:
+            desperdicio_calc = round(Decimal(str(total_checkins)) * Decimal("0.035"), 2)
 
         metrica, _ = MetricaConsumoRefeicao.objects.update_or_create(
             data_refeicao=data_refeicao,

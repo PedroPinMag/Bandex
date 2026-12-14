@@ -147,6 +147,12 @@ class Estudante(models.Model):
         if self.categoria in (CategoriaEstudante.BOLSISTA, CategoriaEstudante.ALOJADO):
             self.permite_dois_almocos_por_janta = True
             self.permite_duas_jantas_por_almoco = True
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None and "categoria" in update_fields:
+                kwargs["update_fields"] = list(
+                    set(update_fields)
+                    | {"permite_dois_almocos_por_janta", "permite_duas_jantas_por_almoco"}
+                )
         super().save(*args, **kwargs)
 
     @property
@@ -385,9 +391,12 @@ class ComponenteIngrediente(models.Model):
         ]
 
     def save(self, *args, **kwargs) -> None:
-        if self.insumo and self.quantidade_liquida_porcao is not None:
+        if self.insumo_id and self.quantidade_liquida_porcao is not None:
             fc = self.insumo.fator_correcao or Decimal("1.000")
             self.quantidade_bruta_porcao = round(self.quantidade_liquida_porcao * fc, 4)
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None and "quantidade_liquida_porcao" in update_fields:
+                kwargs["update_fields"] = list(set(update_fields) | {"quantidade_bruta_porcao"})
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -564,22 +573,30 @@ class CardapioRefeicao(models.Model):
 
         guarnicao_kcal = self.guarnicao.valor_energetico_kcal if self.guarnicao else Decimal("0.00")
 
-        soma_acompanhamentos = sum(
-            (item.valor_energetico_kcal for item in self.acompanhamentos.all()), Decimal("0.00")
-        )
-        soma_saladas = sum(
-            (item.valor_energetico_kcal for item in self.saladas.all()), Decimal("0.00")
-        )
+        if self.pk:
+            soma_acompanhamentos = sum(
+                (item.valor_energetico_kcal for item in self.acompanhamentos.all()), Decimal("0.00")
+            )
+            soma_saladas = sum(
+                (item.valor_energetico_kcal for item in self.saladas.all()), Decimal("0.00")
+            )
+            bebidas_list = list(self.bebidas.all())
+            sobremesas_list = list(self.sobremesas.all())
+        else:
+            soma_acompanhamentos = Decimal("0.00")
+            soma_saladas = Decimal("0.00")
+            bebidas_list = []
+            sobremesas_list = []
 
-        if self.bebidas.exists():
-            soma_bebidas = sum((item.valor_energetico_kcal for item in self.bebidas.all()), Decimal("0.00"))
+        if bebidas_list:
+            soma_bebidas = sum((item.valor_energetico_kcal for item in bebidas_list), Decimal("0.00"))
         elif self.bebida:
             soma_bebidas = self.bebida.valor_energetico_kcal
         else:
             soma_bebidas = Decimal("0.00")
 
-        if self.sobremesas.exists():
-            soma_sobremesas = sum((item.valor_energetico_kcal for item in self.sobremesas.all()), Decimal("0.00"))
+        if sobremesas_list:
+            soma_sobremesas = sum((item.valor_energetico_kcal for item in sobremesas_list), Decimal("0.00"))
         elif self.fruta:
             soma_sobremesas = self.fruta.valor_energetico_kcal
         else:
@@ -1029,7 +1046,7 @@ class LoteInsumo(models.Model):
 
     @property
     def is_vencido(self) -> bool:
-        return self.data_validade < timezone.now().date()
+        return self.data_validade < timezone.localdate()
 
 
 class RequisicaoProducao(models.Model):

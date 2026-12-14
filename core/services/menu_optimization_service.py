@@ -709,18 +709,6 @@ class MenuOptimizationSolver:
                 fruta=fruta_obj,
             )
 
-            # Atualiza histórico de utilização nos componentes participantes
-            todos_componentes_ids = [prot_id, veg_id, guarn_id] + acomp_ids + salada_ids
-            if bebida_id:
-                todos_componentes_ids.append(bebida_id)
-            if sobremesa_id:
-                todos_componentes_ids.append(sobremesa_id)
-
-            ComponenteCardapio.objects.filter(pk__in=todos_componentes_ids).update(
-                vezes_utilizado=F("vezes_utilizado") + 1,
-                ultima_utilizacao=data_refeicao,
-            )
-
             if cardapio_existente:
                 atualizados += 1
             else:

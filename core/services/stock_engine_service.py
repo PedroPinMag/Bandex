@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from django.db import transaction
+from django.db.models import DecimalField, ExpressionWrapper, F, Sum
 from django.utils import timezone
 
 from core.constants import StatusLote, TipoMovimentacaoEstoque
@@ -102,8 +103,17 @@ class StockEngineService:
         movimentacoes = []
         valor_total_nota = Decimal("0.00")
 
+        itens_ordenados = sorted(
+            enumerate(itens, 1),
+            key=lambda par: (
+                int(par[1].get("insumo_id"))
+                if str(par[1].get("insumo_id", "")).isdigit()
+                else 0
+            ),
+        )
+
         with transaction.atomic():
-            for idx, raw_item in enumerate(itens, 1):
+            for idx, raw_item in itens_ordenados:
                 insumo_id = raw_item.get("insumo_id")
                 insumo = Insumo.objects.select_for_update().filter(pk=insumo_id).first()
                 if not insumo:
@@ -274,9 +284,8 @@ class StockEngineService:
                     lote.status = StatusLote.ESGOTADO
                 lote.save(update_fields=["quantidade_atual", "status", "atualizado_em"])
 
-                # Atualiza saldo consolidado do insumo
+                # Atualiza saldo consolidado do insumo em memória (persistido ao final do loop)
                 insumo.estoque_atual -= deducao
-                insumo.save(update_fields=["estoque_atual", "atualizado_em"])
 
                 # Grava no livro-razão (Stock Ledger)
                 valor_movimento = round(deducao * lote.custo_unitario_aquisicao, 2)
@@ -299,6 +308,9 @@ class StockEngineService:
                 )
                 movimentos.append(mov)
                 qtd_restante -= deducao
+
+            if movimentos:
+                insumo.save(update_fields=["estoque_atual", "atualizado_em"])
 
             return movimentos
 
@@ -334,6 +346,11 @@ class StockEngineService:
                 lote = LoteInsumo.objects.select_for_update().filter(pk=lote_id, insumo=insumo).first()
                 if not lote:
                     raise LoteInvalidoError(f"Lote ID {lote_id} não encontrado para o insumo '{insumo.nome}'.")
+
+                if lote.status in (StatusLote.ESGOTADO, StatusLote.REJEITADO):
+                    raise LoteInvalidoError(
+                        f"O lote {lote.numero_lote} não pode sofrer baixa de perda/avaria (status: {lote.get_status_display()})."
+                    )
 
                 if lote.quantidade_atual < quantidade:
                     raise EstoqueInsuficienteError(
@@ -386,9 +403,25 @@ class StockEngineService:
         Transfere a localização física de um lote entre almoxarifados/câmaras frias.
         """
         with transaction.atomic():
-            lote = LoteInsumo.objects.select_for_update().filter(pk=lote_id).first()
-            if not lote:
+            lote_ref = LoteInsumo.objects.filter(pk=lote_id).values("insumo_id").first()
+            if not lote_ref:
                 raise LoteInvalidoError(f"Lote ID {lote_id} não cadastrado.")
+
+            # Lock consistente: Insumo antes de LoteInsumo para evitar deadlocks
+            insumo = Insumo.objects.select_for_update().filter(pk=lote_ref["insumo_id"]).first()
+            lote = (
+                LoteInsumo.objects.select_for_update()
+                .select_related("local_armazenamento")
+                .filter(pk=lote_id)
+                .first()
+            )
+            if not lote or not insumo:
+                raise LoteInvalidoError(f"Lote ID {lote_id} não cadastrado.")
+
+            if lote.status != StatusLote.ATIVO or lote.quantidade_atual <= Decimal("0.000"):
+                raise LoteInvalidoError(
+                    f"O lote {lote.numero_lote} não está ativo ou não possui saldo disponível para transferência."
+                )
 
             novo_local = AlmoxarifadoLocal.objects.filter(pk=novo_local_id, ativo=True).first()
             if not novo_local:
@@ -402,14 +435,14 @@ class StockEngineService:
             lote.save(update_fields=["local_armazenamento", "atualizado_em"])
 
             mov = MovimentacaoEstoque.objects.create(
-                insumo=lote.insumo,
+                insumo=insumo,
                 lote=lote,
                 local_origem=local_origem,
                 local_destino=novo_local,
                 tipo=TipoMovimentacaoEstoque.TRANSFERENCIA_ENTRE_LOCAIS,
                 quantidade=lote.quantidade_atual,
-                saldo_anterior=lote.insumo.estoque_atual,
-                saldo_posterior=lote.insumo.estoque_atual,
+                saldo_anterior=insumo.estoque_atual,
+                saldo_posterior=insumo.estoque_atual,
                 custo_unitario_momento=lote.custo_unitario_aquisicao,
                 valor_total_movimento=round(lote.quantidade_atual * lote.custo_unitario_aquisicao, 2),
                 operador=operador,
@@ -422,33 +455,45 @@ class StockEngineService:
         """
         Retorna as métricas executivas consolidadas do estoque para exibição nos dashboards.
         """
-        hoje = timezone.localtime(timezone.now()).date()
+        agora_local = timezone.localtime(timezone.now())
+        hoje = agora_local.date()
         em_7_dias = hoje + timedelta(days=7)
 
-        # 1. Valor Financeiro Total Imobilizado em Estoque
+        # 1. Valor Financeiro Total Imobilizado em Estoque (agregado em SQL)
         lotes_ativos = LoteInsumo.objects.filter(status=StatusLote.ATIVO, quantidade_atual__gt=Decimal("0.000"))
-        valor_total_imobilizado = sum(
-            (l.quantidade_atual * l.custo_unitario_aquisicao for l in lotes_ativos),
-            Decimal("0.00")
+        valor_total_imobilizado = (
+            lotes_ativos.aggregate(
+                total=Sum(
+                    ExpressionWrapper(
+                        F("quantidade_atual") * F("custo_unitario_aquisicao"),
+                        output_field=DecimalField(max_digits=16, decimal_places=4),
+                    )
+                )
+            )["total"]
+            or Decimal("0.00")
         )
 
-        # 2. Itens abaixo do Estoque Mínimo
-        insumos = Insumo.objects.filter(ativo=True)
-        abaixo_minimo = [ins for ins in insumos if ins.is_abaixo_estoque_minimo]
-        total_abaixo_minimo = len(abaixo_minimo)
+        # 2. Itens abaixo do Estoque Mínimo (filtrado em SQL)
+        abaixo_minimo_qs = Insumo.objects.filter(
+            ativo=True,
+            estoque_atual__lte=F("estoque_minimo"),
+        ).order_by("nome")
+        total_abaixo_minimo = abaixo_minimo_qs.count()
+        abaixo_minimo_top = list(abaixo_minimo_qs[:10])
 
         # 3. Lotes com Validade Crítica nos próximos 7 dias
-        lotes_criticos = LoteInsumo.objects.filter(
+        lotes_criticos_qs = LoteInsumo.objects.filter(
             status=StatusLote.ATIVO,
             quantidade_atual__gt=Decimal("0.000"),
             data_validade__gte=hoje,
             data_validade__lte=em_7_dias,
         ).select_related("insumo", "local_armazenamento").order_by("data_validade")
+        total_lotes_criticos = lotes_criticos_qs.count()
+        lotes_criticos_top = list(lotes_criticos_qs[:10])
 
-        # 4. Movimentações Registradas Hoje
-        inicio_hoje = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-        movimentacoes_hoje = MovimentacaoEstoque.objects.filter(data_hora__gte=inicio_hoje)
-        total_movimentacoes_hoje = movimentacoes_hoje.count()
+        # 4. Movimentações Registradas Hoje (início do dia no fuso horário local)
+        inicio_hoje = agora_local.replace(hour=0, minute=0, second=0, microsecond=0)
+        total_movimentacoes_hoje = MovimentacaoEstoque.objects.filter(data_hora__gte=inicio_hoje).count()
 
         return {
             "valor_total_imobilizado": float(valor_total_imobilizado),
@@ -463,10 +508,10 @@ class StockEngineService:
                     "minimo": float(ins.estoque_minimo),
                     "unidade": ins.unidade_base,
                 }
-                for ins in abaixo_minimo[:10]
+                for ins in abaixo_minimo_top
             ],
-            "total_lotes_criticos": lotes_criticos.count(),
-            "lotes_vencendo_7_dias": lotes_criticos.count(),
+            "total_lotes_criticos": total_lotes_criticos,
+            "lotes_vencendo_7_dias": total_lotes_criticos,
             "lotes_criticos": [
                 {
                     "id": l.pk,
@@ -478,7 +523,7 @@ class StockEngineService:
                     "unidade": l.insumo.unidade_base,
                     "local": l.local_armazenamento.nome,
                 }
-                for l in lotes_criticos[:10]
+                for l in lotes_criticos_top
             ],
             "total_movimentacoes_hoje": total_movimentacoes_hoje,
         }

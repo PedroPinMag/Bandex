@@ -1,7 +1,13 @@
 from django import forms
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
+
+from core.constants import TipoComponenteCardapio
 from core.models import Estudante, ComponenteCardapio, CardapioRefeicao, PerfilFuncionario, PontoDeEntrada
 from core.validators import validar_matricula_estrita
+
+User = get_user_model()
 
 
 class FuncionarioCreateForm(forms.ModelForm):
@@ -62,13 +68,29 @@ class FuncionarioCreateForm(forms.ModelForm):
             raise forms.ValidationError("Este nome de usuário já está cadastrado no sistema.")
         return uname
 
+    def clean_password(self):
+        password = self.cleaned_data.get("password", "")
+        validate_password(password)
+        return password
+
     def save(self, commit=True):
         username = self.cleaned_data["username"]
         password = self.cleaned_data["password"]
-        user = User.objects.create_user(username=username, password=password)
         perfil = super().save(commit=False)
-        perfil.user = user
-        if commit:
+
+        if not commit:
+            user = User(username=username, is_active=perfil.ativo)
+            user.set_password(password)
+            perfil.user = user
+            return perfil
+
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=username,
+                password=password,
+                is_active=perfil.ativo,
+            )
+            perfil.user = user
             perfil.save()
         return perfil
 
@@ -118,12 +140,31 @@ class FuncionarioUpdateForm(forms.ModelForm):
             }),
         }
 
-    def save(self, commit=True):
-        perfil = super().save(commit=commit)
+    def clean_nova_senha(self):
         nova_senha = self.cleaned_data.get("nova_senha")
         if nova_senha:
-            perfil.user.set_password(nova_senha)
-            perfil.user.save()
+            user = getattr(self.instance, "user", None)
+            validate_password(nova_senha, user=user)
+        return nova_senha
+
+    def save(self, commit=True):
+        perfil = super().save(commit=False)
+        nova_senha = self.cleaned_data.get("nova_senha")
+
+        if not commit:
+            return perfil
+
+        with transaction.atomic():
+            perfil.save()
+            user_update_fields = []
+            if perfil.user.is_active != perfil.ativo:
+                perfil.user.is_active = perfil.ativo
+                user_update_fields.append("is_active")
+            if nova_senha:
+                perfil.user.set_password(nova_senha)
+                user_update_fields.append("password")
+            if user_update_fields:
+                perfil.user.save(update_fields=user_update_fields)
         return perfil
 
 
@@ -270,3 +311,14 @@ class CardapioRefeicaoForm(forms.ModelForm):
                 "class": "w-full px-4 py-2 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white h-28",
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["acompanhamentos"].queryset = ComponenteCardapio.objects.filter(
+            tipo=TipoComponenteCardapio.ACOMPANHAMENTO,
+            ativo=True,
+        ).order_by("nome")
+        self.fields["saladas"].queryset = ComponenteCardapio.objects.filter(
+            tipo=TipoComponenteCardapio.SALADA,
+            ativo=True,
+        ).order_by("nome")

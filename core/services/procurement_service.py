@@ -299,12 +299,89 @@ class ProcurementService:
 
     @classmethod
     @transaction.atomic
-    def atualizar_estoque_fisico(cls, insumo_id: int, novo_estoque: float) -> Insumo:
+    def atualizar_estoque_fisico(
+        cls,
+        insumo_id: int,
+        novo_estoque: float,
+        operador=None,
+    ) -> Insumo:
         """
-        Atualiza o estoque atual de um insumo no banco de dados após conferência física.
+        Atualiza o estoque atual de um insumo após conferência física.
+        Quando um operador autenticado é informado, registra movimentação de ajuste
+        no livro-razão e reconcilia os lotes ativos para manter a integridade FEFO.
         """
+        try:
+            novo_dec = Decimal(str(novo_estoque))
+        except Exception:
+            raise ValueError("Valor de estoque físico inválido.")
+
+        if not novo_dec.is_finite() or novo_dec < Decimal("0.000"):
+            raise ValueError("O estoque físico deve ser um número finito maior ou igual a zero.")
+
+        novo_dec = round(novo_dec, 3)
         insumo = Insumo.objects.select_for_update().get(pk=insumo_id)
-        insumo.estoque_atual = Decimal(str(max(0.0, novo_estoque)))
+        saldo_anterior = insumo.estoque_atual
+        diferenca = novo_dec - saldo_anterior
+
+        if diferenca == Decimal("0.000"):
+            return insumo
+
+        if operador is not None:
+            from core.constants import StatusLote, TipoMovimentacaoEstoque
+            from core.models import LoteInsumo, MovimentacaoEstoque
+
+            lotes_ativos = list(
+                LoteInsumo.objects.select_for_update()
+                .filter(insumo=insumo, status=StatusLote.ATIVO)
+                .order_by("data_validade", "criado_em")
+            )
+            lote_ref = None
+
+            if diferenca < Decimal("0.000") and lotes_ativos:
+                restante = abs(diferenca)
+                for lote in lotes_ativos:
+                    if restante <= Decimal("0.000"):
+                        break
+                    abate = min(lote.quantidade_atual, restante)
+                    if abate > Decimal("0.000"):
+                        lote.quantidade_atual -= abate
+                        if lote.quantidade_atual == Decimal("0.000"):
+                            lote.status = StatusLote.ESGOTADO
+                        lote.save(update_fields=["quantidade_atual", "status", "atualizado_em"])
+                        lote_ref = lote_ref or lote
+                        restante -= abate
+            elif diferenca > Decimal("0.000") and lotes_ativos:
+                # Credita sobra no lote ativo de maior validade
+                lote_ref = lotes_ativos[-1]
+                lote_ref.quantidade_atual += diferenca
+                lote_ref.save(update_fields=["quantidade_atual", "atualizado_em"])
+
+            insumo.estoque_atual = novo_dec
+            insumo.save(update_fields=["estoque_atual", "atualizado_em"])
+
+            tipo_mov = (
+                TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_SOBRA
+                if diferenca > Decimal("0.000")
+                else TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_FALTA
+            )
+            qtd_abs = abs(diferenca)
+            MovimentacaoEstoque.objects.create(
+                insumo=insumo,
+                lote=lote_ref,
+                local_origem=lote_ref.local_armazenamento if lote_ref and diferenca < 0 else None,
+                local_destino=lote_ref.local_armazenamento if lote_ref and diferenca > 0 else None,
+                tipo=tipo_mov,
+                quantidade=qtd_abs,
+                saldo_anterior=saldo_anterior,
+                saldo_posterior=novo_dec,
+                custo_unitario_momento=insumo.custo_unitario,
+                valor_total_movimento=round(qtd_abs * insumo.custo_unitario, 2),
+                operador=operador,
+                observacao_motivo="Ajuste rápido de conferência física via Painel de Compras/Suprimentos.",
+            )
+            return insumo
+
+        insumo.estoque_atual = novo_dec
         insumo.save(update_fields=["estoque_atual", "atualizado_em"])
         return insumo
 
