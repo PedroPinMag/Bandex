@@ -1,0 +1,37 @@
+databases:
+  - name: bandex-db
+    plan: free
+    databaseName: bandex
+    user: bandex
+
+services:
+  - type: web
+    name: bandex
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz/
+    autoDeploy: true
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_USE_X_FORWARDED_PROTO
+        value: "True"
+      - key: DJANGO_SERVE_MEDIA
+        value: "True"
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: GUNICORN_THREADS
+        value: "4"
+      - key: GUNICORN_TIMEOUT
+        value: "120"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: bandex-db
+          property: connectionString
+      - key: DJANGO_SUPERUSER_USERNAME
+        sync: false
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
