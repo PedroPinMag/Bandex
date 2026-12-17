@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -74,3 +76,30 @@ class RenderDeployTestCase(TestCase):
 
         entrypoint_bytes = (base / "docker-entrypoint.sh").read_bytes()
         self.assertNotIn(b"\r\n", entrypoint_bytes, "docker-entrypoint.sh deve usar quebra de linha LF.")
+
+    def test_secret_key_render_256bit_44chars_aceita_em_producao(self):
+        env_ok = dict(
+            os.environ,
+            DJANGO_DEBUG="False",
+            DJANGO_SECRET_KEY="A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1V=",
+            RENDER="true",
+            RENDER_EXTERNAL_HOSTNAME="bandex.onrender.com",
+        )
+        res_ok = subprocess.run(
+            [sys.executable, "manage.py", "check"],
+            cwd=str(settings.BASE_DIR),
+            env=env_ok,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res_ok.returncode, 0, res_ok.stderr + res_ok.stdout)
+
+        env_curta = dict(env_ok, DJANGO_SECRET_KEY="chave-muito-curta")
+        res_curta = subprocess.run(
+            [sys.executable, "manage.py", "check"],
+            cwd=str(settings.BASE_DIR),
+            env=env_curta,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(res_curta.returncode, 0)

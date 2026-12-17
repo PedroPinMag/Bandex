@@ -33,13 +33,13 @@ SECRET_KEY = os.environ.get(
     'django-insecure-dev-only-change-in-production' if (DEBUG or TESTING) else '',
 )
 if not DEBUG and not TESTING:
-    if (
-        not SECRET_KEY
-        or SECRET_KEY.startswith('django-insecure-')
-        or len(SECRET_KEY) < 50
-    ):
+    if not SECRET_KEY or SECRET_KEY.startswith('django-insecure-'):
         raise ImproperlyConfigured(
-            "DJANGO_SECRET_KEY deve ser configurada com pelo menos 50 caracteres aleatórios em produção."
+            "DJANGO_SECRET_KEY deve ser configurada com uma chave aleatória em produção."
+        )
+    if len(SECRET_KEY) < 32:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY deve possuir pelo menos 32 caracteres aleatórios em produção."
         )
 
 _raw_allowed_hosts = os.environ.get('DJANGO_ALLOWED_HOSTS', '')
