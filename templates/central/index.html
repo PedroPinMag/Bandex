@@ -143,10 +143,10 @@
                 <div class="space-y-5">
                     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-5 border-b border-zinc-200 dark:border-slate-800">
                         <div class="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
-                            <template x-if="estudanteUnico.foto_url">
-                                <img :src="estudanteUnico.foto_url" :alt="'Foto de ' + estudanteUnico.nome_completo" class="w-24 h-24 object-cover rounded-2xl border-2 border-zinc-300 dark:border-slate-700 shadow-sm shrink-0">
+                            <template x-if="estudanteUnico.foto_url && urlSegura(estudanteUnico.foto_url)">
+                                <img :src="urlSegura(estudanteUnico.foto_url)" :alt="'Foto de ' + estudanteUnico.nome_completo" class="w-24 h-24 object-cover rounded-2xl border-2 border-zinc-300 dark:border-slate-700 shadow-sm shrink-0">
                             </template>
-                            <template x-if="!estudanteUnico.foto_url">
+                            <template x-if="!estudanteUnico.foto_url || !urlSegura(estudanteUnico.foto_url)">
                                 <div class="w-24 h-24 bg-zinc-200 dark:bg-slate-800 rounded-2xl border-2 border-zinc-300 dark:border-slate-700 flex items-center justify-center text-zinc-500 dark:text-slate-400 font-black text-xl shrink-0">
                                     S/F
                                 </div>
@@ -220,10 +220,10 @@
                         >
                             <span>💳</span> Selecionar para Recarga Rápida
                         </button>
-                        <a :href="estudanteUnico.cartao_qr_url" class="h-11 px-5 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 border border-zinc-200 dark:border-slate-700 text-zinc-800 dark:text-slate-200 text-sm font-bold rounded-xl transition-colors inline-flex items-center gap-2">
+                        <a :href="urlSegura(estudanteUnico.cartao_qr_url)" class="h-11 px-5 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 border border-zinc-200 dark:border-slate-700 text-zinc-800 dark:text-slate-200 text-sm font-bold rounded-xl transition-colors inline-flex items-center gap-2">
                             Cartão QR
                         </a>
-                        <a :href="estudanteUnico.editar_url" class="h-11 px-5 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white text-sm font-bold rounded-xl transition-colors inline-flex items-center gap-2">
+                        <a :href="urlSegura(estudanteUnico.editar_url)" class="h-11 px-5 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white text-sm font-bold rounded-xl transition-colors inline-flex items-center gap-2">
                             Editar Cadastro
                         </a>
                     </div>
@@ -311,18 +311,32 @@
                     <template x-for="est in resultadosBusca" :key="est.id">
                         <tr class="hover:bg-zinc-50 dark:hover:bg-slate-800/50 transition-all duration-200 cursor-pointer" @click="selecionarDaLista(est.matricula)">
                             <td class="py-3 px-4 align-middle">
-                                <template x-if="est.foto_url">
-                                    <img :src="est.foto_url" :alt="'Foto de ' + est.nome_completo" class="w-11 h-11 object-cover rounded-xl border border-zinc-300 dark:border-slate-700">
+                                <template x-if="est.foto_url && urlSegura(est.foto_url)">
+                                    <img :src="urlSegura(est.foto_url)" :alt="'Foto de ' + est.nome_completo" class="w-11 h-11 object-cover rounded-xl border border-zinc-300 dark:border-slate-700">
                                 </template>
-                                <template x-if="!est.foto_url">
+                                <template x-if="!est.foto_url || !urlSegura(est.foto_url)">
                                     <div class="w-11 h-11 bg-zinc-200 dark:bg-slate-800 rounded-xl flex items-center justify-center text-zinc-600 dark:text-slate-400 font-bold text-xs">
                                         S/F
                                     </div>
                                 </template>
                             </td>
-                            <td class="py-3 px-3 align-middle whitespace-nowrap font-mono font-black text-sm sm:text-base text-zinc-950 dark:text-white" x-html="destacarTrecho(est.matricula)"></td>
+                            <td class="py-3 px-3 align-middle whitespace-nowrap font-mono font-black text-sm sm:text-base text-zinc-950 dark:text-white">
+                                <template x-for="(p, idx) in partesDestacadas(est.matricula)" :key="idx">
+                                    <span>
+                                        <mark x-show="p.destaque" class="bg-emerald-100 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200 px-0.5 rounded" x-text="p.texto"></mark>
+                                        <span x-show="!p.destaque" x-text="p.texto"></span>
+                                    </span>
+                                </template>
+                            </td>
                             <td class="py-3 px-3 align-middle font-bold text-sm sm:text-base text-zinc-950 dark:text-white">
-                                <span x-html="destacarTrecho(est.nome_completo)"></span>
+                                <span>
+                                    <template x-for="(p, idx) in partesDestacadas(est.nome_completo)" :key="idx">
+                                        <span>
+                                            <mark x-show="p.destaque" class="bg-emerald-100 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200 px-0.5 rounded" x-text="p.texto"></mark>
+                                            <span x-show="!p.destaque" x-text="p.texto"></span>
+                                        </span>
+                                    </template>
+                                </span>
                                 <span class="text-xs text-zinc-500 dark:text-slate-400 block font-normal" x-text="est.pronome"></span>
                             </td>
                             <td class="py-3 px-3 align-middle text-center">
@@ -350,10 +364,10 @@
                             <td class="py-3 px-3 align-middle text-right whitespace-nowrap font-mono font-black text-sm sm:text-base text-zinc-950 dark:text-white" x-text="est.is_isento ? 'Isento' : ('R$ ' + est.saldo)"></td>
                             <td class="py-3 px-4 align-middle text-right" @click.stop>
                                 <div class="flex items-center justify-end gap-1.5 flex-nowrap">
-                                    <a :href="est.cartao_qr_url" class="h-9 px-3 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 border border-zinc-200 dark:border-slate-700 text-zinc-800 dark:text-slate-200 text-xs font-bold rounded-xl transition-colors inline-flex items-center justify-center whitespace-nowrap">
+                                    <a :href="urlSegura(est.cartao_qr_url)" class="h-9 px-3 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 border border-zinc-200 dark:border-slate-700 text-zinc-800 dark:text-slate-200 text-xs font-bold rounded-xl transition-colors inline-flex items-center justify-center whitespace-nowrap">
                                         Cartão QR
                                     </a>
-                                    <a :href="est.editar_url" class="h-9 px-3 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center justify-center whitespace-nowrap">
+                                    <a :href="urlSegura(est.editar_url)" class="h-9 px-3 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center justify-center whitespace-nowrap">
                                         Editar
                                     </a>
                                 </div>
@@ -431,16 +445,26 @@ function centralCreditos() {
                 this.buscarEstudantes(true);
             }, 140);
         },
-        destacarTrecho(texto) {
-            const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ''));
-            const safeTexto = esc(texto || '');
+        urlSegura(url) {
+            if (window.BandexUtils && typeof window.BandexUtils.sanitizeUrl === 'function') {
+                return window.BandexUtils.sanitizeUrl(url) || '#';
+            }
+            const s = String(url || '').trim();
+            return (s.startsWith('/') && !s.startsWith('//') && !s.startsWith('/\\')) ? s : '#';
+        },
+        partesDestacadas(texto) {
+            const raw = String(texto || '');
             const termo = (this.termoBusca || '').trim();
-            if (!termo) return safeTexto;
-            const safeTermo = esc(termo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            return safeTexto.replace(
-                new RegExp(`(${safeTermo})`, 'gi'),
-                '<mark class="bg-emerald-100 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200 px-0.5 rounded">$1</mark>'
-            );
+            if (!termo || !raw) {
+                return [{ texto: raw, destaque: false }];
+            }
+            const escapedTerm = termo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(`(${escapedTerm})`, 'gi');
+            const partes = raw.split(regex);
+            const termoLower = termo.toLowerCase();
+            return partes
+                .filter(p => p.length > 0)
+                .map(p => ({ texto: p, destaque: p.toLowerCase() === termoLower }));
         },
         async buscarEstudantes(forcar = false) {
             const termo = (this.termoBusca || '').trim();
@@ -514,7 +538,7 @@ function centralCreditos() {
                     this.mensagemErro = data.error || 'Erro ao efetuar recarga.';
                 }
             } catch (e) {
-                this.mensagemErro = 'Falha de conexão: ' + e.message;
+                this.mensagemErro = 'Falha de conexão ao tentar efetuar a recarga.';
             } finally {
                 this.carregando = false;
             }

@@ -87,10 +87,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const data = await response.json();
 
-            // Transmite imediatamente para a 2ª tela via BroadcastChannel (<2ms)
+            // Transmite apenas o subconjunto mínimo sanitizado para a 2ª tela (LGPD)
             channel.postMessage({
                 tipo: "LEITURA_RESULTADO",
-                payload: data,
+                payload: {
+                    evento_id: data.evento_id,
+                    acesso_liberado: Boolean(data.acesso_liberado),
+                    requer_confirmacao_operador: Boolean(data.requer_confirmacao_operador),
+                    foi_refeicao_troca: Boolean(data.foi_refeicao_troca),
+                    mensagem: data.mensagem_visor || data.mensagem || "",
+                    estudante: data.estudante ? {
+                        nome_completo: data.estudante.nome_completo || null,
+                        foto_url: data.estudante.foto_url || null,
+                    } : null,
+                    financeiro: data.financeiro ? {
+                        isento: Boolean(data.financeiro.isento),
+                        saldo_atual: data.financeiro.saldo_atual ?? null,
+                    } : null,
+                },
             });
 
             renderizarResultadoOperador(data);
@@ -125,14 +139,24 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    const _LOCAL_ESCAPE_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" };
+    const _fallbackEsc = (v) => (v === null || v === undefined ? "" : String(v).replace(/[&<>"'`]/g, (c) => _LOCAL_ESCAPE_MAP[c]));
+    const _fallbackSafeUrl = (v) => {
+        const s = String(v || "").trim();
+        if ((s.startsWith("/") && !s.startsWith("//") && !s.startsWith("/\\")) || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) {
+            return _fallbackEsc(s);
+        }
+        return "";
+    };
+
     function renderizarResultadoOperador(data) {
         if (!resultContainer) return;
 
         const liberado = data.acesso_liberado;
         const pendente = data.requer_confirmacao_operador;
 
-        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
-        const safeUrl = window.BandexUtils ? window.BandexUtils.safeUrl : (v => esc(v));
+        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : _fallbackEsc;
+        const safeUrl = window.BandexUtils ? window.BandexUtils.safeUrl : _fallbackSafeUrl;
 
         let fotoHtml = `<div class="w-24 h-24 rounded-2xl bg-zinc-100 dark:bg-slate-800 flex items-center justify-center text-zinc-400 dark:text-slate-500 text-2xl font-bold border border-zinc-200 dark:border-slate-700 shrink-0">?</div>`;
         if (data.estudante && data.estudante.foto_url) {
@@ -254,7 +278,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function adicionarAoHistorico(data) {
         if (!historyList) return;
-        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
+        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : _fallbackEsc;
         const liberado = data.acesso_liberado;
         const pendente = data.requer_confirmacao_operador;
 
@@ -292,9 +316,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnOpenMonitor = document.getElementById("btn-open-monitor");
     if (btnOpenMonitor) {
         btnOpenMonitor.addEventListener("click", () => {
+            const codigoCodificado = encodeURIComponent(pontoCodigo || "");
             window.open(
-                `/portaria/visor/${pontoCodigo}/`,
-                `BandexMonitor_${pontoCodigo}`,
+                `/portaria/visor/${codigoCodificado}/`,
+                `BandexMonitor_${codigoCodificado}`,
                 "popup,width=1280,height=720,left=1920,top=0,noopener,noreferrer"
             );
         });

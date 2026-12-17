@@ -188,26 +188,60 @@
 <script src="{% static 'js/webcam_capture.js' %}"></script>
 <script>
 function carregarFotoArquivo(input) {
-    if (input.files && input.files[0]) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
+    if (!input.files || !input.files[0]) return;
+    const file = input.files[0];
+    const tiposPermitidos = ['image/jpeg', 'image/png', 'image/webp'];
+    const maxBytes = 5 * 1024 * 1024;
+
+    if (!tiposPermitidos.includes(file.type)) {
+        alert('Formato inválido. Envie apenas imagens JPEG, PNG ou WEBP.');
+        input.value = '';
+        return;
+    }
+    if (file.size > maxBytes) {
+        alert('A imagem selecionada excede o limite máximo de 5 MB.');
+        input.value = '';
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 400;
+            canvas.height = 400;
+            const ctx = canvas.getContext('2d');
+            const minDim = Math.min(img.width, img.height);
+            const sx = (img.width - minDim) / 2;
+            const sy = (img.height - minDim) / 2;
+            ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, 400, 400);
+
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
             const preview = document.getElementById('form-photo-preview');
             const placeholder = document.getElementById('form-photo-placeholder');
             const inputBase64 = document.getElementById('id_foto_base64');
             if (preview) {
-                preview.src = e.target.result;
+                preview.src = dataUrl;
                 preview.classList.remove('hidden');
             }
             if (placeholder) placeholder.classList.add('hidden');
-            if (inputBase64) inputBase64.value = e.target.result;
+            if (inputBase64) inputBase64.value = dataUrl;
+            // Limpa o input file para evitar upload duplicado no POST
+            input.value = '';
         };
-        reader.readAsDataURL(input.files[0]);
-    }
+        img.onerror = function() {
+            alert('Não foi possível processar a imagem selecionada.');
+            input.value = '';
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
 }
 
 function estudanteFormApp() {
     return {
-        categoria: '{{ form.instance.categoria|default:"GERAL" }}',
+        categoria: '{{ form.instance.categoria|default:"GERAL"|escapejs }}',
         permiteAlmoco: {{ form.instance.permite_dois_almocos_por_janta|yesno:"true,false" }},
         permiteJanta: {{ form.instance.permite_duas_jantas_por_almoco|yesno:"true,false" }},
         get isIsento() {

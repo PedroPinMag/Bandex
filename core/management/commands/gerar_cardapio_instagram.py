@@ -1,6 +1,7 @@
 import os
 from datetime import datetime, date, timedelta
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from core.services.instagram_menu_service import InstagramMenuService
@@ -41,8 +42,10 @@ class Command(BaseCommand):
             dias_ate_segunda = 7
         proxima_segunda = hoje + timedelta(days=dias_ate_segunda)
 
-        # 1. Seeding da próxima semana (ou por padrão se solicitado ou se não houver dados)
-        if options["seed_proxima_semana"] or not options["data"] and not options["semana"]:
+        # 1. Seeding da próxima semana somente se explicitamente solicitado (restrito a dev/testes)
+        if options["seed_proxima_semana"]:
+            if not (settings.DEBUG or getattr(settings, "TESTING", False)):
+                raise CommandError("A opção --seed-proxima-semana é restrita ao ambiente de desenvolvimento/testes.")
             self.stdout.write(self.style.NOTICE(f"Gerando dados de cardápios no banco para a próxima semana a partir de {proxima_segunda.strftime('%d/%m/%Y')}..."))
             cardapios = InstagramMenuService.gerar_cardapios_semana_falsos(proxima_segunda)
             self.stdout.write(self.style.SUCCESS(f"{len(cardapios)} refeições criadas com sucesso (Almoço e Jantar para 7 dias)!"))

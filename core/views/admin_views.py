@@ -1,11 +1,13 @@
 import json
 import logging
+import re
 from datetime import datetime, date, timedelta
 from decimal import Decimal, InvalidOperation
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import Q
-from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
+from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse, StreamingHttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse_lazy
 from django.views import View
@@ -66,6 +68,20 @@ def _parse_bool(valor, default: bool = False) -> bool:
     if isinstance(valor, bool):
         return valor
     return str(valor).strip().lower() in ("1", "true", "sim", "yes", "on")
+
+
+def _parse_int_list(raw_val, campo: str):
+    if raw_val is None:
+        return []
+    if not isinstance(raw_val, list):
+        raise ValueError(f"O campo '{campo}' deve ser uma lista.")
+    resultado = []
+    for item in raw_val:
+        val_int = int(item)
+        if val_int <= 0:
+            raise ValueError(f"O campo '{campo}' contém identificador inválido.")
+        resultado.append(val_int)
+    return resultado
 
 
 class AdminDashboardLiveView(PermissaoAdminMixin, TemplateView):
@@ -269,9 +285,6 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
             "cardapio_data": cardapio_data,
             "componentes_data": componentes_json,
             "modelos_preprogramados_data": modelos_preprogramados,
-            "cardapio_data_json": json.dumps(cardapio_data),
-            "componentes_json": json.dumps(componentes_json),
-            "modelos_preprogramados_json": json.dumps(modelos_preprogramados),
         })
 
     def post(self, request, pk=None, *args, **kwargs):
@@ -305,10 +318,10 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
             prot_sec_id = data.get("proteina_secundaria_id")
             prot_sec = ComponenteCardapio.objects.filter(pk=prot_sec_id).first() if prot_sec_id else None
 
-            acomp_ids = data.get("acompanhamentos_ids", [])
-            saladas_ids = data.get("saladas_ids", [])
-            bebidas_ids = data.get("bebidas_ids", [])
-            sobremesas_ids = data.get("sobremesas_ids", [])
+            acomp_ids = _parse_int_list(data.get("acompanhamentos_ids", []), "acompanhamentos_ids")
+            saladas_ids = _parse_int_list(data.get("saladas_ids", []), "saladas_ids")
+            bebidas_ids = _parse_int_list(data.get("bebidas_ids", []), "bebidas_ids")
+            sobremesas_ids = _parse_int_list(data.get("sobremesas_ids", []), "sobremesas_ids")
 
             acompanhamentos = list(ComponenteCardapio.objects.filter(pk__in=acomp_ids))
             saladas = list(ComponenteCardapio.objects.filter(pk__in=saladas_ids))
@@ -338,9 +351,11 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
 
         except Http404:
             return JsonResponse({"error": "Um ou mais componentes culinários selecionados não foram encontrados."}, status=404)
-        except (ValidationError, ValueError, TypeError) as e:
+        except ValidationError as e:
             msg = e.message if hasattr(e, "message") else str(e)
             return JsonResponse({"error": str(msg)}, status=400)
+        except (ValueError, TypeError):
+            return JsonResponse({"error": "Dados inválidos informados para o cardápio."}, status=400)
         except Exception:
             logger.exception("Erro inesperado ao processar cadastro de cardápio.")
             return JsonResponse({"error": "Erro interno ao processar cardápio."}, status=500)
@@ -483,11 +498,15 @@ class RefeicaoPreProgramadaSalvarAPIView(PermissaoCardapiosMixin, View):
             if prot_sec_id:
                 proteina_secundaria = ComponenteCardapio.objects.filter(pk=prot_sec_id).first()
 
+            tipo_padrao = str(data.get("tipo_refeicao_padrao") or TipoRefeicao.ALMOCO).strip()
+            if tipo_padrao not in TipoRefeicao.values:
+                return JsonResponse({"error": "Turno padrão de refeição inválido."}, status=400)
+
             modelo, created = RefeicaoPreProgramada.objects.update_or_create(
                 nome=nome,
                 defaults={
                     "descricao": str(data.get("descricao", "")).strip(),
-                    "tipo_refeicao_padrao": data.get("tipo_refeicao_padrao") or TipoRefeicao.ALMOCO,
+                    "tipo_refeicao_padrao": tipo_padrao,
                     "proteina_principal": proteina_principal,
                     "proteina_secundaria": proteina_secundaria,
                     "opcao_vegana": opcao_vegana,
@@ -497,13 +516,17 @@ class RefeicaoPreProgramadaSalvarAPIView(PermissaoCardapiosMixin, View):
             )
 
             if "acompanhamentos_ids" in data:
-                modelo.acompanhamentos.set(data["acompanhamentos_ids"])
+                acomp_ids = _parse_int_list(data["acompanhamentos_ids"], "acompanhamentos_ids")
+                modelo.acompanhamentos.set(ComponenteCardapio.objects.filter(pk__in=acomp_ids))
             if "saladas_ids" in data:
-                modelo.saladas.set(data["saladas_ids"])
+                sal_ids = _parse_int_list(data["saladas_ids"], "saladas_ids")
+                modelo.saladas.set(ComponenteCardapio.objects.filter(pk__in=sal_ids))
             if "bebidas_ids" in data:
-                modelo.bebidas.set(data["bebidas_ids"])
+                beb_ids = _parse_int_list(data["bebidas_ids"], "bebidas_ids")
+                modelo.bebidas.set(ComponenteCardapio.objects.filter(pk__in=beb_ids))
             if "sobremesas_ids" in data:
-                modelo.sobremesas.set(data["sobremesas_ids"])
+                sob_ids = _parse_int_list(data["sobremesas_ids"], "sobremesas_ids")
+                modelo.sobremesas.set(ComponenteCardapio.objects.filter(pk__in=sob_ids))
 
             return JsonResponse({
                 "sucesso": True,
@@ -513,8 +536,8 @@ class RefeicaoPreProgramadaSalvarAPIView(PermissaoCardapiosMixin, View):
             })
         except Http404:
             return JsonResponse({"error": "Componente culinário informado não foi encontrado."}, status=404)
-        except (ValueError, TypeError) as e:
-            return JsonResponse({"error": str(e)}, status=400)
+        except (ValueError, TypeError):
+            return JsonResponse({"error": "Parâmetros inválidos ao salvar refeição pré-programada."}, status=400)
         except Exception:
             logger.exception("Erro ao salvar refeição pré-programada.")
             return JsonResponse({"error": "Erro interno ao salvar refeição pré-programada."}, status=500)
@@ -676,6 +699,15 @@ class ExportarSuperLogCSVView(PermissaoAdminMixin, View):
         if somente_trocas == "1":
             qs = qs.filter(foi_refeicao_troca=True)
 
+        logger.info(
+            "Auditoria CSV Super-Log exportado por usuario=%s (id=%s) matricula=%s inicio=%s fim=%s.",
+            re.sub(r"[\r\n]+", " ", request.user.username),
+            request.user.pk,
+            re.sub(r"[\r\n]+", " ", matricula),
+            data_inicio,
+            data_fim,
+        )
+
         response = StreamingHttpResponse(
             AnalyticsService.gerar_csv_super_log(qs),
             content_type="text/csv; charset=utf-8",
@@ -715,6 +747,18 @@ class FuncionarioUpdateView(PermissaoAdminMixin, UpdateView):
     form_class = FuncionarioUpdateForm
     template_name = "administracao/funcionario_form.html"
     success_url = reverse_lazy("core:admin_funcionarios")
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.user.is_authenticated and self.permissao_func(request.user):
+            obj = get_object_or_404(PerfilFuncionario.objects.select_related("user"), pk=kwargs.get("pk"))
+            if obj.user.is_superuser and not request.user.is_superuser:
+                return HttpResponseForbidden("Acesso negado: apenas superusuários podem editar outros superusuários.")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["request_user"] = self.request.user
+        return kwargs
 
     def form_valid(self, form):
         funcionario = form.save()
@@ -920,9 +964,14 @@ class InstagramCardapioZipStreamView(PermissaoCardapiosMixin, View):
 
 class InstagramCardapioSeedSemanaAPIView(PermissaoCardapiosMixin, View):
     """
-    API para gerar automaticamente dados de cardápio realistas no banco para uma semana completa.
+    API para gerar automaticamente dados de cardápio realistas no banco para uma semana completa (restrita a dev/testes).
     """
     def post(self, request, *args, **kwargs):
+        if not (settings.DEBUG or getattr(settings, "TESTING", False)):
+            return JsonResponse(
+                {"error": "Recurso de geração automática de cardápios fictícios desabilitado em produção."},
+                status=403,
+            )
         try:
             data = _parse_request_data(request)
         except (ValueError, UnicodeDecodeError):
@@ -993,7 +1042,6 @@ class MenuOptimizationView(PermissaoCardapiosMixin, TemplateView):
             "data_fim_7d_sugerida": fim_semana.isoformat(),
             "data_fim_30d_sugerida": fim_mes.isoformat(),
             "componentes_data": componentes_json,
-            "componentes_json": json.dumps(componentes_json),
             "tipos_refeicao": TipoRefeicao.choices,
         })
         return context
@@ -1073,8 +1121,8 @@ class MenuOptimizationApproveAPIView(PermissaoCardapiosMixin, View):
                 sobrescrever_existentes=sobrescrever,
             )
             return JsonResponse(resultado)
-        except (ValueError, TypeError, KeyError) as e:
-            return JsonResponse({"sucesso": False, "mensagem": f"Dados de grade inválidos: {e}"}, status=400)
+        except (ValueError, TypeError, KeyError):
+            return JsonResponse({"sucesso": False, "mensagem": "Dados inválidos para gravação da grade aprovada."}, status=400)
         except Exception:
             logger.exception("Erro ao salvar grade oficial otimizada.")
             return JsonResponse({"sucesso": False, "mensagem": "Erro interno ao salvar grade oficial."}, status=500)
@@ -1108,7 +1156,6 @@ class ProcurementDashboardView(PermissaoAdminMixin, TemplateView):
             "data_inicio_sugerida": proxima_segunda.isoformat(),
             "data_fim_sugerida": proximo_domingo.isoformat(),
             "dados_compras_data": dados_iniciais,
-            "dados_compras_json": json.dumps(dados_iniciais),
             "categorias_insumo": CategoriaInsumo.choices,
         })
         return context
@@ -1183,8 +1230,8 @@ class ProcurementUpdateStockAPIView(PermissaoAdminMixin, View):
             })
         except Insumo.DoesNotExist:
             return JsonResponse({"sucesso": False, "mensagem": "Insumo não encontrado."}, status=404)
-        except (ValueError, TypeError) as e:
-            return JsonResponse({"sucesso": False, "mensagem": str(e)}, status=400)
+        except (ValueError, TypeError):
+            return JsonResponse({"sucesso": False, "mensagem": "Parâmetros inválidos para atualização de estoque."}, status=400)
         except Exception:
             logger.exception("Erro inesperado ao atualizar estoque físico.")
             return JsonResponse({"sucesso": False, "mensagem": "Erro interno ao atualizar estoque."}, status=500)

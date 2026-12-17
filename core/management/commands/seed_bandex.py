@@ -1,7 +1,10 @@
+import os
+import secrets
 from datetime import timedelta
 from decimal import Decimal
+from django.conf import settings
 from django.contrib.auth.models import User
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from core.constants import (
@@ -31,15 +34,22 @@ class Command(BaseCommand):
     help = "Popula o banco de dados do Bandex com dados iniciais realistas, catracas, cardápios e casos de teste."
 
     def handle(self, *args, **options):
+        if not (settings.DEBUG or getattr(settings, "TESTING", False)):
+            raise CommandError("Comando restrito ao ambiente de desenvolvimento/testes.")
+
         self.stdout.write(self.style.NOTICE("Iniciando seed do sistema Bandex..."))
 
         # 0. Funcionários e Usuários de Teste (RBAC)
         self.stdout.write("- Criando Usuários e Perfis de Funcionários...")
 
+        senha_admin = os.environ.get("BANDEX_SEED_ADMIN_PASSWORD") or secrets.token_urlsafe(16)
+        senha_op = os.environ.get("BANDEX_SEED_OPERADOR_PASSWORD") or secrets.token_urlsafe(16)
+        senha_caixa = os.environ.get("BANDEX_SEED_CAIXA_PASSWORD") or secrets.token_urlsafe(16)
+
         # Admin Geral
         user_admin, created_adm = User.objects.get_or_create(username="admin", defaults={"is_staff": True, "is_superuser": True})
         if created_adm:
-            user_admin.set_password("admin123")
+            user_admin.set_password(senha_admin)
             user_admin.save()
         perfil_admin, _ = PerfilFuncionario.objects.get_or_create(
             user=user_admin,
@@ -55,7 +65,7 @@ class Command(BaseCommand):
         # Operador de Catraca (apenas Entrada no Bandejão)
         user_op, created_op = User.objects.get_or_create(username="operador")
         if created_op:
-            user_op.set_password("operador123")
+            user_op.set_password(senha_op)
             user_op.save()
         perfil_op, _ = PerfilFuncionario.objects.get_or_create(
             user=user_op,
@@ -71,7 +81,7 @@ class Command(BaseCommand):
         # Operador de Caixa (apenas Central de Créditos)
         user_caixa, created_cx = User.objects.get_or_create(username="caixa")
         if created_cx:
-            user_caixa.set_password("caixa123")
+            user_caixa.set_password(senha_caixa)
             user_caixa.save()
         perfil_caixa, _ = PerfilFuncionario.objects.get_or_create(
             user=user_caixa,
@@ -424,4 +434,4 @@ class Command(BaseCommand):
                 cardapio_snapshot=None,
             )
 
-        self.stdout.write(self.style.SUCCESS("✓ Seed do Bandex executado com sucesso! Usuários: admin/admin123, operador/operador123, caixa/caixa123."))
+        self.stdout.write(self.style.SUCCESS("✓ Seed do Bandex executado com sucesso!"))

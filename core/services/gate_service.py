@@ -2,6 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Optional, Union
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from core.constants import (
@@ -54,13 +55,13 @@ class GateAccessService:
         hoje = agora.date()
         ontem = hoje - timedelta(days=1)
 
-        # 1. Recupera o Ponto de Entrada com lock
+        # 1. Recupera o Ponto de Entrada ativo com lock
         if isinstance(ponto_identificador, PontoDeEntrada):
-            ponto = PontoDeEntrada.objects.select_for_update().get(pk=ponto_identificador.pk)
+            ponto = PontoDeEntrada.objects.select_for_update().get(pk=ponto_identificador.pk, ativo=True)
         elif isinstance(ponto_identificador, int) or (isinstance(ponto_identificador, str) and ponto_identificador.isdigit()):
-            ponto = PontoDeEntrada.objects.select_for_update().get(pk=int(ponto_identificador))
+            ponto = PontoDeEntrada.objects.select_for_update().get(pk=int(ponto_identificador), ativo=True)
         else:
-            ponto = PontoDeEntrada.objects.select_for_update().get(codigo=str(ponto_identificador))
+            ponto = PontoDeEntrada.objects.select_for_update().get(codigo=str(ponto_identificador), ativo=True)
 
         # 2. Verifica a Configuração Operacional (Turno Ativo)
         config, _ = ConfiguracaoOperacional.objects.get_or_create(pk=1)
@@ -72,7 +73,7 @@ class GateAccessService:
                 operador=operador,
                 agora=agora,
                 hoje=hoje,
-                matricula_lida=str(matricula_raw or ""),
+                matricula_lida=str(matricula_raw or "")[:30],
                 estudante=None,
                 tipo_refeicao="FECHADO",
                 liberado=False,
@@ -125,6 +126,7 @@ class GateAccessService:
                 liberado=False,
                 codigo=MotivoDecisaoAcesso.NEGADO_INELEGIVEL,
                 mensagem=f"Acesso Bloqueado: Estudante {estudante.get_status_elegibilidade_display()}{detalhe}.",
+                mensagem_visor="Acesso Bloqueado: Procure a Central de Atendimento.",
             )
 
         # 6. Avaliação de Limites de Refeição e Regras de Troca
@@ -364,11 +366,31 @@ class GateAccessService:
                 mensagem=f"Saldo Insuficiente: possui R$ {estudante.saldo:.2f}, necessário R$ {valor_a_debitar:.2f}.",
             )
 
-        # 8. Efetiva Débito se Pagante
+        # 8. Efetiva Débito Condicional Atômico se Pagante
         saldo_antes = estudante.saldo
         if valor_a_debitar > Decimal("0.00"):
-            estudante.saldo = saldo_antes - valor_a_debitar
-            estudante.save(update_fields=["saldo", "atualizado_em"])
+            linhas = Estudante.objects.filter(
+                pk=estudante.pk,
+                saldo__gte=valor_a_debitar,
+            ).update(
+                saldo=F("saldo") - valor_a_debitar,
+                atualizado_em=timezone.now(),
+            )
+            if linhas != 1:
+                estudante.refresh_from_db(fields=["saldo"])
+                return cls._registrar_resultado(
+                    ponto=ponto,
+                    operador=operador,
+                    agora=agora,
+                    hoje=hoje,
+                    matricula_lida=matricula_raw,
+                    estudante=estudante,
+                    tipo_refeicao=refeicao_ativa,
+                    liberado=False,
+                    codigo=MotivoDecisaoAcesso.NEGADO_SALDO_INSUFICIENTE,
+                    mensagem=f"Saldo Insuficiente: possui R$ {estudante.saldo:.2f}, necessário R$ {valor_a_debitar:.2f}.",
+                )
+            estudante.refresh_from_db(fields=["saldo", "atualizado_em"])
         saldo_depois = estudante.saldo
 
         # 9. Busca Cardápio do Turno (Apenas associado se acesso for liberado)
@@ -427,6 +449,7 @@ class GateAccessService:
         saldo_depois: Optional[Decimal] = None,
         cardapio: Optional[CardapioRefeicao] = None,
         requer_confirmacao_operador: bool = False,
+        mensagem_visor: Optional[str] = None,
     ) -> dict:
         """
         Grava o log imutável e transação financeira (se houver débito),
@@ -501,6 +524,7 @@ class GateAccessService:
             "codigo_decisao": codigo,
             "titulo_curto": titulo_curto,
             "mensagem": mensagem,
+            "mensagem_visor": mensagem_visor or mensagem,
             "numero_entrada_no_turno": numero_entrada_turno if liberado else 0,
             "foi_refeicao_troca": foi_troca,
             "tipo_troca": tipo_troca,

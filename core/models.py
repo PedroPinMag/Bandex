@@ -1,8 +1,11 @@
+import uuid
 from decimal import Decimal
 from typing import Optional
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 from core.constants import (
@@ -24,6 +27,38 @@ from core.constants import (
 from core.validators import validar_matricula_estrita
 
 
+def estudante_foto_upload_to(instance, filename):
+    return f"estudantes/fotos/{uuid.uuid4().hex}.jpg"
+
+
+class _ImmutableLedgerQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise ValidationError("Registros de auditoria/ledger são imutáveis e não podem ser alterados.")
+
+    def delete(self):
+        raise ValidationError("Registros de auditoria/ledger são imutáveis e não podem ser removidos.")
+
+
+class _ImmutableLedgerManager(models.Manager.from_queryset(_ImmutableLedgerQuerySet)):
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise ValidationError("Registros de auditoria/ledger são imutáveis e não podem ser atualizados em lote.")
+
+
+class ImmutableLedgerModel(models.Model):
+    objects = _ImmutableLedgerManager()
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("Registros de auditoria/ledger são imutáveis e não podem ser alterados.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Registros de auditoria/ledger são imutáveis e não podem ser removidos.")
+
+
 class PerfilFuncionario(models.Model):
     """
     Extensão do usuário para controle de permissões por módulo:
@@ -38,7 +73,7 @@ class PerfilFuncionario(models.Model):
     )
     nome_completo = models.CharField(max_length=150)
     pode_acessar_catraca = models.BooleanField(
-        default=True,
+        default=False,
         verbose_name="Acesso à Entrada do Bandejão (Catracas)",
         help_text="Permite ao funcionário operar o terminal de catracas.",
     )
@@ -94,7 +129,7 @@ class Estudante(models.Model):
         help_text="Ex: Ele/Dele, Ela/Dela, Elu/Delu",
     )
     foto = models.ImageField(
-        upload_to="estudantes/fotos/",
+        upload_to=estudante_foto_upload_to,
         null=True,
         blank=True,
         help_text="Foto capturada pela webcam ou enviada na Central de Créditos.",
@@ -122,6 +157,7 @@ class Estudante(models.Model):
         max_digits=10,
         decimal_places=2,
         default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
         help_text="Saldo financeiro disponível no cartão do estudante.",
     )
     permite_dois_almocos_por_janta = models.BooleanField(
@@ -139,6 +175,12 @@ class Estudante(models.Model):
         verbose_name = "Estudante"
         verbose_name_plural = "Estudantes"
         ordering = ["nome_completo"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(saldo__gte=Decimal("0.00")),
+                name="chk_estudante_saldo_nao_negativo",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.nome_completo} ({self.matricula}) - {self.get_categoria_display()}"
@@ -245,6 +287,7 @@ class ComponenteCardapio(models.Model):
     valor_energetico_kcal = models.DecimalField(
         max_digits=7,
         decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.00"))],
         help_text="Calorias (kcal) por porção padrão servida.",
     )
     ingredientes = models.TextField(
@@ -298,24 +341,28 @@ class Insumo(models.Model):
         max_digits=6,
         decimal_places=3,
         default=Decimal("1.000"),
+        validators=[MinValueValidator(Decimal("0.010"))],
         help_text="FCoc = Peso Cozido / Peso Cru (rendimento no preparo térmico).",
     )
     custo_unitario = models.DecimalField(
         max_digits=10,
         decimal_places=4,
         default=Decimal("0.0000"),
+        validators=[MinValueValidator(Decimal("0.0000"))],
         help_text="Custo unitário do insumo em R$ por unidade base.",
     )
     estoque_atual = models.DecimalField(
         max_digits=12,
         decimal_places=3,
         default=Decimal("0.000"),
+        validators=[MinValueValidator(Decimal("0.000"))],
         help_text="Estoque físico disponível no almoxarifado/câmaras.",
     )
     estoque_minimo = models.DecimalField(
         max_digits=12,
         decimal_places=3,
         default=Decimal("0.000"),
+        validators=[MinValueValidator(Decimal("0.000"))],
         help_text="Estoque de segurança mínimo.",
     )
     lead_time_dias = models.PositiveSmallIntegerField(
@@ -330,6 +377,18 @@ class Insumo(models.Model):
         verbose_name = "Insumo de Almoxarifado"
         verbose_name_plural = "Insumos de Almoxarifado"
         ordering = ["categoria", "nome"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(fator_correcao__gte=Decimal("1.000"))
+                    & Q(fator_coccao__gte=Decimal("0.010"))
+                    & Q(custo_unitario__gte=Decimal("0.0000"))
+                    & Q(estoque_atual__gte=Decimal("0.000"))
+                    & Q(estoque_minimo__gte=Decimal("0.000"))
+                ),
+                name="chk_insumo_valores_validos",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.nome} ({self.codigo_sku}) - {self.estoque_atual} {self.unidade_base}"
@@ -365,11 +424,13 @@ class ComponenteIngrediente(models.Model):
     quantidade_liquida_porcao = models.DecimalField(
         max_digits=9,
         decimal_places=4,
+        validators=[MinValueValidator(Decimal("0.0001"))],
         help_text="Quantidade líquida (pronta para uso) por porção na unidade_base do insumo (kg, L ou un).",
     )
     quantidade_bruta_porcao = models.DecimalField(
         max_digits=9,
         decimal_places=4,
+        validators=[MinValueValidator(Decimal("0.0001"))],
         help_text="Quantidade bruta requerida = Qtd Líquida * FC.",
     )
     descricao_original = models.CharField(
@@ -805,7 +866,8 @@ class RefeicaoPreProgramada(models.Model):
         }
 
 
-class LogAcessoBandejao(models.Model):
+class LogAcessoBandejao(ImmutableLedgerModel):
+    objects = _ImmutableLedgerManager()
     data_hora = models.DateTimeField(default=timezone.now, db_index=True)
     data_referencia = models.DateField(db_index=True)
     matricula_lida = models.CharField(max_length=30, db_index=True)
@@ -853,6 +915,7 @@ class LogAcessoBandejao(models.Model):
         max_digits=10,
         decimal_places=2,
         default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00"))],
     )
     saldo_anterior_snapshot = models.DecimalField(
         max_digits=10,
@@ -906,7 +969,8 @@ class LogAcessoBandejao(models.Model):
         return f"[{self.data_hora:%d/%m/%Y %H:%M:%S}] {self.matricula_lida} - {status} ({self.codigo_decisao})"
 
 
-class TransacaoFinanceira(models.Model):
+class TransacaoFinanceira(ImmutableLedgerModel):
+    objects = _ImmutableLedgerManager()
     estudante = models.ForeignKey(
         Estudante,
         on_delete=models.PROTECT,
@@ -941,6 +1005,17 @@ class TransacaoFinanceira(models.Model):
         verbose_name = "Transação Financeira"
         verbose_name_plural = "Transações Financeiras"
         ordering = ["-criado_em"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["codigo_documento"],
+                condition=Q(tipo=TipoTransacao.RECARGA) & ~Q(codigo_documento=""),
+                name="uniq_recarga_codigo_documento",
+            ),
+            models.CheckConstraint(
+                condition=Q(valor__gt=Decimal("0.00")),
+                name="chk_transacao_valor_positivo",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.get_tipo_display()}: R$ {self.valor} para {self.estudante.matricula} em {self.criado_em:%d/%m/%Y %H:%M}"
@@ -1040,6 +1115,16 @@ class LoteInsumo(models.Model):
         indexes = [
             models.Index(fields=["insumo", "status", "data_validade"], name="idx_lote_fefo"),
         ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(quantidade_inicial__gt=Decimal("0.000"))
+                    & Q(quantidade_atual__gte=Decimal("0.000"))
+                    & Q(custo_unitario_aquisicao__gte=Decimal("0.0000"))
+                ),
+                name="chk_lote_valores_validos",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"Lote {self.numero_lote} - {self.insumo.nome} (Val: {self.data_validade:%d/%m/%Y}) - {self.quantidade_atual} {self.insumo.unidade_base}"
@@ -1106,16 +1191,33 @@ class ItemRequisicaoProducao(models.Model):
     class Meta:
         verbose_name = "Item de Requisição de Produção"
         verbose_name_plural = "Itens de Requisição de Produção"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["requisicao", "insumo"],
+                name="uniq_item_requisicao_insumo",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(quantidade_teorica_calculada__gte=Decimal("0.000"))
+                    & (
+                        Q(quantidade_efetivamente_entregue__isnull=True)
+                        | Q(quantidade_efetivamente_entregue__gte=Decimal("0.000"))
+                    )
+                ),
+                name="chk_item_req_quantidades_nao_negativas",
+            ),
+        ]
 
     def __str__(self) -> str:
         return f"{self.insumo.nome}: {self.quantidade_teorica_calculada} {self.insumo.unidade_base}"
 
 
-class MovimentacaoEstoque(models.Model):
+class MovimentacaoEstoque(ImmutableLedgerModel):
     """
     Ledger Contábil e Histórico Imutável de Movimentações de Estoque (Stock Ledger).
     Toda entrada, saída, avaria, descarte ou ajuste gera uma linha auditada aqui.
     """
+    objects = _ImmutableLedgerManager()
     data_hora = models.DateTimeField(default=timezone.now, db_index=True)
     insumo = models.ForeignKey(Insumo, on_delete=models.PROTECT, related_name="movimentacoes")
     lote = models.ForeignKey(
@@ -1148,6 +1250,16 @@ class MovimentacaoEstoque(models.Model):
         indexes = [
             models.Index(fields=["insumo", "-data_hora"], name="idx_mov_insumo_data"),
             models.Index(fields=["tipo", "-data_hora"], name="idx_mov_tipo_data"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(quantidade__gt=Decimal("0.000"))
+                    & Q(custo_unitario_momento__gte=Decimal("0.0000"))
+                    & Q(valor_total_movimento__gte=Decimal("0.00"))
+                ),
+                name="chk_mov_estoque_valores_validos",
+            )
         ]
 
     def __str__(self) -> str:
@@ -1195,6 +1307,13 @@ class InventarioEstoque(models.Model):
         verbose_name = "Inventário de Estoque"
         verbose_name_plural = "Inventários de Estoque"
         ordering = ["-data_abertura"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["local"],
+                condition=Q(status=StatusInventario.ABERTO),
+                name="uniq_inventario_aberto_por_local",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"Inventário {self.codigo} - {self.local.nome} ({self.get_status_display()})"
@@ -1212,13 +1331,25 @@ class ItemInventario(models.Model):
     insumo = models.ForeignKey(Insumo, on_delete=models.PROTECT)
     lote = models.ForeignKey(LoteInsumo, on_delete=models.SET_NULL, null=True, blank=True)
     saldo_sistema_congelado = models.DecimalField(max_digits=12, decimal_places=3)
-    saldo_fisico_contado = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
+    saldo_fisico_contado = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.000"))],
+    )
     diferenca = models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)
     custo_unitario_momento = models.DecimalField(max_digits=10, decimal_places=4)
 
     class Meta:
         verbose_name = "Item de Inventário"
         verbose_name_plural = "Itens de Inventário"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["inventario", "insumo", "lote"],
+                name="uniq_item_inventario_lote",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.insumo.nome} (Sistema: {self.saldo_sistema_congelado} | Contado: {self.saldo_fisico_contado})"

@@ -227,9 +227,9 @@ class MenuKcalTestCase(TestCase):
         self.client.force_login(self.admin)
         resp = self.client.get(reverse("core:admin_cardapio_novo"))
         self.assertEqual(resp.status_code, 200)
-        cardapio_data = json.loads(resp.context["cardapio_data_json"])
+        cardapio_data = resp.context["cardapio_data"]
         self.assertEqual(cardapio_data["data_refeicao"], "")
-        self.assertIn("modelos_preprogramados_json", resp.context)
+        self.assertIn("modelos_preprogramados_data", resp.context)
 
     def test_cardapio_cadastrar_rejeita_data_vazia(self):
         """

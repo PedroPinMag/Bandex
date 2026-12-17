@@ -170,8 +170,18 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) {}
     }
 
+    const _LOCAL_ESCAPE_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" };
+    const _fallbackEsc = (v) => (v === null || v === undefined ? "" : String(v).replace(/[&<>"'`]/g, (c) => _LOCAL_ESCAPE_MAP[c]));
+    const _fallbackSafeUrl = (v) => {
+        const s = String(v || "").trim();
+        if ((s.startsWith("/") && !s.startsWith("//") && !s.startsWith("/\\")) || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) {
+            return _fallbackEsc(s);
+        }
+        return "";
+    };
+
     function renderizarResultadoEstudante(data) {
-        if (!idleScreen || !activeScreen) return;
+        if (!idleScreen || !activeScreen || !data || typeof data !== "object") return;
 
         if (resetTimer) {
             clearTimeout(resetTimer);
@@ -195,8 +205,8 @@ document.addEventListener("DOMContentLoaded", () => {
             titulo = "ACESSO BLOQUEADO";
         }
 
-        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
-        const safeUrl = window.BandexUtils ? window.BandexUtils.safeUrl : (v => esc(v));
+        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : _fallbackEsc;
+        const safeUrl = window.BandexUtils ? window.BandexUtils.safeUrl : _fallbackSafeUrl;
 
         let fotoHtml = `<div class="w-56 h-56 rounded-3xl bg-black/20 flex items-center justify-center text-white/50 text-7xl font-bold shadow-2xl border-4 border-white/30">?</div>`;
         if (data.estudante && data.estudante.foto_url) {
@@ -207,7 +217,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const alunoNome = esc(data.estudante && data.estudante.nome_completo ? data.estudante.nome_completo : "ESTUDANTE NÃO IDENTIFICADO");
-        const mensagem = esc(data.mensagem || "");
+        const mensagem = esc(data.mensagem_visor || data.mensagem || "");
         let subInfo = "";
 
         if (pendente) {
@@ -229,7 +239,7 @@ document.addEventListener("DOMContentLoaded", () => {
         let saldoInfo = "";
         if (data.financeiro) {
             if (data.financeiro.isento) {
-                saldoInfo = `<p class="text-3xl font-black ${pendente ? 'text-zinc-900' : 'text-white/95'}">CATEGORIA: BOLSISTA / ALOJADO (ISENTO)</p>`;
+                saldoInfo = `<p class="text-3xl font-black ${pendente ? 'text-zinc-900' : 'text-white/95'}">BENEFÍCIO: ISENTO</p>`;
             } else if (data.financeiro.saldo_atual !== undefined && data.financeiro.saldo_atual !== null) {
                 saldoInfo = `<p class="text-4xl font-black ${pendente ? 'text-zinc-950' : 'text-white'}">SALDO ATUAL: R$ ${esc(data.financeiro.saldo_atual)}</p>`;
             }

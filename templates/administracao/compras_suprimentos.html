@@ -369,7 +369,8 @@
     }
 
     function renderizarPainelCompras(dados) {
-        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
+        const _escMap = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" };
+        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => (v == null ? "" : String(v).replace(/[&<>"'`]/g, ch => _escMap[ch])));
         const totais = dados.totais || {};
         document.getElementById("kpiRefeicoes").textContent = totais.total_refeicoes_planejadas || 0;
         document.getElementById("kpiComensais").textContent = Number(totais.total_comensais_previstos || 0).toLocaleString("pt-BR");
@@ -411,7 +412,8 @@
 
     function filtrarTabelaInsumos() {
         if (!DADOS_COMPRAS || !DADOS_COMPRAS.itens) return;
-        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
+        const _escMap = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" };
+        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => (v == null ? "" : String(v).replace(/[&<>"'`]/g, ch => _escMap[ch])));
 
         const busca = (document.getElementById("filtroBuscaInsumo").value || "").toLowerCase().trim();
         const catFiltro = document.getElementById("filtroCategoria").value;

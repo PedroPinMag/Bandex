@@ -229,7 +229,8 @@ class AnalyticsService:
 
         def _safe_csv(val) -> str:
             text = "" if val is None else str(val)
-            if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+            stripped = text.lstrip(" \t\r\n")
+            if (stripped and stripped[0] in ("=", "+", "-", "@", "|")) or (text and text[0] in ("\t", "\r", "\n")):
                 return f"'{text}"
             return text
 
@@ -264,7 +265,7 @@ class AnalyticsService:
                 f"'{log.matricula_lida}'",  # Força Excel a tratar como string pura com zeros à esquerda
                 _safe_csv(log.nome_estudante_snapshot),
                 _safe_csv(log.categoria_estudante_snapshot),
-                log.tipo_refeicao,
+                _safe_csv(log.tipo_refeicao),
                 "SIM" if log.acesso_liberado else "NAO",
                 log.numero_entrada_no_turno,
                 "SIM" if log.foi_refeicao_troca else "NAO",

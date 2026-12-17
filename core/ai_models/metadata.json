@@ -23,5 +23,9 @@
         "mape": 25.57,
         "wape": 14.08
     },
-    "caminho_artefato": "core/ai_models/demand_forecaster_v1.joblib"
+    "formato": "lightgbm_text_v1",
+    "modelo_p50_arquivo": "demand_forecaster_p50.txt",
+    "modelo_p85_arquivo": "demand_forecaster_p85.txt",
+    "sha256_p50": "0b2b2f45c9ad3edc6225d2be8636a7b374e3c4cc50d746d42cf49b513c788251",
+    "sha256_p85": "dc50e1c817211d0de6d58b2afea3c35f8ee2d8a68c9db449fae497bbf1276493"
 }

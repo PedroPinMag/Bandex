@@ -195,15 +195,18 @@
         </div>
     </form>
 </div>
+{% endblock %}
 
+{% block extra_scripts %}
 <script>
 function entradaNFForm() {
+    const localPadrao = '{{ locais.0.pk|default:1|escapejs }}';
     return {
         itens: [
             {
                 insumo_id: '',
                 lote: '',
-                local_id: '{{ locais.0.pk|default:1 }}',
+                local_id: localPadrao,
                 quantidade: 1.0,
                 custo: 0.0,
                 validade: '',
@@ -213,7 +216,7 @@ function entradaNFForm() {
             this.itens.push({
                 insumo_id: '',
                 lote: '',
-                local_id: '{{ locais.0.pk|default:1 }}',
+                local_id: localPadrao,
                 quantidade: 1.0,
                 custo: 0.0,
                 validade: '',

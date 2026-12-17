@@ -1,9 +1,13 @@
+import hashlib
+import hmac
+import json
 import logging
 import os
+import threading
 from datetime import date
 from typing import Any, Dict, Optional
 
-import joblib
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from django.conf import settings
@@ -46,8 +50,19 @@ FALLBACK_MEDIA_TURNO = {
 }
 
 MODELOS_DIR = os.path.join(settings.BASE_DIR, "core", "ai_models")
-MODEL_PATH = os.path.join(MODELOS_DIR, "demand_forecaster_v1.joblib")
+MODEL_P50_PATH = os.path.join(MODELOS_DIR, "demand_forecaster_p50.txt")
+MODEL_P85_PATH = os.path.join(MODELOS_DIR, "demand_forecaster_p85.txt")
 METADATA_PATH = os.path.join(MODELOS_DIR, "metadata.json")
+
+_MODELO_LOCK = threading.Lock()
+
+
+def _calcular_sha256_arquivo(caminho: str) -> str:
+    h = hashlib.sha256()
+    with open(caminho, "rb") as f:
+        for bloco in iter(lambda: f.read(65536), b""):
+            h.update(bloco)
+    return h.hexdigest()
 
 
 class DemandForecastingService:
@@ -142,17 +157,47 @@ class DemandForecastingService:
     @classmethod
     def carregar_modelo(cls):
         """
-        Carrega os modelos P50 e P85 treinados em memória (singleton em runtime).
+        Carrega os boosters LightGBM P50 e P85 a partir de formato texto nativo (sem pickle/joblib),
+        verificando previamente os hashes SHA-256 registrados em metadata.json.
         """
         if cls._modelo_carregado is not None:
             return cls._modelo_carregado
 
-        if os.path.exists(MODEL_PATH):
+        with _MODELO_LOCK:
+            if cls._modelo_carregado is not None:
+                return cls._modelo_carregado
+
+            if not (os.path.exists(MODEL_P50_PATH) and os.path.exists(MODEL_P85_PATH) and os.path.exists(METADATA_PATH)):
+                return None
+
             try:
-                cls._modelo_carregado = joblib.load(MODEL_PATH)
+                with open(METADATA_PATH, "r", encoding="utf-8") as f:
+                    metadata = json.load(f)
+
+                hash_p50_esperado = str(metadata.get("sha256_p50") or "").strip().lower()
+                hash_p85_esperado = str(metadata.get("sha256_p85") or "").strip().lower()
+                if not hash_p50_esperado or not hash_p85_esperado:
+                    logger.error("Manifesto de integridade de modelo ML ausente em %s.", METADATA_PATH)
+                    return None
+
+                hash_p50_real = _calcular_sha256_arquivo(MODEL_P50_PATH)
+                hash_p85_real = _calcular_sha256_arquivo(MODEL_P85_PATH)
+                if not (
+                    hmac.compare_digest(hash_p50_real, hash_p50_esperado)
+                    and hmac.compare_digest(hash_p85_real, hash_p85_esperado)
+                ):
+                    logger.error("Falha na verificação de integridade SHA-256 dos arquivos de modelo ML.")
+                    return None
+
+                cls._modelo_carregado = {
+                    "model_p50": lgb.Booster(model_file=MODEL_P50_PATH),
+                    "model_p85": lgb.Booster(model_file=MODEL_P85_PATH),
+                    "feature_names": metadata.get("features") or [],
+                    "versao": metadata.get("modelo_versao", "1.0.0"),
+                }
                 return cls._modelo_carregado
             except Exception:
-                logger.exception("Falha ao carregar modelo preditivo em %s", MODEL_PATH)
+                logger.exception("Falha ao carregar boosters LightGBM em %s", MODELOS_DIR)
         return None
 
     @classmethod
@@ -186,9 +231,11 @@ class DemandForecastingService:
             try:
                 m_p50 = modelo["model_p50"]
                 m_p85 = modelo["model_p85"]
+                feature_names = modelo.get("feature_names") or list(df_features.columns)
+                df_ord = df_features[feature_names]
 
-                pred_50 = int(round(m_p50.predict(df_features)[0]))
-                pred_85 = int(round(m_p85.predict(df_features)[0]))
+                pred_50 = int(round(float(m_p50.predict(df_ord)[0])))
+                pred_85 = int(round(float(m_p85.predict(df_ord)[0])))
 
                 # Garantir limites físicos e monotonicidade P85 >= P50
                 pred_50 = max(20, pred_50)

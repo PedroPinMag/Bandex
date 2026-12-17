@@ -5,6 +5,7 @@ from django.db import transaction
 
 from core.constants import TipoComponenteCardapio
 from core.models import Estudante, ComponenteCardapio, CardapioRefeicao, PerfilFuncionario, PontoDeEntrada
+from core.services.credit_service import CreditService, MAX_WEBCAM_IMAGE_BYTES
 from core.validators import validar_matricula_estrita
 
 User = get_user_model()
@@ -16,6 +17,7 @@ class FuncionarioCreateForm(forms.ModelForm):
         widget=forms.TextInput(attrs={
             "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white font-mono",
             "placeholder": "Ex: operador1, maria.caixa",
+            "autocomplete": "off",
         }),
     )
     password = forms.CharField(
@@ -23,6 +25,7 @@ class FuncionarioCreateForm(forms.ModelForm):
         widget=forms.PasswordInput(attrs={
             "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
             "placeholder": "Defina a senha do funcionário",
+            "autocomplete": "new-password",
         }),
     )
 
@@ -64,13 +67,16 @@ class FuncionarioCreateForm(forms.ModelForm):
 
     def clean_username(self):
         uname = self.cleaned_data.get("username", "").strip()
-        if User.objects.filter(username=uname).exists():
+        if not uname:
+            raise forms.ValidationError("O nome de usuário não pode ser vazio.")
+        if User.objects.filter(username__iexact=uname).exists():
             raise forms.ValidationError("Este nome de usuário já está cadastrado no sistema.")
         return uname
 
     def clean_password(self):
         password = self.cleaned_data.get("password", "")
-        validate_password(password)
+        uname = self.cleaned_data.get("username", "")
+        validate_password(password, user=User(username=uname) if uname else None)
         return password
 
     def save(self, commit=True):
@@ -102,8 +108,13 @@ class FuncionarioUpdateForm(forms.ModelForm):
         widget=forms.PasswordInput(attrs={
             "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
             "placeholder": "Nova senha (opcional)",
+            "autocomplete": "new-password",
         }),
     )
+
+    def __init__(self, *args, request_user=None, **kwargs):
+        self.request_user = request_user
+        super().__init__(*args, **kwargs)
 
     class Meta:
         model = PerfilFuncionario
@@ -147,6 +158,20 @@ class FuncionarioUpdateForm(forms.ModelForm):
             validate_password(nova_senha, user=user)
         return nova_senha
 
+    def clean(self):
+        cleaned = super().clean()
+        alvo_user = getattr(self.instance, "user", None)
+        if alvo_user and alvo_user.is_superuser:
+            if not (self.request_user and self.request_user.is_superuser):
+                raise forms.ValidationError("Apenas superusuários podem alterar o cadastro ou a senha de um superusuário.")
+
+        if self.request_user and alvo_user and alvo_user.pk == self.request_user.pk:
+            if cleaned.get("ativo") is False:
+                raise forms.ValidationError("Você não pode desativar sua própria conta.")
+            if cleaned.get("pode_acessar_admin") is False and not self.request_user.is_superuser:
+                raise forms.ValidationError("Você não pode remover sua própria permissão administrativa.")
+        return cleaned
+
     def save(self, commit=True):
         perfil = super().save(commit=False)
         nova_senha = self.cleaned_data.get("nova_senha")
@@ -188,7 +213,7 @@ class PontoDeEntradaForm(forms.ModelForm):
 
 
 class EstudanteForm(forms.ModelForm):
-    foto_base64 = forms.CharField(required=False, widget=forms.HiddenInput())
+    foto_base64 = forms.CharField(required=False, max_length=7_500_000, widget=forms.HiddenInput())
 
     class Meta:
         model = Estudante
@@ -240,6 +265,17 @@ class EstudanteForm(forms.ModelForm):
         mat = self.cleaned_data.get("matricula", "")
         validar_matricula_estrita(mat)
         return mat
+
+    def clean_foto(self):
+        foto = self.cleaned_data.get("foto")
+        if not foto or not hasattr(foto, "read"):
+            return foto
+        if getattr(foto, "size", 0) > MAX_WEBCAM_IMAGE_BYTES:
+            raise forms.ValidationError("A foto enviada excede o limite máximo permitido (5 MB).")
+        dados = foto.read()
+        if not dados:
+            return None
+        return CreditService.sanitizar_imagem_bytes(dados, max_bytes=MAX_WEBCAM_IMAGE_BYTES)
 
 
 class ComponenteCardapioForm(forms.ModelForm):

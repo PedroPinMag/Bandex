@@ -1,8 +1,9 @@
 import io
 import logging
+import math
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from xml.sax.saxutils import escape as xml_escape
 
 import openpyxl
@@ -38,9 +39,16 @@ logger = logging.getLogger(__name__)
 
 def _safe_excel_text(value: Any) -> str:
     text = "" if value is None else str(value)
-    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+    stripped = text.lstrip(" \t\r\n")
+    if (stripped and stripped[0] in ("=", "+", "-", "@", "|")) or (text and text[0] in ("\t", "\r", "\n")):
         return f"'{text}"
     return text
+
+
+def _set_safe_text_cell(ws, row: int, column: int, value: Any):
+    cell = ws.cell(row=row, column=column, value=_safe_excel_text(value))
+    cell.data_type = "s"
+    return cell
 
 
 class ProcurementService:
@@ -68,9 +76,23 @@ class ProcurementService:
         """
         Calcula a explosão de Ficha Técnica (BOM) para todas as refeições no período informado.
         """
+        if data_fim < data_inicio:
+            raise ValueError("A data final deve ser maior ou igual à data inicial.")
+        if (data_fim - data_inicio).days > 90:
+            raise ValueError("O período máximo permitido para cálculo de compras é de 90 dias.")
+
         conferencia_estoque = conferencia_estoque or {}
         margem_seguranca = float(margem_seguranca)
         split_proteina_animal = float(split_proteina_animal)
+
+        if not math.isfinite(margem_seguranca) or not (0.0 <= margem_seguranca <= 1.0):
+            raise ValueError("A margem de segurança deve ser um número finito entre 0% e 100%.")
+        if not math.isfinite(split_proteina_animal) or not (0.0 <= split_proteina_animal <= 1.0):
+            raise ValueError("A proporção de proteína animal deve estar entre 0% e 100%.")
+        for k, v in conferencia_estoque.items():
+            fv = float(v)
+            if not math.isfinite(fv) or fv < 0.0:
+                raise ValueError("Os valores de conferência de estoque devem ser finitos e não negativos.")
 
         # Busca todos os cardápios cadastrados no período com pré-carregamento eficiente das FTPs
         cardapios = list(
@@ -326,16 +348,37 @@ class ProcurementService:
         if diferenca == Decimal("0.000"):
             return insumo
 
-        if operador is not None:
-            from core.constants import StatusLote, TipoMovimentacaoEstoque
-            from core.models import LoteInsumo, MovimentacaoEstoque
+        from core.constants import StatusInventario, StatusLote, TipoMovimentacaoEstoque
+        from core.models import InventarioEstoque, LoteInsumo, MovimentacaoEstoque
+        from core.services.stock_engine_service import InventarioBloqueadoError
 
+        locais_ids = list(
+            LoteInsumo.objects.filter(insumo=insumo, status=StatusLote.ATIVO)
+            .values_list("local_armazenamento_id", flat=True)
+            .distinct()
+        )
+        if locais_ids and InventarioEstoque.objects.filter(
+            local_id__in=locais_ids,
+            status=StatusInventario.ABERTO,
+        ).exists():
+            raise InventarioBloqueadoError(
+                "Operação bloqueada: existe um inventário aberto em andamento para o almoxarifado deste insumo."
+            )
+
+        if operador is not None:
+            hoje = timezone.localtime(timezone.now()).date()
             lotes_ativos = list(
                 LoteInsumo.objects.select_for_update()
-                .filter(insumo=insumo, status=StatusLote.ATIVO)
+                .filter(
+                    insumo=insumo,
+                    status=StatusLote.ATIVO,
+                    data_validade__gte=hoje,
+                )
                 .order_by("data_validade", "criado_em")
             )
-            lote_ref = None
+
+            movimentos_registrados = []
+            saldo_corrente = saldo_anterior
 
             if diferenca < Decimal("0.000") and lotes_ativos:
                 restante = abs(diferenca)
@@ -348,37 +391,86 @@ class ProcurementService:
                         if lote.quantidade_atual == Decimal("0.000"):
                             lote.status = StatusLote.ESGOTADO
                         lote.save(update_fields=["quantidade_atual", "status", "atualizado_em"])
-                        lote_ref = lote_ref or lote
+
+                        saldo_pos_lote = max(Decimal("0.000"), saldo_corrente - abate)
+                        movimentos_registrados.append(
+                            MovimentacaoEstoque(
+                                insumo=insumo,
+                                lote=lote,
+                                local_origem=lote.local_armazenamento,
+                                tipo=TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_FALTA,
+                                quantidade=abate,
+                                saldo_anterior=saldo_corrente,
+                                saldo_posterior=saldo_pos_lote,
+                                custo_unitario_momento=lote.custo_unitario_aquisicao,
+                                valor_total_movimento=round(abate * lote.custo_unitario_aquisicao, 2),
+                                operador=operador,
+                                observacao_motivo="Ajuste rápido de conferência física via Painel de Compras/Suprimentos.",
+                            )
+                        )
+                        saldo_corrente = saldo_pos_lote
                         restante -= abate
+
+                if restante > Decimal("0.000"):
+                    movimentos_registrados.append(
+                        MovimentacaoEstoque(
+                            insumo=insumo,
+                            lote=None,
+                            tipo=TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_FALTA,
+                            quantidade=restante,
+                            saldo_anterior=saldo_corrente,
+                            saldo_posterior=novo_dec,
+                            custo_unitario_momento=insumo.custo_unitario,
+                            valor_total_movimento=round(restante * insumo.custo_unitario, 2),
+                            operador=operador,
+                            observacao_motivo="Ajuste complementar sem lote ativo correspondente.",
+                        )
+                    )
             elif diferenca > Decimal("0.000") and lotes_ativos:
-                # Credita sobra no lote ativo de maior validade
                 lote_ref = lotes_ativos[-1]
                 lote_ref.quantidade_atual += diferenca
                 lote_ref.save(update_fields=["quantidade_atual", "atualizado_em"])
+                movimentos_registrados.append(
+                    MovimentacaoEstoque(
+                        insumo=insumo,
+                        lote=lote_ref,
+                        local_destino=lote_ref.local_armazenamento,
+                        tipo=TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_SOBRA,
+                        quantidade=diferenca,
+                        saldo_anterior=saldo_anterior,
+                        saldo_posterior=novo_dec,
+                        custo_unitario_momento=insumo.custo_unitario,
+                        valor_total_movimento=round(diferenca * insumo.custo_unitario, 2),
+                        operador=operador,
+                        observacao_motivo="Ajuste rápido de conferência física via Painel de Compras/Suprimentos.",
+                    )
+                )
+            else:
+                tipo_mov = (
+                    TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_SOBRA
+                    if diferenca > Decimal("0.000")
+                    else TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_FALTA
+                )
+                qtd_abs = abs(diferenca)
+                movimentos_registrados.append(
+                    MovimentacaoEstoque(
+                        insumo=insumo,
+                        lote=None,
+                        tipo=tipo_mov,
+                        quantidade=qtd_abs,
+                        saldo_anterior=saldo_anterior,
+                        saldo_posterior=novo_dec,
+                        custo_unitario_momento=insumo.custo_unitario,
+                        valor_total_movimento=round(qtd_abs * insumo.custo_unitario, 2),
+                        operador=operador,
+                        observacao_motivo="Ajuste rápido de conferência física via Painel de Compras/Suprimentos.",
+                    )
+                )
 
             insumo.estoque_atual = novo_dec
             insumo.save(update_fields=["estoque_atual", "atualizado_em"])
-
-            tipo_mov = (
-                TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_SOBRA
-                if diferenca > Decimal("0.000")
-                else TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_FALTA
-            )
-            qtd_abs = abs(diferenca)
-            MovimentacaoEstoque.objects.create(
-                insumo=insumo,
-                lote=lote_ref,
-                local_origem=lote_ref.local_armazenamento if lote_ref and diferenca < 0 else None,
-                local_destino=lote_ref.local_armazenamento if lote_ref and diferenca > 0 else None,
-                tipo=tipo_mov,
-                quantidade=qtd_abs,
-                saldo_anterior=saldo_anterior,
-                saldo_posterior=novo_dec,
-                custo_unitario_momento=insumo.custo_unitario,
-                valor_total_movimento=round(qtd_abs * insumo.custo_unitario, 2),
-                operador=operador,
-                observacao_motivo="Ajuste rápido de conferência física via Painel de Compras/Suprimentos.",
-            )
+            for mov in movimentos_registrados:
+                mov.save()
             return insumo
 
         insumo.estoque_atual = novo_dec
@@ -462,10 +554,10 @@ class ProcurementService:
         itens_ordenados = sorted(dados_compras["itens"], key=lambda x: (x["categoria_display"], x["nome"]))
 
         for item in itens_ordenados:
-            ws_ordem.cell(row=row_num, column=1, value=_safe_excel_text(item["codigo_sku"])).alignment = align_center
-            ws_ordem.cell(row=row_num, column=2, value=_safe_excel_text(item["categoria_display"])).alignment = align_left
-            ws_ordem.cell(row=row_num, column=3, value=_safe_excel_text(item["nome"])).alignment = align_left
-            ws_ordem.cell(row=row_num, column=4, value=_safe_excel_text(item["unidade_base"])).alignment = align_center
+            _set_safe_text_cell(ws_ordem, row_num, 1, item["codigo_sku"]).alignment = align_center
+            _set_safe_text_cell(ws_ordem, row_num, 2, item["categoria_display"]).alignment = align_left
+            _set_safe_text_cell(ws_ordem, row_num, 3, item["nome"]).alignment = align_left
+            _set_safe_text_cell(ws_ordem, row_num, 4, item["unidade_base"]).alignment = align_center
 
             c_fc = ws_ordem.cell(row=row_num, column=5, value=item["fator_correcao"])
             c_fc.number_format = "0.000"
@@ -503,7 +595,7 @@ class ProcurementService:
             c_ct.alignment = align_right
             c_ct.font = font_bold if item["precisa_comprar"] else font_regular
 
-            c_st = ws_ordem.cell(row=row_num, column=13, value=_safe_excel_text(item["status_estoque"]))
+            c_st = _set_safe_text_cell(ws_ordem, row_num, 13, item["status_estoque"])
             c_st.alignment = align_center
             if item["status_estoque"] == "CRITICO":
                 c_st.font = font_danger
@@ -558,7 +650,7 @@ class ProcurementService:
         custo_global = max(0.01, dados_compras["totais"]["custo_total_compra"])
 
         for cat in dados_compras["resumo_por_categoria"]:
-            ws_fornec.cell(row=f_row, column=1, value=cat["categoria_nome"]).font = font_bold
+            _set_safe_text_cell(ws_fornec, f_row, 1, cat["categoria_nome"]).font = font_bold
             ws_fornec.cell(row=f_row, column=2, value=cat["total_itens"]).alignment = align_center
             ws_fornec.cell(row=f_row, column=3, value=cat["itens_a_comprar"]).alignment = align_center
 
@@ -599,10 +691,10 @@ class ProcurementService:
 
         r_row = 4
         for r in dados_compras["refeicoes"]:
-            ws_ref.cell(row=r_row, column=1, value=r["data_formatada"]).alignment = align_center
-            ws_ref.cell(row=r_row, column=2, value=r["tipo_refeicao_display"]).alignment = align_center
-            ws_ref.cell(row=r_row, column=3, value=r["proteina_principal_nome"]).alignment = align_left
-            ws_ref.cell(row=r_row, column=4, value=r["opcao_vegana_nome"]).alignment = align_left
+            _set_safe_text_cell(ws_ref, r_row, 1, r["data_formatada"]).alignment = align_center
+            _set_safe_text_cell(ws_ref, r_row, 2, r["tipo_refeicao_display"]).alignment = align_center
+            _set_safe_text_cell(ws_ref, r_row, 3, r["proteina_principal_nome"]).alignment = align_left
+            _set_safe_text_cell(ws_ref, r_row, 4, r["opcao_vegana_nome"]).alignment = align_left
 
             c_com = ws_ref.cell(row=r_row, column=5, value=r["comensais_previstos"])
             c_com.number_format = "#,##0"
@@ -694,11 +786,11 @@ class ProcurementService:
         # Cabeçalho Institucional
         story.append(Paragraph("UNIVERSIDADE PÚBLICA — RESTAURANTE UNIVERSITÁRIO BANDEX", style_title))
         sub_text = (
-            f"<b>MAPA INSTITUCIONAL DE ORDEM DE COMPRAS & SUPRIMENTOS (MÓDULO DE IA)</b><br/>"
-            f"Período: {dados_compras['periodo']['data_inicio_formatada']} a {dados_compras['periodo']['data_fim_formatada']} "
+            f"<b>MAPA INSTITUCIONAL DE ORDEM DE COMPRAS &amp; SUPRIMENTOS (MÓDULO DE IA)</b><br/>"
+            f"Período: {xml_escape(str(dados_compras['periodo']['data_inicio_formatada']))} a {xml_escape(str(dados_compras['periodo']['data_fim_formatada']))} "
             f"({dados_compras['periodo']['total_dias']} dias) | "
             f"Total de Comensais Previstos: {dados_compras['totais']['total_comensais_previstos']:,} | "
-            f"Margem de Segurança: {dados_compras['parametros']['margem_seguranca_percentual']}% | "
+            f"Margem de Segurança: {xml_escape(str(dados_compras['parametros']['margem_seguranca_percentual']))}% | "
             f"Emitido em: {timezone.localtime(timezone.now()).strftime('%d/%m/%Y às %H:%M')}"
         )
         story.append(Paragraph(sub_text, style_subtitle))

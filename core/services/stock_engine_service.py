@@ -1,17 +1,19 @@
 import logging
+import re
 from datetime import date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from django.db import transaction
 from django.db.models import DecimalField, ExpressionWrapper, F, Sum
 from django.utils import timezone
 
-from core.constants import StatusLote, TipoMovimentacaoEstoque
+from core.constants import StatusInventario, StatusLote, TipoMovimentacaoEstoque
 from core.models import (
     AlmoxarifadoLocal,
     Fornecedor,
     Insumo,
+    InventarioEstoque,
     LoteInsumo,
     MovimentacaoEstoque,
     RequisicaoProducao,
@@ -47,6 +49,54 @@ class RequisicaoJaDispensadaError(EstoqueException):
 class InventarioBloqueadoError(EstoqueException):
     """Lançada ao tentar movimentar insumos em um local atualmente em auditoria/inventário."""
     pass
+
+
+_CHAVE_NFE_RE = re.compile(r"^\d{44}$")
+
+
+def _sanitizar_log(valor: Any) -> str:
+    return re.sub(r"[\r\n]+", " ", str(valor or "")).strip()
+
+
+def _validar_decimal_estoque(
+    valor: Any,
+    casas: int = 3,
+    permitir_zero: bool = False,
+    maximo: Decimal = Decimal("999999.999"),
+    campo: str = "quantidade",
+) -> Decimal:
+    try:
+        dec = Decimal(str(valor))
+    except (InvalidOperation, ValueError, TypeError):
+        raise EstoqueException(f"Valor inválido informado para {campo}.")
+
+    if not dec.is_finite():
+        raise EstoqueException(f"O campo {campo} deve ser um número finito.")
+
+    quant = Decimal("1").scaleb(-casas)
+    dec = dec.quantize(quant, rounding=ROUND_HALF_UP)
+    zero = Decimal("0").quantize(quant)
+
+    if permitir_zero:
+        if dec < zero:
+            raise EstoqueException(f"O campo {campo} não pode ser negativo.")
+    else:
+        if dec <= zero:
+            raise EstoqueException(f"O campo {campo} deve ser estritamente positivo.")
+
+    if dec > maximo:
+        raise EstoqueException(f"O campo {campo} excede o limite máximo permitido.")
+    return dec
+
+
+def _verificar_local_em_inventario(local_id: int) -> None:
+    if InventarioEstoque.objects.filter(
+        local_id=local_id,
+        status=StatusInventario.ABERTO,
+    ).exists():
+        raise InventarioBloqueadoError(
+            "Operação bloqueada: o local de armazenamento está com inventário físico em andamento."
+        )
 
 
 # ==============================================================================
@@ -91,13 +141,33 @@ class StockEngineService:
         """
         if not itens:
             raise EstoqueException("A entrada de nota fiscal deve conter pelo menos um item.")
+        if operador is None:
+            raise EstoqueException("Operador obrigatório para registrar entrada de nota fiscal.")
 
         fornecedor = Fornecedor.objects.filter(pk=fornecedor_id, ativo=True).first()
         if not fornecedor:
             raise EstoqueException(f"Fornecedor ID {fornecedor_id} não encontrado ou inativo.")
 
-        numero_nota_fiscal = str(numero_nota_fiscal).strip()
-        chave_acesso_nfe = str(chave_acesso_nfe).strip()
+        numero_nota_fiscal = str(numero_nota_fiscal or "").strip()
+        if not numero_nota_fiscal:
+            raise EstoqueException("O número da nota fiscal é obrigatório.")
+
+        chave_acesso_nfe = re.sub(r"\s+", "", str(chave_acesso_nfe or ""))
+        if chave_acesso_nfe and not _CHAVE_NFE_RE.fullmatch(chave_acesso_nfe):
+            raise EstoqueException("A chave de acesso da NF-e deve conter exatamente 44 dígitos numéricos.")
+
+        hoje = timezone.localtime(timezone.now()).date()
+
+        if LoteInsumo.objects.filter(
+            fornecedor=fornecedor,
+            numero_nota_fiscal=numero_nota_fiscal,
+        ).exists():
+            raise EstoqueException(
+                f"A Nota Fiscal '{numero_nota_fiscal}' já foi lançada anteriormente para este fornecedor."
+            )
+
+        if chave_acesso_nfe and LoteInsumo.objects.filter(chave_acesso_nfe=chave_acesso_nfe).exists():
+            raise EstoqueException("Esta chave de acesso da NF-e já foi registrada anteriormente no estoque.")
 
         lotes_criados = []
         movimentacoes = []
@@ -124,13 +194,21 @@ class StockEngineService:
                 if not local:
                     raise EstoqueException(f"Item #{idx}: Local de armazenamento ID {local_id} não encontrado ou inativo.")
 
-                qtd = Decimal(str(raw_item.get("quantidade", 0)))
-                if qtd <= Decimal("0.000"):
-                    raise EstoqueException(f"Item #{idx} ({insumo.nome}): A quantidade deve ser estritamente positiva.")
+                _verificar_local_em_inventario(local.pk)
 
-                custo_unit = Decimal(str(raw_item.get("custo_unitario", 0)))
-                if custo_unit < Decimal("0.0000"):
-                    raise EstoqueException(f"Item #{idx} ({insumo.nome}): O custo unitário não pode ser negativo.")
+                qtd = _validar_decimal_estoque(
+                    raw_item.get("quantidade"),
+                    casas=3,
+                    permitir_zero=False,
+                    campo=f"quantidade do item #{idx} ({insumo.nome})",
+                )
+                custo_unit = _validar_decimal_estoque(
+                    raw_item.get("custo_unitario"),
+                    casas=4,
+                    permitir_zero=True,
+                    maximo=Decimal("999999.9999"),
+                    campo=f"custo unitário do item #{idx} ({insumo.nome})",
+                )
 
                 num_lote = str(raw_item.get("numero_lote", "")).strip()
                 if not num_lote:
@@ -139,15 +217,30 @@ class StockEngineService:
                 # Valida datas
                 val_dt = raw_item.get("data_validade")
                 if isinstance(val_dt, str):
-                    val_dt = datetime.strptime(val_dt, "%Y-%m-%d").date()
-                if not val_dt:
+                    try:
+                        val_dt = datetime.strptime(val_dt.strip(), "%Y-%m-%d").date()
+                    except ValueError:
+                        raise EstoqueException(f"Item #{idx} ({insumo.nome}): Data de validade inválida.")
+                if not isinstance(val_dt, date):
                     raise EstoqueException(f"Item #{idx} ({insumo.nome}): A data de validade é obrigatória.")
+                if val_dt < hoje:
+                    raise EstoqueException(
+                        f"Item #{idx} ({insumo.nome}): Não é permitido dar entrada em lote já vencido ({val_dt:%d/%m/%Y})."
+                    )
 
                 fab_dt = raw_item.get("data_fabricacao")
                 if isinstance(fab_dt, str) and fab_dt.strip():
-                    fab_dt = datetime.strptime(fab_dt, "%Y-%m-%d").date()
+                    try:
+                        fab_dt = datetime.strptime(fab_dt.strip(), "%Y-%m-%d").date()
+                    except ValueError:
+                        raise EstoqueException(f"Item #{idx} ({insumo.nome}): Data de fabricação inválida.")
                 elif not isinstance(fab_dt, date):
                     fab_dt = None
+
+                if fab_dt and fab_dt > val_dt:
+                    raise EstoqueException(
+                        f"Item #{idx} ({insumo.nome}): A data de fabricação não pode ser posterior à validade."
+                    )
 
                 # 1. Cria LoteInsumo
                 lote = LoteInsumo.objects.create(
@@ -169,10 +262,11 @@ class StockEngineService:
                 # 2. Recálculo do Preço Médio Ponderado (PMP):
                 # PMP_novo = ((Qtd_ant * PMP_ant) + (Qtd_ent * Custo_ent)) / (Qtd_ant + Qtd_ent)
                 saldo_anterior = insumo.estoque_atual
+                saldo_para_pmp = max(Decimal("0.000"), saldo_anterior)
                 pmp_anterior = insumo.custo_unitario or Decimal("0.0000")
 
-                if (saldo_anterior + qtd) > Decimal("0.000"):
-                    novo_pmp = ((saldo_anterior * pmp_anterior) + (qtd * custo_unit)) / (saldo_anterior + qtd)
+                if (saldo_para_pmp + qtd) > Decimal("0.000"):
+                    novo_pmp = ((saldo_para_pmp * pmp_anterior) + (qtd * custo_unit)) / (saldo_para_pmp + qtd)
                 else:
                     novo_pmp = custo_unit
 
@@ -202,8 +296,11 @@ class StockEngineService:
                 movimentacoes.append(mov)
 
         logger.info(
-            f"Entrada de NF {numero_nota_fiscal} concluída com sucesso: {len(lotes_criados)} lotes, "
-            f"valor total R$ {valor_total_nota}."
+            "Entrada de NF %s por %s concluída com sucesso: %s lotes, valor total R$ %s.",
+            _sanitizar_log(numero_nota_fiscal),
+            _sanitizar_log(getattr(operador, "username", str(operador))),
+            len(lotes_criados),
+            valor_total_nota,
         )
 
         return {
@@ -232,13 +329,19 @@ class StockEngineService:
         Consome prioritariamente os lotes válidos mais próximos do vencimento.
         Garante transação atômica e bloqueio pessimista contra concorrência.
         """
+        if operador is None:
+            raise EstoqueException("Operador obrigatório para movimentação de estoque.")
+
         qtd_alvo = quantidade_necessaria if quantidade_necessaria is not None else quantidade
         if qtd_alvo is None:
             raise EstoqueException("A quantidade requerida para baixa deve ser informada.")
 
-        quantidade_necessaria = Decimal(str(qtd_alvo))
-        if quantidade_necessaria <= Decimal("0.000"):
-            raise EstoqueException("A quantidade requerida para baixa deve ser estritamente positiva.")
+        quantidade_necessaria = _validar_decimal_estoque(
+            qtd_alvo,
+            casas=3,
+            permitir_zero=False,
+            campo="quantidade requerida para baixa",
+        )
 
         with transaction.atomic():
             insumo = Insumo.objects.select_for_update().filter(pk=insumo_id).first()
@@ -275,6 +378,8 @@ class StockEngineService:
                 if qtd_restante <= Decimal("0.000"):
                     break
 
+                _verificar_local_em_inventario(lote.local_armazenamento_id)
+
                 deducao = min(lote.quantidade_atual, qtd_restante)
                 saldo_anterior_insumo = insumo.estoque_atual
 
@@ -284,8 +389,8 @@ class StockEngineService:
                     lote.status = StatusLote.ESGOTADO
                 lote.save(update_fields=["quantidade_atual", "status", "atualizado_em"])
 
-                # Atualiza saldo consolidado do insumo em memória (persistido ao final do loop)
-                insumo.estoque_atual -= deducao
+                # Atualiza saldo consolidado do insumo em memória (impede negativo)
+                insumo.estoque_atual = max(Decimal("0.000"), insumo.estoque_atual - deducao)
 
                 # Grava no livro-razão (Stock Ledger)
                 valor_movimento = round(deducao * lote.custo_unitario_aquisicao, 2)
@@ -327,9 +432,15 @@ class StockEngineService:
         Registra descarte, avaria ou quebra de embalagem de um insumo,
         deduzindo do lote informado ou pelo critério FEFO se nenhum for apontado.
         """
-        quantidade = Decimal(str(quantidade))
-        if quantidade <= Decimal("0.000"):
-            raise EstoqueException("A quantidade avariada deve ser estritamente positiva.")
+        if operador is None:
+            raise EstoqueException("Operador obrigatório para registrar perda/avaria.")
+
+        quantidade = _validar_decimal_estoque(
+            quantidade,
+            casas=3,
+            permitir_zero=False,
+            campo="quantidade avariada",
+        )
 
         with transaction.atomic():
             if lote_id and not insumo_id:
@@ -347,6 +458,8 @@ class StockEngineService:
                 if not lote:
                     raise LoteInvalidoError(f"Lote ID {lote_id} não encontrado para o insumo '{insumo.nome}'.")
 
+                _verificar_local_em_inventario(lote.local_armazenamento_id)
+
                 if lote.status in (StatusLote.ESGOTADO, StatusLote.REJEITADO):
                     raise LoteInvalidoError(
                         f"O lote {lote.numero_lote} não pode sofrer baixa de perda/avaria (status: {lote.get_status_display()})."
@@ -363,7 +476,7 @@ class StockEngineService:
                     lote.status = StatusLote.ESGOTADO
                 lote.save(update_fields=["quantidade_atual", "status", "atualizado_em"])
 
-                insumo.estoque_atual -= quantidade
+                insumo.estoque_atual = max(Decimal("0.000"), insumo.estoque_atual - quantidade)
                 insumo.save(update_fields=["estoque_atual", "atualizado_em"])
 
                 valor_movimento = round(quantidade * lote.custo_unitario_aquisicao, 2)
@@ -429,6 +542,9 @@ class StockEngineService:
 
             if lote.local_armazenamento_id == novo_local.id:
                 raise EstoqueException(f"O lote já está alocado no local '{novo_local.nome}'.")
+
+            _verificar_local_em_inventario(lote.local_armazenamento_id)
+            _verificar_local_em_inventario(novo_local.pk)
 
             local_origem = lote.local_armazenamento
             lote.local_armazenamento = novo_local

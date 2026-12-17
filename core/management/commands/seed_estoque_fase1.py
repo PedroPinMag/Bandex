@@ -1,8 +1,11 @@
+import os
 import random
+import secrets
 from datetime import date, timedelta
 from decimal import Decimal
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
@@ -28,6 +31,9 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        if not (settings.DEBUG or getattr(settings, "TESTING", False)):
+            raise CommandError("Comando restrito ao ambiente de desenvolvimento/testes.")
+
         self.stdout.write("Inicializando seed do sistema de estoque (Fase 1)...")
 
         # 1. Obter ou criar usuário administrador para auditoria
@@ -35,7 +41,8 @@ class Command(BaseCommand):
         if not admin_user:
             admin_user = User.objects.filter(is_staff=True).first()
         if not admin_user:
-            admin_user = User.objects.create_superuser("admin", "admin@bandex.uf.br", "admin123")
+            senha_admin = os.environ.get("BANDEX_SEED_ADMIN_PASSWORD") or secrets.token_urlsafe(20)
+            admin_user = User.objects.create_superuser("admin", "admin@bandex.uf.br", senha_admin)
             self.stdout.write("Superusuário 'admin' criado para auditoria.")
 
         # 2. Locais de Armazenamento

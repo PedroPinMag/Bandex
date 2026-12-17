@@ -1,7 +1,8 @@
+import hashlib
 import os
 import json
+import tempfile
 from datetime import datetime
-import joblib
 import numpy as np
 import pandas as pd
 from lightgbm import LGBMRegressor
@@ -14,8 +15,10 @@ from core.models import MetricaConsumoRefeicao
 from core.services.demand_forecasting_service import (
     DemandForecastingService,
     MODELOS_DIR,
-    MODEL_PATH,
+    MODEL_P50_PATH,
+    MODEL_P85_PATH,
     METADATA_PATH,
+    _calcular_sha256_arquivo,
 )
 
 
@@ -143,43 +146,56 @@ class Command(BaseCommand):
         )
         model_p85.fit(X, y)
 
-        # 4. Serializar e Salvar Artefatos Versionados
+        # 4. Serializar e Salvar Artefatos Versionados em formato texto nativo (sem pickle/joblib)
         self.stdout.write("4. Salvando artefatos do modelo em core/ai_models/...")
         os.makedirs(MODELOS_DIR, exist_ok=True)
 
-        bundle = {
-            "model_p50": model_p50,
-            "model_p85": model_p85,
-            "feature_names": list(X.columns),
-            "versao": "1.0.0",
-            "treinado_em": datetime.now().isoformat(),
-            "metricas": {
-                "mae": round(media_mae, 2),
-                "mape": round(media_mape, 2),
-                "wape": round(media_wape, 2),
-            },
+        treinado_em = datetime.now().isoformat()
+        metricas = {
+            "mae": round(media_mae, 2),
+            "mape": round(media_mape, 2),
+            "wape": round(media_wape, 2),
         }
 
-        joblib.dump(bundle, MODEL_PATH)
+        with tempfile.NamedTemporaryFile(dir=MODELOS_DIR, prefix=".tmp_p50_", suffix=".txt", delete=False) as tf50:
+            tmp_p50_path = tf50.name
+        with tempfile.NamedTemporaryFile(dir=MODELOS_DIR, prefix=".tmp_p85_", suffix=".txt", delete=False) as tf85:
+            tmp_p85_path = tf85.name
+
+        try:
+            model_p50.booster_.save_model(tmp_p50_path)
+            model_p85.booster_.save_model(tmp_p85_path)
+            os.replace(tmp_p50_path, MODEL_P50_PATH)
+            os.replace(tmp_p85_path, MODEL_P85_PATH)
+        finally:
+            for tmp in (tmp_p50_path, tmp_p85_path):
+                if os.path.exists(tmp):
+                    os.remove(tmp)
 
         metadata = {
             "modelo_versao": "1.0.0",
+            "formato": "lightgbm_text_v1",
             "algoritmo": "LightGBM Quantile Regressor",
-            "treinado_em": bundle["treinado_em"],
+            "treinado_em": treinado_em,
             "total_amostras": total_amostras,
             "features": list(X.columns),
-            "metricas_validacao": bundle["metricas"],
-            "caminho_artefato": os.path.relpath(MODEL_PATH, settings.BASE_DIR).replace("\\", "/"),
+            "metricas_validacao": metricas,
+            "modelo_p50_arquivo": os.path.basename(MODEL_P50_PATH),
+            "modelo_p85_arquivo": os.path.basename(MODEL_P85_PATH),
+            "sha256_p50": _calcular_sha256_arquivo(MODEL_P50_PATH),
+            "sha256_p85": _calcular_sha256_arquivo(MODEL_P85_PATH),
         }
 
-        with open(METADATA_PATH, "w", encoding="utf-8") as f:
-            json.dump(metadata, f, indent=4, ensure_ascii=False)
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=MODELOS_DIR, prefix=".tmp_meta_", suffix=".json", delete=False) as tf_meta:
+            tmp_meta_path = tf_meta.name
+            json.dump(metadata, tf_meta, indent=4, ensure_ascii=False)
+        os.replace(tmp_meta_path, METADATA_PATH)
 
         # Limpar cache do serviço em runtime
         DemandForecastingService._modelo_carregado = None
 
         self.stdout.write(self.style.SUCCESS(
-            f"   -> Modelo serializado com sucesso em {MODEL_PATH}\n"
-            f"   -> Metadados gravados em {METADATA_PATH}"
+            f"   -> Modelos LightGBM salvos em {MODEL_P50_PATH} e {MODEL_P85_PATH}\n"
+            f"   -> Metadados e hashes SHA-256 gravados em {METADATA_PATH}"
         ))
         self.stdout.write(self.style.SUCCESS(">>> FASE 3 CONCLUÍDA COM SUCESSO!"))

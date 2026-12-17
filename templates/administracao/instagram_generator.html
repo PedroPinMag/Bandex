@@ -74,7 +74,8 @@
             <div class="flex flex-wrap items-center gap-3">
                 <button
                     type="button"
-                    @click="gerarCardapiosSemanaBanco('{{ segunda|date:'Y-m-d' }}')"
+                    data-semana="{{ segunda|date:'Y-m-d' }}"
+                    @click="gerarCardapiosSemanaBanco($el.dataset.semana)"
                     :disabled="gerando"
                     class="h-12 px-5 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-white font-black text-xs rounded-xl shadow transition-all flex items-center gap-2"
                 >
@@ -178,6 +179,7 @@
                 <a
                     href="{% url 'core:admin_instagram_imagem' %}?data={{ dia_ativo|date:'Y-m-d' }}"
                     target="_blank"
+                    rel="noopener noreferrer"
                     class="h-14 px-5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-2xl transition-colors flex items-center justify-center gap-1.5"
                 >
                     <span>🔍</span>
@@ -331,10 +333,7 @@ function instagramApp() {
             try {
                 const resp = await fetch('/api/v1/administracao/cardapios/instagram/seed-semana/', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': '{{ csrf_token }}',
-                    },
+                    headers: window.BandexUtils ? window.BandexUtils.jsonHeaders() : { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ semana: semanaStr }),
                 });
                 const data = await resp.json();
@@ -347,7 +346,7 @@ function instagramApp() {
                     alert(data.error || 'Erro ao gerar cardápios da semana.');
                 }
             } catch (e) {
-                alert('Erro de comunicação: ' + e.message);
+                alert('Erro de comunicação ao gerar cardápios.');
             } finally {
                 this.gerando = false;
             }

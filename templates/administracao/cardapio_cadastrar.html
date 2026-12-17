@@ -875,8 +875,7 @@ function getCsrfToken() {
     const match = document.cookie.match(/csrftoken=([^;]+)/);
     if (match && match[1]) return decodeURIComponent(match[1]);
     const input = document.querySelector('[name=csrfmiddlewaretoken]');
-    if (input && input.value) return input.value;
-    return '{{ csrf_token }}';
+    return (input && input.value) ? input.value : '';
 }
 
 function cardapioApp() {
@@ -1057,14 +1056,15 @@ function cardapioApp() {
                     alert(res.error || 'Erro ao salvar modelo pré-programado.');
                 }
             } catch (e) {
-                alert('Erro de conexão: ' + e.message);
+                alert('Erro de conexão ao salvar modelo pré-programado.');
             }
         },
 
         async excluirModelo(id) {
             if (!confirm('Deseja desativar esta refeição pré-programada?')) return;
+            const idSeguro = encodeURIComponent(Number(id));
             try {
-                const resp = await fetch(`/api/v1/administracao/modelos-cardapio/${id}/excluir/`, {
+                const resp = await fetch(`/api/v1/administracao/modelos-cardapio/${idSeguro}/excluir/`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -1078,7 +1078,7 @@ function cardapioApp() {
                     alert(res.error || 'Erro ao desativar modelo.');
                 }
             } catch (e) {
-                alert('Erro de conexão: ' + e.message);
+                alert('Erro de conexão ao desativar modelo.');
             }
         },
 
@@ -1170,7 +1170,7 @@ function cardapioApp() {
                     alert(data.error || 'Erro ao cadastrar item.');
                 }
             } catch (e) {
-                alert('Erro de conexão: ' + e.message);
+                alert('Erro de conexão ao cadastrar item.');
             }
         },
 
@@ -1225,12 +1225,17 @@ function cardapioApp() {
                 });
                 const res = await resp.json();
                 if (resp.ok && res.sucesso) {
-                    window.location.href = res.redirect_url;
+                    const destino = String(res.redirect_url || '').trim();
+                    if (destino.startsWith('/') && !destino.startsWith('//') && !destino.startsWith('/\\')) {
+                        window.location.href = destino;
+                    } else {
+                        window.location.reload();
+                    }
                 } else {
                     this.erroMensagem = res.error || 'Erro ao salvar refeição.';
                 }
             } catch (e) {
-                this.erroMensagem = 'Erro de comunicação: ' + e.message;
+                this.erroMensagem = 'Erro de comunicação ao salvar a refeição.';
             } finally {
                 this.salvando = false;
             }

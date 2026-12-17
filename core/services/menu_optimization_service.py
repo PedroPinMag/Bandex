@@ -1,4 +1,5 @@
 import logging
+import math
 import time
 from datetime import date, timedelta
 from decimal import Decimal
@@ -9,6 +10,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from scipy.optimize import Bounds, LinearConstraint, milp
+from scipy.sparse import csc_matrix
 
 from core.constants import TipoComponenteCardapio, TipoRefeicao
 from core.models import (
@@ -65,14 +67,46 @@ class MenuOptimizationSolver:
         if data_fim:
             self.data_fim = data_fim
         else:
-            self.data_fim = data_inicio + timedelta(days=max(1, dias) - 1)
+            if not (1 <= int(dias) <= 31):
+                raise ValueError("O horizonte máximo permitido para otimização de cardápio é de 31 dias.")
+            self.data_fim = data_inicio + timedelta(days=int(dias) - 1)
 
-        self.turnos = turnos or [TipoRefeicao.ALMOCO, TipoRefeicao.JANTAR]
+        if self.data_fim < self.data_inicio:
+            raise ValueError("A data final de otimização deve ser maior ou igual à data inicial.")
+        if (self.data_fim - self.data_inicio).days + 1 > 31:
+            raise ValueError("O horizonte máximo permitido para otimização de cardápio é de 31 dias.")
+
+        turnos_entrada = turnos or [TipoRefeicao.ALMOCO, TipoRefeicao.JANTAR]
+        turnos_validos: List[str] = []
+        vistos_turnos = set()
+        for t in turnos_entrada:
+            if t not in TipoRefeicao.values:
+                raise ValueError(f"Turno de refeição inválido: {t}")
+            if t not in vistos_turnos:
+                turnos_validos.append(t)
+                vistos_turnos.add(t)
+        if not turnos_validos:
+            raise ValueError("Informe ao menos um turno válido para otimização.")
+        self.turnos = turnos_validos
+
         self.apenas_dias_uteis = apenas_dias_uteis
         self.kcal_min = float(kcal_min)
         self.kcal_max = float(kcal_max)
-        self.custo_max_per_capita = float(custo_max_per_capita) if custo_max_per_capita else None
-        self.cooldown_proteina_dias = max(1, int(cooldown_proteina_dias))
+        if not (math.isfinite(self.kcal_min) and math.isfinite(self.kcal_max)) or self.kcal_min <= 0 or self.kcal_max < self.kcal_min:
+            raise ValueError("Limites calóricos (kcal_min / kcal_max) inválidos.")
+
+        if custo_max_per_capita is not None:
+            custo_val = float(custo_max_per_capita)
+            if not math.isfinite(custo_val) or custo_val <= 0:
+                raise ValueError("O teto de custo per capita deve ser um número finito positivo.")
+            self.custo_max_per_capita = custo_val
+        else:
+            self.custo_max_per_capita = None
+
+        cooldown_int = int(cooldown_proteina_dias)
+        if not (1 <= cooldown_int <= 14):
+            raise ValueError("O cooldown de proteína deve estar entre 1 e 14 dias.")
+        self.cooldown_proteina_dias = cooldown_int
         self.evitar_cocao_consecutiva = evitar_cocao_consecutiva
 
         self.peso_aceitabilidade = peso_aceitabilidade
@@ -261,16 +295,27 @@ class MenuOptimizationSolver:
                 c_obj[v_idx] = -obj_val
 
         # -------------------------------------------------------------
-        # 2. RESTRIÇÕES DO SISTEMA (Matriz A, vetores lhs e rhs)
+        # 2. RESTRIÇÕES DO SISTEMA (Matriz esparsa CSC, vetores lhs e rhs)
         # -------------------------------------------------------------
-        rows: List[np.ndarray] = []
+        row_entries: List[List[Tuple[int, float]]] = []
         lhs: List[float] = []
         rhs: List[float] = []
 
-        def adicionar_restricao(row_vector: np.ndarray, low: float, up: float):
-            rows.append(row_vector)
+        def adicionar_restricao(entries: List[Tuple[int, float]], low: float, up: float):
+            row_entries.append(entries)
             lhs.append(low)
             rhs.append(up)
+
+        def montar_csc(lista_rows: List[List[Tuple[int, float]]]) -> csc_matrix:
+            sp_rows: List[int] = []
+            sp_cols: List[int] = []
+            sp_data: List[float] = []
+            for r_idx, entries in enumerate(lista_rows):
+                for c_idx, val in entries:
+                    sp_rows.append(r_idx)
+                    sp_cols.append(c_idx)
+                    sp_data.append(val)
+            return csc_matrix((sp_data, (sp_rows, sp_cols)), shape=(len(lista_rows), n_vars), dtype=float)
 
         # Restrições de composição por turno
         idx_proteinas = indices_por_tipo[TipoComponenteCardapio.PROTEINA]
@@ -288,50 +333,37 @@ class MenuOptimizationSolver:
 
         for s in range(n_slots):
             # Exatamente 1 proteína principal
-            r_prot = np.zeros(n_vars)
-            for c in idx_proteinas:
-                r_prot[var_idx(s, c)] = 1.0
-            adicionar_restricao(r_prot, 1.0, 1.0)
+            adicionar_restricao([(var_idx(s, c), 1.0) for c in idx_proteinas], 1.0, 1.0)
 
             # Exatamente 1 opção vegana
-            r_veg = np.zeros(n_vars)
-            for c in idx_veganos:
-                r_veg[var_idx(s, c)] = 1.0
-            adicionar_restricao(r_veg, 1.0, 1.0)
+            adicionar_restricao([(var_idx(s, c), 1.0) for c in idx_veganos], 1.0, 1.0)
 
             # Exatamente 1 guarnição
-            r_guarn = np.zeros(n_vars)
-            for c in idx_guarnicoes:
-                r_guarn[var_idx(s, c)] = 1.0
-            adicionar_restricao(r_guarn, 1.0, 1.0)
+            adicionar_restricao([(var_idx(s, c), 1.0) for c in idx_guarnicoes], 1.0, 1.0)
 
             # Acompanhamentos (entre 2 e 3)
             if idx_acompanhamentos:
-                r_acomp = np.zeros(n_vars)
-                for c in idx_acompanhamentos:
-                    r_acomp[var_idx(s, c)] = 1.0
-                adicionar_restricao(r_acomp, float(acomp_min), float(acomp_max))
+                adicionar_restricao(
+                    [(var_idx(s, c), 1.0) for c in idx_acompanhamentos],
+                    float(acomp_min),
+                    float(acomp_max),
+                )
 
             # Saladas (entre 2 e 3)
             if idx_saladas:
-                r_sal = np.zeros(n_vars)
-                for c in idx_saladas:
-                    r_sal[var_idx(s, c)] = 1.0
-                adicionar_restricao(r_sal, float(salada_min), float(salada_max))
+                adicionar_restricao(
+                    [(var_idx(s, c), 1.0) for c in idx_saladas],
+                    float(salada_min),
+                    float(salada_max),
+                )
 
             # Exatamente 1 bebida (se disponível)
             if idx_bebidas:
-                r_beb = np.zeros(n_vars)
-                for c in idx_bebidas:
-                    r_beb[var_idx(s, c)] = 1.0
-                adicionar_restricao(r_beb, 1.0, 1.0)
+                adicionar_restricao([(var_idx(s, c), 1.0) for c in idx_bebidas], 1.0, 1.0)
 
             # Exatamente 1 fruta/sobremesa (se disponível)
             if idx_frutas:
-                r_fruta = np.zeros(n_vars)
-                for c in idx_frutas:
-                    r_fruta[var_idx(s, c)] = 1.0
-                adicionar_restricao(r_fruta, 1.0, 1.0)
+                adicionar_restricao([(var_idx(s, c), 1.0) for c in idx_frutas], 1.0, 1.0)
 
         # -------------------------------------------------------------
         # Restrições de Monotonia (Cooldown de Proteínas)
@@ -345,18 +377,13 @@ class MenuOptimizationSolver:
 
                     # Se for no mesmo dia (ex: almoço e jantar) ou dentro do cooldown
                     if dias_diff < self.cooldown_proteina_dias:
-                        r_cool = np.zeros(n_vars)
-                        r_cool[var_idx(s1, c)] = 1.0
-                        r_cool[var_idx(s2, c)] = 1.0
-                        adicionar_restricao(r_cool, 0.0, 1.0)
+                        adicionar_restricao([(var_idx(s1, c), 1.0), (var_idx(s2, c), 1.0)], 0.0, 1.0)
 
         # Bloqueio de proteínas servidas nos dias imediatamente anteriores
         bloqueios_anteriores = self._obter_proteinas_em_cooldown_recente(componentes)
         for s_idx, comp_indices in bloqueios_anteriores.items():
             for c in comp_indices:
-                r_bloq = np.zeros(n_vars)
-                r_bloq[var_idx(s_idx, c)] = 1.0
-                adicionar_restricao(r_bloq, 0.0, 0.0)
+                adicionar_restricao([(var_idx(s_idx, c), 1.0)], 0.0, 0.0)
 
         # -------------------------------------------------------------
         # Restrições de Diversidade Culinária (Método de Cocção)
@@ -374,11 +401,11 @@ class MenuOptimizationSolver:
                     for s2 in range(s1 + 1, n_slots):
                         d2 = self.slots[s2]["data"]
                         if (d2 - d1).days <= 1:
-                            r_frito = np.zeros(n_vars)
+                            entries_frito = []
                             for c in idx_fritos:
-                                r_frito[var_idx(s1, c)] = 1.0
-                                r_frito[var_idx(s2, c)] = 1.0
-                            adicionar_restricao(r_frito, 0.0, 1.0)
+                                entries_frito.append((var_idx(s1, c), 1.0))
+                                entries_frito.append((var_idx(s2, c), 1.0))
+                            adicionar_restricao(entries_frito, 0.0, 1.0)
 
         # -------------------------------------------------------------
         # Restrições Nutricionais (Calorias por Refeição)
@@ -387,112 +414,84 @@ class MenuOptimizationSolver:
         kcal_min_tolerante = max(600.0, self.kcal_min)
         kcal_max_tolerante = max(self.kcal_max, self.kcal_min + 150.0)
 
-        for s in range(n_slots):
-            r_kcal = np.zeros(n_vars)
-            # Proteína e Vegano entram com peso 0.5 (pois o estudante consome apenas uma das opções proteicas)
+        def entries_kcal_slot(s_idx: int) -> List[Tuple[int, float]]:
+            entries: List[Tuple[int, float]] = []
             for c in idx_proteinas:
-                r_kcal[var_idx(s, c)] = 0.5 * kcals[c]
+                entries.append((var_idx(s_idx, c), 0.5 * kcals[c]))
             for c in idx_veganos:
-                r_kcal[var_idx(s, c)] = 0.5 * kcals[c]
+                entries.append((var_idx(s_idx, c), 0.5 * kcals[c]))
             for c in idx_guarnicoes:
-                r_kcal[var_idx(s, c)] = kcals[c]
+                entries.append((var_idx(s_idx, c), kcals[c]))
             for c in idx_acompanhamentos:
-                r_kcal[var_idx(s, c)] = kcals[c]
+                entries.append((var_idx(s_idx, c), kcals[c]))
             for c in idx_saladas:
-                r_kcal[var_idx(s, c)] = kcals[c]
+                entries.append((var_idx(s_idx, c), kcals[c]))
             for c in idx_bebidas:
-                r_kcal[var_idx(s, c)] = kcals[c]
+                entries.append((var_idx(s_idx, c), kcals[c]))
             for c in idx_frutas:
-                r_kcal[var_idx(s, c)] = kcals[c]
+                entries.append((var_idx(s_idx, c), kcals[c]))
+            return entries
 
-            adicionar_restricao(r_kcal, kcal_min_tolerante, kcal_max_tolerante)
+        def entries_custo_slot(s_idx: int) -> List[Tuple[int, float]]:
+            entries: List[Tuple[int, float]] = []
+            for c in idx_proteinas:
+                entries.append((var_idx(s_idx, c), 0.5 * custos[c]))
+            for c in idx_veganos:
+                entries.append((var_idx(s_idx, c), 0.5 * custos[c]))
+            for c in idx_guarnicoes:
+                entries.append((var_idx(s_idx, c), custos[c]))
+            for c in idx_acompanhamentos:
+                entries.append((var_idx(s_idx, c), custos[c]))
+            for c in idx_saladas:
+                entries.append((var_idx(s_idx, c), custos[c]))
+            for c in idx_bebidas:
+                entries.append((var_idx(s_idx, c), custos[c]))
+            for c in idx_frutas:
+                entries.append((var_idx(s_idx, c), custos[c]))
+            return entries
+
+        for s in range(n_slots):
+            adicionar_restricao(entries_kcal_slot(s), kcal_min_tolerante, kcal_max_tolerante)
 
         # -------------------------------------------------------------
         # Restrição Orçamentária (Custo per capita)
         # -------------------------------------------------------------
         if self.custo_max_per_capita:
             for s in range(n_slots):
-                r_custo = np.zeros(n_vars)
-                for c in idx_proteinas:
-                    r_custo[var_idx(s, c)] = 0.5 * custos[c]
-                for c in idx_veganos:
-                    r_custo[var_idx(s, c)] = 0.5 * custos[c]
-                for c in idx_guarnicoes:
-                    r_custo[var_idx(s, c)] = custos[c]
-                for c in idx_acompanhamentos:
-                    r_custo[var_idx(s, c)] = custos[c]
-                for c in idx_saladas:
-                    r_custo[var_idx(s, c)] = custos[c]
-                for c in idx_bebidas:
-                    r_custo[var_idx(s, c)] = custos[c]
-                for c in idx_frutas:
-                    r_custo[var_idx(s, c)] = custos[c]
+                adicionar_restricao(entries_custo_slot(s), 0.0, self.custo_max_per_capita)
 
-                adicionar_restricao(r_custo, 0.0, self.custo_max_per_capita)
-
-        # Montagem das matrizes SciPy HiGHS
-        A = np.array(rows)
+        # Montagem das matrizes esparsas SciPy HiGHS com limite estrito de tempo
+        A = montar_csc(row_entries)
         constraints = LinearConstraint(A, lhs, rhs)
         bounds = Bounds(0, 1)
         integrality = np.ones(n_vars, dtype=int)
+        solver_options = {"time_limit": 10.0, "mip_rel_gap": 0.01}
 
         # Resolução MILP
-        res = milp(c=c_obj, integrality=integrality, constraints=constraints, bounds=bounds)
+        res = milp(c=c_obj, integrality=integrality, constraints=constraints, bounds=bounds, options=solver_options)
 
         relaxado = False
         # Caso seja infactivível com restrições rígidas de kcal/custo, tenta relaxar limites em 15%
         if res.status != 0:
             logger.warning("Grade estrita inviável. Tentando relaxamento inteligente de tolerância calórica e de custo.")
-            n_restricoes_base = len(rows) - (n_slots * 2 if self.custo_max_per_capita else n_slots)
-            rows_relax = rows[:n_restricoes_base]
+            n_restricoes_base = len(row_entries) - (n_slots * 2 if self.custo_max_per_capita else n_slots)
+            rows_relax = row_entries[:n_restricoes_base]
             lhs_relax = lhs[:n_restricoes_base]
             rhs_relax = rhs[:n_restricoes_base]
 
             for s in range(n_slots):
-                r_kcal = np.zeros(n_vars)
-                for c in idx_proteinas:
-                    r_kcal[var_idx(s, c)] = 0.5 * kcals[c]
-                for c in idx_veganos:
-                    r_kcal[var_idx(s, c)] = 0.5 * kcals[c]
-                for c in idx_guarnicoes:
-                    r_kcal[var_idx(s, c)] = kcals[c]
-                for c in idx_acompanhamentos:
-                    r_kcal[var_idx(s, c)] = kcals[c]
-                for c in idx_saladas:
-                    r_kcal[var_idx(s, c)] = kcals[c]
-                for c in idx_bebidas:
-                    r_kcal[var_idx(s, c)] = kcals[c]
-                for c in idx_frutas:
-                    r_kcal[var_idx(s, c)] = kcals[c]
-
-                rows_relax.append(r_kcal)
+                rows_relax.append(entries_kcal_slot(s))
                 lhs_relax.append(max(500.0, self.kcal_min * 0.85))
                 rhs_relax.append(self.kcal_max * 1.25)
 
             if self.custo_max_per_capita:
                 for s in range(n_slots):
-                    r_custo = np.zeros(n_vars)
-                    for c in idx_proteinas:
-                        r_custo[var_idx(s, c)] = 0.5 * custos[c]
-                    for c in idx_veganos:
-                        r_custo[var_idx(s, c)] = 0.5 * custos[c]
-                    for c in idx_guarnicoes:
-                        r_custo[var_idx(s, c)] = custos[c]
-                    for c in idx_acompanhamentos:
-                        r_custo[var_idx(s, c)] = custos[c]
-                    for c in idx_saladas:
-                        r_custo[var_idx(s, c)] = custos[c]
-                    for c in idx_bebidas:
-                        r_custo[var_idx(s, c)] = custos[c]
-                    for c in idx_frutas:
-                        r_custo[var_idx(s, c)] = custos[c]
-
-                    rows_relax.append(r_custo)
+                    rows_relax.append(entries_custo_slot(s))
                     lhs_relax.append(0.0)
                     rhs_relax.append(self.custo_max_per_capita * 1.25)
 
-            constraints_relax = LinearConstraint(np.array(rows_relax), lhs_relax, rhs_relax)
-            res = milp(c=c_obj, integrality=integrality, constraints=constraints_relax, bounds=bounds)
+            constraints_relax = LinearConstraint(montar_csc(rows_relax), lhs_relax, rhs_relax)
+            res = milp(c=c_obj, integrality=integrality, constraints=constraints_relax, bounds=bounds, options=solver_options)
             if res.status == 0:
                 relaxado = True
 
@@ -661,6 +660,9 @@ class MenuOptimizationSolver:
         Persiste no banco de dados a grade de cardápios revisada e aprovada pelo nutricionista.
         Garante a atualização de vezes_utilizado e ultima_utilizacao dos componentes.
         """
+        if len(slots_aprovados) > 120:
+            raise ValueError("O lote de aprovação excede o limite máximo de 120 refeições por operação.")
+
         salvos = 0
         atualizados = 0
         ignorados = 0

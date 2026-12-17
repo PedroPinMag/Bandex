@@ -18,14 +18,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const formPhotoPreview = document.getElementById("form-photo-preview");
     const formPhotoPlaceholder = document.getElementById("form-photo-placeholder");
     const inputFotoBase64 = document.getElementById("id_foto_base64");
+    const inputFotoArquivo = document.getElementById("id_foto");
 
     let stream = null;
     let capturedDataUrl = "";
     let abrindoCamera = false;
     let modalAberto = false;
 
-    function fecharCamera() {
-        modalAberto = false;
+    function pararStreamCamera() {
         if (stream) {
             stream.getTracks().forEach((track) => track.stop());
             stream = null;
@@ -34,11 +34,20 @@ document.addEventListener("DOMContentLoaded", () => {
             video.pause();
             video.srcObject = null;
         }
+    }
+
+    function fecharCamera() {
+        modalAberto = false;
+        pararStreamCamera();
         if (modal) modal.classList.add("hidden");
     }
 
     async function abrirCamera() {
         if (!modal || !video || abrindoCamera) return;
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+            alert("Câmera indisponível neste navegador ou contexto (é necessário acesso via HTTPS ou localhost).");
+            return;
+        }
         abrindoCamera = true;
         modalAberto = true;
         capturedDataUrl = "";
@@ -67,7 +76,13 @@ document.addEventListener("DOMContentLoaded", () => {
             video.srcObject = stream;
             await video.play();
         } catch (err) {
-            alert("Não foi possível acessar a câmera: " + err.message);
+            let detalhe = "Não foi possível acessar a câmera.";
+            if (err && err.name === "NotAllowedError") {
+                detalhe = "Permissão de acesso à câmera negada pelo navegador.";
+            } else if (err && err.name === "NotFoundError") {
+                detalhe = "Nenhuma câmera conectada foi encontrada.";
+            }
+            alert(detalhe);
             fecharCamera();
         } finally {
             abrindoCamera = false;
@@ -107,6 +122,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             capturedDataUrl = canvas.toDataURL("image/jpeg", 0.90);
 
+            pararStreamCamera();
             if (snapshotImg) {
                 snapshotImg.src = capturedDataUrl;
                 snapshotImg.classList.remove("hidden");
@@ -119,17 +135,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (btnRetake) {
         btnRetake.addEventListener("click", () => {
-            capturedDataUrl = "";
-            if (snapshotImg) snapshotImg.classList.add("hidden");
-            if (video) video.classList.remove("hidden");
-            btnCaptureNow.classList.remove("hidden");
-            confirmActions.classList.add("hidden");
+            abrirCamera();
         });
     }
 
     if (btnUsePhoto) {
         btnUsePhoto.addEventListener("click", () => {
             if (capturedDataUrl) {
+                if (inputFotoArquivo) inputFotoArquivo.value = "";
                 if (inputFotoBase64) inputFotoBase64.value = capturedDataUrl;
                 if (formPhotoPreview) {
                     formPhotoPreview.src = capturedDataUrl;

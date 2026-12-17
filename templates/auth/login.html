@@ -29,6 +29,7 @@
 
         <form method="POST" class="space-y-6 text-left">
             {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
 
             {% if form.errors %}
             <div class="p-4 bg-red-50 dark:bg-red-950/50 border-2 border-red-300 dark:border-red-900 text-red-900 dark:text-red-200 rounded-2xl text-xs font-bold">
@@ -37,8 +38,9 @@
             {% endif %}
 
             <div>
-                <label class="block text-xs uppercase font-black text-zinc-600 dark:text-slate-400 tracking-wider mb-2">Usuário</label>
+                <label for="id_username" class="block text-xs uppercase font-black text-zinc-600 dark:text-slate-400 tracking-wider mb-2">Usuário</label>
                 <input
+                    id="id_username"
                     type="text"
                     name="username"
                     autofocus
@@ -50,8 +52,9 @@
             </div>
 
             <div>
-                <label class="block text-xs uppercase font-black text-zinc-600 dark:text-slate-400 tracking-wider mb-2">Senha</label>
+                <label for="id_password" class="block text-xs uppercase font-black text-zinc-600 dark:text-slate-400 tracking-wider mb-2">Senha</label>
                 <input
+                    id="id_password"
                     type="password"
                     name="password"
                     required

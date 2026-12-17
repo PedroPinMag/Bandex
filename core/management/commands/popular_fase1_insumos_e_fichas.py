@@ -1,6 +1,7 @@
 import re
 from decimal import Decimal
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from datetime import date, timedelta
 
@@ -612,6 +613,9 @@ class Command(BaseCommand):
     help = "Fase 1: Popula Insumos oficiais com fatores TACO/IBGE, converte receitas textuais em Fichas Técnicas estruturadas e gera o Calendário Acadêmico."
 
     def handle(self, *args, **options):
+        if not (settings.DEBUG or getattr(settings, "TESTING", False)):
+            raise CommandError("Comando restrito ao ambiente de desenvolvimento/testes.")
+
         self.stdout.write(self.style.NOTICE(">>> Iniciando Fase 1 da Inteligência Artificial..."))
 
         with transaction.atomic():
@@ -626,7 +630,7 @@ class Command(BaseCommand):
         self.stdout.write("1. Criando e atualizando catálogo institucional de Insumos...")
         insumos_db = {}
         for sku, dados in CATALOGO_INSUMOS_PADRAO.items():
-            insumo, created = Insumo.objects.update_or_create(
+            insumo, created = Insumo.objects.get_or_create(
                 codigo_sku=sku,
                 defaults={
                     "nome": dados["nome"],

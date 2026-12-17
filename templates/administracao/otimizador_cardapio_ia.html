@@ -509,7 +509,8 @@
         // Badges de distribuição proteica
         const badgesContainer = document.getElementById("badgesProteinas");
         badgesContainer.innerHTML = "";
-        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
+        const _escMap = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" };
+        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => (v == null ? "" : String(v).replace(/[&<>"'`]/g, ch => _escMap[ch])));
         const protDist = resumo.distribuicao_proteinas || {};
         for (const [cat, qtd] of Object.entries(protDist)) {
             const badge = document.createElement("span");

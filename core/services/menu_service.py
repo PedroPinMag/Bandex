@@ -83,6 +83,19 @@ class MenuService:
         bebidas_finais = list(bebidas) if bebidas is not None else ([bebida] if bebida else [])
         sobremesas_finais = list(sobremesas) if sobremesas is not None else ([fruta] if fruta else [])
 
+        for item in acompanhamentos:
+            if item.tipo != TipoComponenteCardapio.ACOMPANHAMENTO:
+                raise ValidationError(f"O item '{item.nome}' não pertence ao tipo ACOMPANHAMENTO.")
+        for item in saladas:
+            if item.tipo != TipoComponenteCardapio.SALADA:
+                raise ValidationError(f"O item '{item.nome}' não pertence ao tipo SALADA.")
+        for item in bebidas_finais:
+            if item.tipo != TipoComponenteCardapio.BEBIDA:
+                raise ValidationError(f"O item '{item.nome}' não pertence ao tipo BEBIDA.")
+        for item in sobremesas_finais:
+            if item.tipo != TipoComponenteCardapio.FRUTA:
+                raise ValidationError(f"O item '{item.nome}' não pertence ao tipo FRUTA.")
+
         bebida_primaria = bebidas_finais[0] if bebidas_finais else bebida
         fruta_primaria = sobremesas_finais[0] if sobremesas_finais else fruta
 

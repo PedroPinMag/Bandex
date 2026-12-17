@@ -1,4 +1,5 @@
 import logging
+import math
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -51,6 +52,13 @@ class KitchenRequisitionService:
         Gera uma Requisição de Produção formal a partir de um CardapioRefeicao planejado.
         Calcula os insumos brutos necessários aplicando as FTPs dos pratos cadastrados.
         """
+        split_proteina_animal = float(split_proteina_animal)
+        if not math.isfinite(split_proteina_animal) or not (0.0 <= split_proteina_animal <= 1.0):
+            raise EstoqueException("A proporção de proteína animal deve estar entre 0.0 e 1.0.")
+
+        if comensais_previstos is not None and (int(comensais_previstos) < 0 or int(comensais_previstos) > 50000):
+            raise EstoqueException("O número de comensais previstos deve estar entre 1 e 50.000.")
+
         cardapio = (
             CardapioRefeicao.objects.select_related(
                 "proteina_principal",
@@ -78,6 +86,14 @@ class KitchenRequisitionService:
 
         if not cardapio:
             raise EstoqueException(f"Cardápio ID {cardapio_id} não encontrado.")
+
+        if RequisicaoProducao.objects.filter(
+            cardapio=cardapio,
+            status__in=[StatusRequisicaoProducao.APROVADA, StatusRequisicaoProducao.DISPENSADA],
+        ).exists():
+            raise EstoqueException(
+                f"Já existe uma requisição ativa ou dispensada para o cardápio de {cardapio.data_refeicao:%d/%m/%Y} ({cardapio.get_tipo_refeicao_display()})."
+            )
 
         # Determina comensais previstos: se não informado, consulta modelo de Forecast (IA)
         if comensais_previstos is None or comensais_previstos <= 0:
@@ -169,8 +185,11 @@ class KitchenRequisitionService:
             )
 
         logger.info(
-            f"Requisição {codigo_req} criada com sucesso para {comensais_previstos} comensais: "
-            f"{len(demanda_por_insumo)} itens."
+            "Requisição %s criada com sucesso por %s para %s comensais: %s itens.",
+            codigo_req,
+            getattr(nutricionista, "username", str(nutricionista)),
+            comensais_previstos,
+            len(demanda_por_insumo),
         )
         return requisicao
 
@@ -297,6 +316,11 @@ class KitchenRequisitionService:
                     f"A requisição '{requisicao.codigo}' está cancelada e não pode ser dispensada."
                 )
 
+            if requisicao.status == StatusRequisicaoProducao.RASCUNHO:
+                raise EstoqueException(
+                    f"A requisição '{requisicao.codigo}' está em rascunho e precisa ser aprovada antes da dispensa."
+                )
+
             # Conferência preventiva de saldo
             if conferir_saldo_antes:
                 diagnostico = cls.consultar_disponibilidade_requisicao(requisicao_id)
@@ -310,6 +334,25 @@ class KitchenRequisitionService:
                         f"Não é possível dispensar a requisição {requisicao.codigo}. "
                         f"Estoque insuficiente nos seguintes insumos: {'; '.join(itens_falha)}."
                     )
+
+            # Transição condicional atômica antes da baixa para impedir dupla dispensa em backends sem row lock
+            agora_dispensa = timezone.now()
+            linhas_atualizadas = RequisicaoProducao.objects.filter(
+                pk=requisicao.pk,
+                status=StatusRequisicaoProducao.APROVADA,
+            ).update(
+                status=StatusRequisicaoProducao.DISPENSADA,
+                almoxarife_atendente=almoxarife,
+                finalizado_em=agora_dispensa,
+            )
+            if linhas_atualizadas != 1:
+                raise RequisicaoJaDispensadaError(
+                    f"A requisição '{requisicao.codigo}' não está mais disponível para dispensa."
+                )
+
+            requisicao.status = StatusRequisicaoProducao.DISPENSADA
+            requisicao.almoxarife_atendente = almoxarife
+            requisicao.finalizado_em = agora_dispensa
 
             movimentacoes_totais = []
             itens_atendidos = []
@@ -341,15 +384,11 @@ class KitchenRequisitionService:
                     "lotes_consumidos": [m.lote.numero_lote for m in movs if m.lote],
                 })
 
-            # Atualiza status da requisição
-            requisicao.status = StatusRequisicaoProducao.DISPENSADA
-            requisicao.almoxarife_atendente = almoxarife
-            requisicao.finalizado_em = timezone.now()
-            requisicao.save(update_fields=["status", "almoxarife_atendente", "finalizado_em"])
-
         logger.info(
-            f"Requisição {requisicao.codigo} dispensada com sucesso pelo almoxarife {almoxarife}. "
-            f"{len(movimentacoes_totais)} movimentações FEFO gravadas no livro-razão."
+            "Requisição %s dispensada com sucesso por %s: %s movimentações FEFO gravadas.",
+            requisicao.codigo,
+            getattr(almoxarife, "username", str(almoxarife)),
+            len(movimentacoes_totais),
         )
 
         return {

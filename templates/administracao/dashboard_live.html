@@ -3,7 +3,7 @@
 {% block title %}Painel em Tempo Real - Administração Bandex{% endblock %}
 
 {% block extra_head %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js" integrity="sha384-T/4KgSWuZEPozpPz7rnnp/5lDSnpY1VPJCojf1S81uTHS1E38qgLfMgVsAeRCWc4" crossorigin="anonymous"></script>
 {% endblock %}
 
 {% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
@@ -280,7 +280,7 @@ function liveDashboardApp() {
                     alert(res.error || "Erro ao alterar turno.");
                 }
             } catch (e) {
-                alert("Erro de conexão: " + e.message);
+                alert("Erro de conexão ao tentar alterar o turno.");
             }
         },
 

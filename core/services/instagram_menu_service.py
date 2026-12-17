@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional, List, Tuple
 from PIL import Image, ImageDraw, ImageFont
+from django.utils import timezone
 
 from core.constants import TipoRefeicao, TipoComponenteCardapio, obter_ingredientes_padrao
 from core.models import CardapioRefeicao, ComponenteCardapio
@@ -288,7 +289,7 @@ class InstagramMenuService:
         da próxima semana (Segunda a Domingo), Almoço e Jantar.
         """
         if not data_inicio:
-            hoje = timezone.localtime(timezone.now()).date() if "timezone" in globals() else date.today()
+            hoje = timezone.localtime(timezone.now()).date()
             # Próxima segunda-feira
             dias_ate_segunda = (7 - hoje.weekday()) % 7
             if dias_ate_segunda == 0:

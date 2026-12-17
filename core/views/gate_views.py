@@ -1,5 +1,6 @@
 import json
 import logging
+from datetime import timedelta
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -23,17 +24,20 @@ def _parse_bool(value, default=False) -> bool:
     return bool(value)
 
 
-def _sanitizar_payload_visor(payload):
-    """Retorna apenas os campos mínimos necessários ao visor público do estudante."""
+def _sanitizar_payload_visor(payload, ultimo_evento_em=None):
+    """Retorna apenas os campos mínimos necessários ao visor público do estudante, respeitando TTL."""
     if not isinstance(payload, dict):
         return None
+    if ultimo_evento_em is not None:
+        if (timezone.now() - ultimo_evento_em) > timedelta(seconds=20):
+            return None
     estudante = payload.get("estudante")
     financeiro = payload.get("financeiro")
     return {
         "acesso_liberado": bool(payload.get("acesso_liberado")),
         "requer_confirmacao_operador": bool(payload.get("requer_confirmacao_operador")),
         "foi_refeicao_troca": bool(payload.get("foi_refeicao_troca")),
-        "mensagem": payload.get("mensagem", ""),
+        "mensagem": payload.get("mensagem_visor") or payload.get("mensagem", ""),
         "estudante": (
             {
                 "nome_completo": estudante.get("nome_completo"),
@@ -102,8 +106,10 @@ class MonitorEstudanteView(TemplateView):
 class ValidarEntradaAPIView(PermissaoCatracaMixin, View):
     def post(self, request, *args, **kwargs):
         try:
-            if request.content_type == "application/json":
+            if request.content_type and "application/json" in request.content_type:
                 data = json.loads(request.body.decode("utf-8"))
+                if not isinstance(data, dict):
+                    return JsonResponse({"error": "Corpo da requisição JSON deve ser um objeto."}, status=400)
             else:
                 data = request.POST
         except (json.JSONDecodeError, UnicodeDecodeError):
@@ -139,7 +145,7 @@ class EstadoPontoAPIView(View):
         if funcionario_pode_catraca(request.user):
             payload = ponto.ultimo_evento_payload
         else:
-            payload = _sanitizar_payload_visor(ponto.ultimo_evento_payload)
+            payload = _sanitizar_payload_visor(ponto.ultimo_evento_payload, ponto.ultimo_evento_em)
 
         return JsonResponse({
             "ponto": {

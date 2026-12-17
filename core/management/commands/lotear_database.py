@@ -11,8 +11,9 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Dict, List, Optional, Tuple
 
+from django.conf import settings
 from django.contrib.auth.models import User
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.utils import timezone
 
@@ -103,16 +104,18 @@ def gerar_nome_completo() -> Tuple[str, str]:
 # 3. GERENCIADOR DE OTIMIZAÇÕES SQLITE
 # ------------------------------------------------------------------------------
 def otimizar_conexao_sqlite():
-    """Aplica PRAGMAs agressivos para máxima velocidade de inserção em massa."""
+    """Aplica apenas PRAGMAs seguros de timeout para SQLite em ambiente dev/teste."""
+    if connection.vendor != "sqlite":
+        return
     with connection.cursor() as cursor:
-        cursor.execute("PRAGMA synchronous = OFF;")
-        cursor.execute("PRAGMA journal_mode = MEMORY;")
-        cursor.execute("PRAGMA cache_size = 100000;")
+        cursor.execute("PRAGMA busy_timeout = 20000;")
         cursor.execute("PRAGMA temp_store = MEMORY;")
 
 
 def restaurar_conexao_sqlite():
     """Restaura PRAGMAs seguros para integridade padrão."""
+    if connection.vendor != "sqlite":
+        return
     try:
         with connection.cursor() as cursor:
             cursor.execute("PRAGMA synchronous = NORMAL;")
@@ -838,10 +841,11 @@ def run_lotear_database(
 
     try:
         if limpar_anteriores:
-            print("\n[!] Flag --limpar-anteriores ativada: limpando dados anteriores...")
+            print("\n[!] Flag --limpar-anteriores ativada (dev): limpando dados anteriores...")
             with transaction.atomic():
-                TransacaoFinanceira.objects.all().delete()
-                LogAcessoBandejao.objects.all().delete()
+                with connection.cursor() as cursor:
+                    cursor.execute(f"DELETE FROM {TransacaoFinanceira._meta.db_table};")
+                    cursor.execute(f"DELETE FROM {LogAcessoBandejao._meta.db_table};")
                 MetricaConsumoRefeicao.objects.all().delete()
             print(" -> Limpeza realizada com sucesso.")
 
@@ -898,6 +902,9 @@ class Command(BaseCommand):
         parser.add_argument("--batch-size", type=int, default=2500, help="Tamanho dos lotes de bulk_create (padrão: 2500)")
 
     def handle(self, *args, **options):
+        if not (settings.DEBUG or getattr(settings, "TESTING", False)):
+            raise CommandError("O comando lotear_database é restrito ao ambiente de desenvolvimento/testes.")
+
         run_lotear_database(
             total_alunos=options["alunos"],
             meses_historico=options["meses"],

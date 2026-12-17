@@ -60,13 +60,13 @@
                 <div class="space-y-2 mb-6 p-3 bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800/80 rounded-2xl text-xs">
                     <div class="flex items-center justify-between">
                         <span class="text-slate-500 dark:text-slate-400">Tela do Operador:</span>
-                        <a href="{% url 'core:portaria_operador' ponto.codigo %}" target="_blank" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
+                        <a href="{% url 'core:portaria_operador' ponto.codigo %}" target="_blank" rel="noopener noreferrer" class="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
                             Abrir &nearr;
                         </a>
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="text-slate-500 dark:text-slate-400">Visor do Estudante:</span>
-                        <a href="{% url 'core:portaria_visor' ponto.codigo %}" target="_blank" class="font-bold text-sky-600 dark:text-sky-400 hover:underline">
+                        <a href="{% url 'core:portaria_visor' ponto.codigo %}" target="_blank" rel="noopener noreferrer" class="font-bold text-sky-600 dark:text-sky-400 hover:underline">
                             Abrir &nearr;
                         </a>
                     </div>

@@ -96,8 +96,10 @@ class CartaoQRCodeView(PermissaoCentralMixin, DetailView):
 class AdicionarSaldoAPIView(PermissaoCentralMixin, View):
     def post(self, request, *args, **kwargs):
         try:
-            if request.content_type == "application/json":
+            if request.content_type and "application/json" in request.content_type:
                 data = json.loads(request.body.decode("utf-8"))
+                if not isinstance(data, dict):
+                    return JsonResponse({"error": "Corpo da requisição JSON deve ser um objeto."}, status=400)
             else:
                 data = request.POST
         except (json.JSONDecodeError, UnicodeDecodeError):
@@ -117,6 +119,9 @@ class AdicionarSaldoAPIView(PermissaoCentralMixin, View):
         try:
             valor_dec = Decimal(str(valor).replace(",", "."))
         except InvalidOperation:
+            return JsonResponse({"error": "Valor da recarga inválido."}, status=400)
+
+        if not valor_dec.is_finite():
             return JsonResponse({"error": "Valor da recarga inválido."}, status=400)
 
         try:

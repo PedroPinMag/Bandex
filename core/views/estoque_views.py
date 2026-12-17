@@ -202,9 +202,12 @@ class EntradaNotaFiscalView(PermissaoEstoqueMixin, View):
         except EstoqueException as e:
             messages.error(request, f"Erro no registro de estoque: {e}")
             return redirect("core:estoque_entrada_nf")
-        except Exception as e:
+        except (ValueError, TypeError, InvalidOperation):
+            messages.error(request, "Dados inválidos informados nos campos da nota fiscal.")
+            return redirect("core:estoque_entrada_nf")
+        except Exception:
             logger.exception("Erro inesperado na entrada de nota fiscal.")
-            messages.error(request, f"Erro inesperado no processamento: {e}")
+            messages.error(request, "Erro interno no processamento da entrada de nota fiscal.")
             return redirect("core:estoque_entrada_nf")
 
 
@@ -272,9 +275,12 @@ class RegistroAvariaView(PermissaoEstoqueMixin, View):
         except EstoqueException as e:
             messages.error(request, f"Erro ao registrar avaria: {e}")
             return redirect("core:estoque_avaria_nova")
-        except Exception as e:
+        except (ValueError, TypeError, InvalidOperation):
+            messages.error(request, "Informe valores numéricos válidos para registrar a avaria.")
+            return redirect("core:estoque_avaria_nova")
+        except Exception:
             logger.exception("Erro inesperado no registro de perda/avaria.")
-            messages.error(request, f"Erro inesperado: {e}")
+            messages.error(request, "Erro interno ao registrar perda/avaria.")
             return redirect("core:estoque_avaria_nova")
 
 
@@ -339,6 +345,9 @@ class RequisicoesProducaoListView(PermissaoEstoqueMixin, View):
                 f"Requisição {req.codigo} gerada via FTP com sucesso para {req.comensais_previstos} comensais!"
             )
             return redirect("core:estoque_requisicao_detail", pk=req.pk)
+        except (ValueError, TypeError):
+            messages.error(request, "Parâmetros inválidos para gerar a requisição.")
+            return redirect("core:estoque_requisicoes")
         except EstoqueException as e:
             messages.error(request, f"Erro ao gerar requisição: {e}")
             return redirect("core:estoque_requisicoes")
@@ -445,10 +454,16 @@ class InventarioEstoqueListView(PermissaoEstoqueMixin, View):
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Abertura de nova contagem de inventário físico."""
-        local_id = request.POST.get("local_id")
+        local_id_raw = request.POST.get("local_id", "").strip()
         obs = request.POST.get("observacoes", "").strip()
 
-        local = get_object_or_404(AlmoxarifadoLocal, pk=local_id)
+        try:
+            local_id = int(local_id_raw)
+        except (ValueError, TypeError):
+            messages.error(request, "Local de armazenamento inválido.")
+            return redirect("core:estoque_inventario")
+
+        local = get_object_or_404(AlmoxarifadoLocal, pk=local_id, ativo=True)
 
         # Gera código único de inventário com precisão de segundos + sufixo aleatório
         agora_local = timezone.localtime(timezone.now())
@@ -525,8 +540,8 @@ class InventarioContagemView(PermissaoEstoqueMixin, View):
                 pk=pk,
             )
 
-            if inventario.status == StatusInventario.APROVADO:
-                messages.warning(request, "Este inventário já foi aprovado e finalizado.")
+            if inventario.status in (StatusInventario.APROVADO, StatusInventario.CANCELADO):
+                messages.warning(request, "Este inventário já foi encerrado e não aceita alterações.")
                 return redirect("core:estoque_inventario_contagem", pk=pk)
 
             itens_ids = request.POST.getlist("item_id[]")
