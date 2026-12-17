@@ -5,18 +5,18 @@
 {% block content %}
 <div class="max-w-xl mx-auto px-4 py-8">
     <!-- Barra de Controle Não Impressa -->
-    <div class="mb-6 flex flex-col sm:flex-row justify-between items-center gap-4 no-print bg-zinc-50 border border-zinc-200 p-4 rounded-2xl">
-        <a href="{% url 'core:central_hub' %}" class="h-11 px-4 bg-white border border-zinc-300 hover:bg-zinc-100 text-zinc-800 font-bold rounded-xl text-xs flex items-center gap-2 transition-all shadow-sm">
+    <div class="mb-6 flex flex-col sm:flex-row justify-between items-center gap-4 no-print bg-zinc-50 dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 p-4 rounded-2xl">
+        <a href="{% url 'core:central_hub' %}" class="h-11 px-4 bg-white dark:bg-slate-800 border border-zinc-300 dark:border-slate-700 hover:bg-zinc-100 dark:hover:bg-slate-700 text-zinc-800 dark:text-slate-200 font-bold rounded-xl text-xs flex items-center gap-2 transition-all shadow-sm">
             &larr; Voltar à Central
         </a>
         <div class="flex items-center gap-2">
-            <button onclick="window.print()" class="h-11 px-6 bg-zinc-950 hover:bg-zinc-800 text-white font-black rounded-xl text-xs flex items-center gap-2 shadow-md hover:shadow-lg transition-all active:scale-95">
+            <button onclick="window.print()" class="h-11 px-6 bg-zinc-950 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white font-black rounded-xl text-xs flex items-center gap-2 shadow-md hover:shadow-lg transition-all active:scale-95">
                 <span>🖨️</span> IMPRIMIR CARTEIRINHA TÉRMICA (80mm)
             </button>
         </div>
     </div>
 
-    <div class="no-print text-center text-xs text-zinc-500 mb-6 font-medium">
+    <div class="no-print text-center text-xs text-zinc-500 dark:text-slate-400 mb-6 font-medium">
         <span>ℹ️ Formato calibrado para bobina contínua de 80mm (ESC/POS). Ao imprimir, selecione o tamanho de papel de 80mm na sua impressora térmica.</span>
     </div>
 

@@ -5,44 +5,44 @@
 
 {% block content %}
 <div class="max-w-3xl mx-auto px-4 py-8 sm:py-12" x-data="estudanteFormApp()">
-    <div class="mb-8 flex items-center justify-between border-b border-zinc-200 pb-6">
+    <div class="mb-8 flex items-center justify-between border-b border-zinc-200 dark:border-slate-800 pb-6">
         <div>
-            <h1 class="text-3xl font-black text-zinc-950 tracking-tight">
+            <h1 class="text-3xl font-black text-zinc-950 dark:text-white tracking-tight">
                 {% if form.instance.pk %}Editar Estudante{% else %}Novo Estudante{% endif %}
             </h1>
-            <p class="text-zinc-500 text-sm mt-1">Preencha os dados e anexe a foto do aluno.</p>
+            <p class="text-zinc-500 dark:text-slate-400 text-sm mt-1">Preencha os dados e anexe a foto do aluno.</p>
         </div>
-        <a href="{% url 'core:central_hub' %}" class="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-bold rounded-xl text-xs transition-colors">
+        <a href="{% url 'core:central_hub' %}" class="px-4 py-2 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-800 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors">
             &larr; Voltar
         </a>
     </div>
 
-    <form method="POST" enctype="multipart/form-data" class="bg-white border-2 border-zinc-300 rounded-3xl p-6 sm:p-10 shadow-sm space-y-8">
+    <form method="POST" enctype="multipart/form-data" class="bg-white dark:bg-slate-900 border-2 border-zinc-300 dark:border-slate-800 rounded-3xl p-6 sm:p-10 shadow-sm space-y-8">
         {% csrf_token %}
         {{ form.foto_base64 }}
 
         <!-- Bloco de Foto do Aluno (Separado do fluxo da Câmera) -->
-        <div class="p-6 bg-zinc-50 border-2 border-zinc-200 rounded-3xl flex flex-col sm:flex-row items-center gap-6">
-            <div class="relative w-32 h-32 bg-zinc-200 rounded-2xl border-2 border-zinc-300 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
+        <div class="p-6 bg-zinc-50 dark:bg-slate-800/60 border-2 border-zinc-200 dark:border-slate-700 rounded-3xl flex flex-col sm:flex-row items-center gap-6">
+            <div class="relative w-32 h-32 bg-zinc-200 dark:bg-slate-800 rounded-2xl border-2 border-zinc-300 dark:border-slate-700 flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
                 {% if form.instance.foto %}
                 <img id="form-photo-preview" src="{{ form.instance.foto.url }}" class="w-full h-full object-cover">
                 {% else %}
                 <img id="form-photo-preview" class="hidden w-full h-full object-cover">
-                <span id="form-photo-placeholder" class="text-zinc-400 text-3xl font-black">📷</span>
+                <span id="form-photo-placeholder" class="text-zinc-400 dark:text-slate-500 text-3xl font-black">📷</span>
                 {% endif %}
             </div>
 
             <div class="flex-1 text-center sm:text-left space-y-3">
-                <span class="text-xs uppercase font-black text-zinc-400 tracking-wider block">Foto de Identificação</span>
+                <span class="text-xs uppercase font-black text-zinc-400 dark:text-slate-400 tracking-wider block">Foto de Identificação</span>
                 <div class="flex flex-wrap gap-2 justify-center sm:justify-start">
                     <button
                         type="button"
                         id="btn-open-camera-modal"
-                        class="h-14 px-6 bg-zinc-900 hover:bg-zinc-800 active:bg-zinc-950 text-white font-bold rounded-2xl text-sm transition-all shadow flex items-center gap-2"
+                        class="h-14 px-6 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 active:bg-zinc-950 text-white font-bold rounded-2xl text-sm transition-all shadow flex items-center gap-2"
                     >
                         <span>📷</span> ADICIONAR FOTO
                     </button>
-                    <label class="h-14 px-5 bg-white border-2 border-zinc-300 hover:bg-zinc-100 active:bg-zinc-200 text-zinc-800 font-bold rounded-2xl text-xs transition-colors cursor-pointer flex items-center justify-center">
+                    <label class="h-14 px-5 bg-white dark:bg-slate-900 border-2 border-zinc-300 dark:border-slate-700 hover:bg-zinc-100 dark:hover:bg-slate-800 active:bg-zinc-200 text-zinc-800 dark:text-slate-200 font-bold rounded-2xl text-xs transition-colors cursor-pointer flex items-center justify-center">
                         <span>Arquivo do PC</span>
                         <input type="file" name="foto" id="id_foto" accept="image/*" class="hidden" onchange="carregarFotoArquivo(this)">
                     </label>
@@ -54,35 +54,35 @@
         <div class="space-y-5">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                    <label class="block text-xs uppercase font-black text-zinc-700 dark:text-slate-300 tracking-wider mb-1.5">
                         Matrícula *
                     </label>
                     {{ form.matricula }}
-                    {% if form.matricula.errors %}<p class="text-xs text-red-600 font-bold mt-1">{{ form.matricula.errors.0 }}</p>{% endif %}
+                    {% if form.matricula.errors %}<p class="text-xs text-red-600 dark:text-red-400 font-bold mt-1">{{ form.matricula.errors.0 }}</p>{% endif %}
                 </div>
 
                 <div>
-                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                    <label class="block text-xs uppercase font-black text-zinc-700 dark:text-slate-300 tracking-wider mb-1.5">
                         Nome Completo *
                     </label>
                     {{ form.nome_completo }}
-                    {% if form.nome_completo.errors %}<p class="text-xs text-red-600 font-bold mt-1">{{ form.nome_completo.errors.0 }}</p>{% endif %}
+                    {% if form.nome_completo.errors %}<p class="text-xs text-red-600 dark:text-red-400 font-bold mt-1">{{ form.nome_completo.errors.0 }}</p>{% endif %}
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                    <label class="block text-xs uppercase font-black text-zinc-700 dark:text-slate-300 tracking-wider mb-1.5">
                         Pronome
                     </label>
                     {{ form.pronome }}
                 </div>
 
                 <div>
-                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                    <label class="block text-xs uppercase font-black text-zinc-700 dark:text-slate-300 tracking-wider mb-1.5">
                         Categoria *
                     </label>
-                    <select name="categoria" id="id_categoria" x-model="categoria" @change="ajustarCategoria" class="w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base font-bold focus:border-zinc-900 focus:outline-none">
+                    <select name="categoria" id="id_categoria" x-model="categoria" @change="ajustarCategoria" class="w-full h-14 px-4 bg-white dark:bg-slate-950 border-2 border-zinc-300 dark:border-slate-700 rounded-2xl text-zinc-950 dark:text-white text-base font-bold focus:border-zinc-900 dark:focus:border-emerald-500 focus:outline-none">
                         <option value="GERAL" {% if form.instance.categoria == 'GERAL' %}selected{% endif %}>Geral (Pagante)</option>
                         <option value="BOLSISTA" {% if form.instance.categoria == 'BOLSISTA' %}selected{% endif %}>Bolsista (Isento)</option>
                         <option value="ALOJADO" {% if form.instance.categoria == 'ALOJADO' %}selected{% endif %}>Alojado (Isento)</option>
@@ -92,14 +92,14 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                    <label class="block text-xs uppercase font-black text-zinc-700 dark:text-slate-300 tracking-wider mb-1.5">
                         Situação da Matrícula *
                     </label>
                     {{ form.status_elegibilidade }}
                 </div>
 
                 <div>
-                    <label class="block text-xs uppercase font-black text-zinc-700 tracking-wider mb-1.5">
+                    <label class="block text-xs uppercase font-black text-zinc-700 dark:text-slate-300 tracking-wider mb-1.5">
                         Observação / Motivo
                     </label>
                     {{ form.motivo_inelegibilidade }}
@@ -108,8 +108,8 @@
         </div>
 
         <!-- Autorizações de Troca de Refeição -->
-        <div class="p-6 bg-zinc-50 border-2 border-zinc-200 rounded-3xl space-y-3">
-            <h3 class="text-xs uppercase font-black text-zinc-700 tracking-wider">
+        <div class="p-6 bg-zinc-50 dark:bg-slate-800/60 border-2 border-zinc-200 dark:border-slate-700 rounded-3xl space-y-3">
+            <h3 class="text-xs uppercase font-black text-zinc-700 dark:text-slate-300 tracking-wider">
                 Regras de Troca de Refeição
             </h3>
 
@@ -118,8 +118,8 @@
                     <input type="checkbox" name="permite_dois_almocos_por_janta" id="id_permite_dois_almocos_por_janta"
                         x-model="permiteAlmoco"
                         :disabled="isIsento"
-                        class="w-6 h-6 text-emerald-600 bg-white border-2 border-zinc-400 rounded-xl">
-                    <span class="text-sm font-bold text-zinc-900">
+                        class="w-6 h-6 text-emerald-600 bg-white dark:bg-slate-900 border-2 border-zinc-400 dark:border-slate-600 rounded-xl">
+                    <span class="text-sm font-bold text-zinc-900 dark:text-slate-200">
                         Permitir 2 almoços (sem direito a jantar no mesmo dia)
                     </span>
                 </label>
@@ -128,8 +128,8 @@
                     <input type="checkbox" name="permite_duas_jantas_por_almoco" id="id_permite_duas_jantas_por_almoco"
                         x-model="permiteJanta"
                         :disabled="isIsento"
-                        class="w-6 h-6 text-emerald-600 bg-white border-2 border-zinc-400 rounded-xl">
-                    <span class="text-sm font-bold text-zinc-900">
+                        class="w-6 h-6 text-emerald-600 bg-white dark:bg-slate-900 border-2 border-zinc-400 dark:border-slate-600 rounded-xl">
+                    <span class="text-sm font-bold text-zinc-900 dark:text-slate-200">
                         Permitir 2 jantares (sem direito a almoço no dia seguinte)
                     </span>
                 </label>
@@ -137,8 +137,8 @@
         </div>
 
         <!-- Botões Finais Grandes e Táteis -->
-        <div class="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t border-zinc-200">
-            <a href="{% url 'core:central_hub' %}" class="h-14 px-8 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold rounded-2xl text-sm transition-colors flex items-center justify-center">
+        <div class="flex flex-col sm:flex-row justify-end gap-3 pt-4 border-t border-zinc-200 dark:border-slate-800">
+            <a href="{% url 'core:central_hub' %}" class="h-14 px-8 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-700 dark:text-slate-200 font-bold rounded-2xl text-sm transition-colors flex items-center justify-center">
                 Cancelar
             </a>
             <button type="submit" class="h-16 px-12 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-lg rounded-2xl transition-all shadow-md flex items-center justify-center">
@@ -149,10 +149,10 @@
 
     <!-- MODAL DEDICADO DE CAPTURA COM WEBCAM -->
     <div id="camera-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl flex flex-col items-center">
+        <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl flex flex-col items-center">
             <div class="w-full flex justify-between items-center mb-4">
-                <h3 class="text-lg font-black text-zinc-950">Tirar Foto do Estudante</h3>
-                <button type="button" id="btn-close-camera" class="w-10 h-10 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-bold flex items-center justify-center text-lg">
+                <h3 class="text-lg font-black text-zinc-950 dark:text-white">Tirar Foto do Estudante</h3>
+                <button type="button" id="btn-close-camera" class="w-10 h-10 rounded-full bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-700 dark:text-slate-300 font-bold flex items-center justify-center text-lg">
                     ✕
                 </button>
             </div>

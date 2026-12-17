@@ -5,7 +5,7 @@
 {% block content %}
 <div class="space-y-6" x-data="{ modalAbertura: false }">
     <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-200 dark:border-slate-800">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-slate-800">
         <div>
             <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
                 <span>📋</span>
@@ -15,9 +15,14 @@
                 Contagem periódica cega, conciliação de divergências e geração automática de ajustes contábeis.
             </p>
         </div>
-        <button type="button" @click="modalAbertura = true" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition-all shadow-sm self-start sm:self-auto flex items-center gap-2">
-            <span>➕</span> Nova Auditoria / Contagem
-        </button>
+        <div class="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+            <a href="{% url 'core:estoque_hub' %}" class="h-10 px-4 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 border border-zinc-200 dark:border-slate-700 text-zinc-700 dark:text-slate-200 font-bold rounded-xl text-sm transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+                <span>&larr;</span> Voltar ao Painel
+            </a>
+            <button type="button" @click="modalAbertura = true" class="h-10 px-4 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-bold rounded-xl text-sm transition-colors shadow-sm inline-flex items-center gap-2 whitespace-nowrap">
+                <span>➕</span> Nova Auditoria / Contagem
+            </button>
+        </div>
     </div>
 
     <!-- Sub-nav -->
@@ -26,55 +31,57 @@
     <!-- Tabela de Auditorias -->
     <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border-collapse">
+            <table class="w-full text-left text-sm border-collapse">
                 <thead>
-                    <tr class="bg-zinc-50 dark:bg-slate-800/50 border-b border-zinc-200 dark:border-slate-800 text-zinc-500 dark:text-slate-400 font-black uppercase">
-                        <th class="py-3 px-4">Código Auditoria</th>
+                    <tr class="bg-zinc-50 dark:bg-slate-800/50 border-b border-zinc-200 dark:border-slate-800 text-xs text-zinc-500 dark:text-slate-400 font-black uppercase tracking-wider">
+                        <th class="py-3 px-4 whitespace-nowrap">Código Auditoria</th>
                         <th class="py-3 px-3">Local Armazenamento</th>
-                        <th class="py-3 px-3">Abertura</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Abertura</th>
                         <th class="py-3 px-3">Responsável</th>
-                        <th class="py-3 px-3 text-right">Divergência Total</th>
-                        <th class="py-3 px-3 text-center">Status</th>
-                        <th class="py-3 px-4 text-center">Ação</th>
+                        <th class="py-3 px-3 text-right whitespace-nowrap">Divergência</th>
+                        <th class="py-3 px-3 text-center whitespace-nowrap">Status</th>
+                        <th class="py-3 px-4 text-center whitespace-nowrap">Ação</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-zinc-100 dark:divide-slate-800 font-medium">
                     {% for inv in inventarios %}
                     <tr class="hover:bg-zinc-50 dark:hover:bg-slate-800/40 transition-colors">
-                        <td class="py-3 px-4 font-mono font-bold text-zinc-900 dark:text-white">
+                        <td class="py-3 px-4 align-middle whitespace-nowrap font-mono font-bold text-sm text-zinc-900 dark:text-white">
                             {{ inv.codigo }}
                         </td>
-                        <td class="py-3 px-3 font-semibold text-zinc-800 dark:text-slate-200">
+                        <td class="py-3 px-3 align-middle font-semibold text-sm text-zinc-800 dark:text-slate-200">
                             {{ inv.local.nome }}
                         </td>
-                        <td class="py-3 px-3 font-mono text-zinc-500">
+                        <td class="py-3 px-3 align-middle whitespace-nowrap font-mono text-sm text-zinc-500 dark:text-slate-400">
                             {{ inv.data_abertura|date:"d/m/Y H:i" }}
                         </td>
-                        <td class="py-3 px-3 text-zinc-600 dark:text-slate-400">
+                        <td class="py-3 px-3 align-middle text-sm text-zinc-600 dark:text-slate-400">
                             {{ inv.responsavel_abertura.username }}
                         </td>
-                        <td class="py-3 px-3 text-right font-mono font-bold
+                        <td class="py-3 px-3 align-middle text-right whitespace-nowrap font-mono font-bold text-sm
                             {% if inv.valor_total_divergencia != 0 %}text-rose-600 dark:text-rose-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">
                             R$ {{ inv.valor_total_divergencia|floatformat:2 }}
                         </td>
-                        <td class="py-3 px-3 text-center">
-                            <span class="px-2.5 py-1 rounded-full text-[11px] font-black
-                                {% if inv.status == 'APROVADO' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300
-                                {% elif inv.status == 'ABERTO' %}bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300
-                                {% elif inv.status == 'CONCILIADO' %}bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300
-                                {% else %}bg-zinc-100 text-zinc-600{% endif %}">
+                        <td class="py-3 px-3 align-middle text-center">
+                            <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border
+                                {% if inv.status == 'APROVADO' %}bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60
+                                {% elif inv.status == 'ABERTO' %}bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60
+                                {% elif inv.status == 'CONCILIADO' %}bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/70
+                                {% else %}bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700{% endif %}">
                                 {{ inv.get_status_display }}
                             </span>
                         </td>
-                        <td class="py-3 px-4 text-center">
-                            <a href="{% url 'core:estoque_inventario_contagem' inv.pk %}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-xs transition-colors shadow-sm">
-                                <span>🔍</span> Contagem & Conciliação
-                            </a>
+                        <td class="py-3 px-4 align-middle text-center">
+                            <div class="flex items-center justify-center flex-nowrap">
+                                <a href="{% url 'core:estoque_inventario_contagem' inv.pk %}" class="h-9 px-3 rounded-xl bg-zinc-900 dark:bg-amber-600 hover:bg-zinc-800 dark:hover:bg-amber-500 text-white font-bold text-xs transition-colors shadow-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                                    <span>🔍</span> Contagem
+                                </a>
+                            </div>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7" class="py-8 text-center text-zinc-500 font-semibold">
+                        <td colspan="7" class="py-10 text-center text-zinc-500 dark:text-slate-400 font-semibold">
                             Nenhum processo de inventário aberto até o momento.
                         </td>
                     </tr>

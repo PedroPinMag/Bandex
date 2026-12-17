@@ -5,21 +5,21 @@
 {% block content %}
 <div class="space-y-6">
     <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-200 dark:border-slate-800">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-slate-800">
         <div>
             <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
                 <span>📦</span>
                 <span>Almoxarifado & Controle de Estoque</span>
             </h1>
             <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
-                Gestão sanitária com despacho FEFO, auditoria em livro-razão imutável e recálculo contábil de PMP.
+                Gestão sanitária com prioridade por validade, auditoria em livro-razão imutável e recálculo automático do preço médio.
             </p>
         </div>
-        <div class="flex items-center gap-2 self-start sm:self-auto">
-            <a href="{% url 'core:estoque_entrada_nf' %}" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition-all shadow-sm flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+            <a href="{% url 'core:estoque_entrada_nf' %}" class="h-10 px-4 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-bold rounded-xl text-sm transition-colors shadow-sm inline-flex items-center gap-2 whitespace-nowrap">
                 <span>📥</span> Entrada de NF-e
             </a>
-            <a href="{% url 'core:estoque_avaria_nova' %}" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-900/60 dark:text-rose-300 font-bold rounded-xl text-sm transition-all flex items-center gap-2">
+            <a href="{% url 'core:estoque_avaria_nova' %}" class="h-10 px-4 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 dark:border-rose-900/60 dark:text-rose-300 font-bold rounded-xl text-sm transition-colors inline-flex items-center gap-2 whitespace-nowrap">
                 <span>⚠️</span> Avaria / Descarte
             </a>
         </div>
@@ -54,7 +54,7 @@
                 <span class="text-2xl font-black font-mono {% if kpis.total_abaixo_minimo > 0 %}text-rose-600 dark:text-rose-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">
                     {{ kpis.total_abaixo_minimo }}
                 </span>
-                <span class="text-xs font-bold text-zinc-500 dark:text-slate-400">itens abaixo do mín.</span>
+                <span class="text-xs font-bold text-zinc-500 dark:text-slate-400">itens abaixo do mínimo</span>
                 {% if kpis.total_abaixo_minimo > 0 %}
                 <span class="flex h-2.5 w-2.5 relative ml-auto">
                     <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
@@ -80,7 +80,7 @@
                 <span class="text-xs font-bold text-zinc-500 dark:text-slate-400">lotes em risco</span>
             </div>
             <p class="text-xs text-zinc-500 dark:text-slate-400 mt-1 font-semibold">
-                Priorizados para preparo pelo motor FEFO
+                Priorizados para preparo pela validade
             </p>
         </div>
 
@@ -144,50 +144,53 @@
             </div>
 
             <div class="overflow-x-auto flex-1">
-                <table class="w-full text-left border-collapse text-xs">
+                <table class="w-full text-left border-collapse text-sm">
                     <thead>
-                        <tr class="bg-zinc-50/75 dark:bg-slate-800/50 border-b border-zinc-200 dark:border-slate-800 text-zinc-500 dark:text-slate-400 font-black uppercase tracking-wider">
+                        <tr class="bg-zinc-50/75 dark:bg-slate-800/50 border-b border-zinc-200 dark:border-slate-800 text-xs text-zinc-500 dark:text-slate-400 font-black uppercase tracking-wider">
                             <th class="py-3 px-4">Insumo / SKU</th>
-                            <th class="py-3 px-3">Categoria</th>
-                            <th class="py-3 px-3 text-right">Saldo Físico</th>
-                            <th class="py-3 px-3 text-right">Estoque Mín.</th>
-                            <th class="py-3 px-3 text-right">PMP (Custo Méd.)</th>
-                            <th class="py-3 px-4 text-center">Ações</th>
+                            <th class="py-3 px-2.5 text-center">Categoria</th>
+                            <th class="py-3 px-2.5 text-right whitespace-nowrap">Saldo / Mínimo</th>
+                            <th class="py-3 px-2.5 text-right whitespace-nowrap">Preço Médio</th>
+                            <th class="py-3 px-4 text-center whitespace-nowrap">Ações</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-zinc-100 dark:divide-slate-800 font-medium">
                         {% for insumo in insumos %}
                         <tr class="hover:bg-zinc-50 dark:hover:bg-slate-800/40 transition-colors">
-                            <td class="py-3 px-4">
-                                <div class="font-bold text-zinc-950 dark:text-white text-sm">{{ insumo.nome }}</div>
-                                <div class="font-mono text-[11px] text-zinc-400">{{ insumo.codigo_sku }}</div>
+                            <td class="py-3 px-4 align-middle min-w-0">
+                                <div class="font-bold text-zinc-950 dark:text-white text-sm sm:text-base leading-snug">{{ insumo.nome }}</div>
+                                <div class="font-mono text-xs text-zinc-400 mt-0.5">{{ insumo.codigo_sku }}</div>
                             </td>
-                            <td class="py-3 px-3">
-                                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-zinc-100 dark:bg-slate-800 text-zinc-600 dark:text-slate-300">
+                            <td class="py-3 px-2.5 align-middle text-center">
+                                <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-semibold border bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700 text-center leading-tight">
                                     {{ insumo.get_categoria_display }}
                                 </span>
                             </td>
-                            <td class="py-3 px-3 text-right font-mono font-bold text-sm">
-                                <span class="{% if insumo.is_abaixo_estoque_minimo %}text-rose-600 dark:text-rose-400{% else %}text-zinc-900 dark:text-white{% endif %}">
-                                    {{ insumo.estoque_atual|floatformat:2 }}
-                                </span>
-                                <span class="text-zinc-400 text-xs font-normal">{{ insumo.unidade_base }}</span>
+                            <td class="py-3 px-2.5 align-middle text-right whitespace-nowrap font-mono">
+                                <div class="font-bold text-sm sm:text-base">
+                                    <span class="{% if insumo.is_abaixo_estoque_minimo %}text-rose-600 dark:text-rose-400{% else %}text-zinc-900 dark:text-white{% endif %}">
+                                        {{ insumo.estoque_atual|floatformat:2 }}
+                                    </span>
+                                    <span class="text-zinc-400 text-xs font-normal">{{ insumo.unidade_base }}</span>
+                                </div>
+                                <div class="text-xs text-zinc-500 dark:text-slate-400">
+                                    Mín: {{ insumo.estoque_minimo|floatformat:1 }} {{ insumo.unidade_base }}
+                                </div>
                             </td>
-                            <td class="py-3 px-3 text-right font-mono text-zinc-500 dark:text-slate-400">
-                                {{ insumo.estoque_minimo|floatformat:1 }} {{ insumo.unidade_base }}
+                            <td class="py-3 px-2.5 align-middle text-right whitespace-nowrap font-mono text-sm text-zinc-700 dark:text-slate-300">
+                                R$ {{ insumo.custo_unitario|floatformat:2 }}
                             </td>
-                            <td class="py-3 px-3 text-right font-mono text-zinc-700 dark:text-slate-300">
-                                R$ {{ insumo.custo_unitario|floatformat:4 }}
-                            </td>
-                            <td class="py-3 px-4 text-center">
-                                <a href="{% url 'core:estoque_insumo_lotes' insumo.pk %}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-amber-950/40 text-zinc-700 dark:text-slate-300 hover:text-amber-800 dark:hover:text-amber-300 font-bold text-xs transition-colors">
-                                    <span>🔍</span> Lotes & Extrato
-                                </a>
+                            <td class="py-3 px-4 align-middle text-center">
+                                <div class="flex items-center justify-center flex-nowrap">
+                                    <a href="{% url 'core:estoque_insumo_lotes' insumo.pk %}" class="h-9 px-3 rounded-xl bg-zinc-100 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-zinc-200 dark:border-slate-700 text-zinc-700 dark:text-slate-200 hover:text-amber-800 dark:hover:text-amber-300 font-bold text-xs transition-colors inline-flex items-center justify-center gap-1 whitespace-nowrap">
+                                        <span>🔍</span> Lotes
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="py-8 text-center text-zinc-500 dark:text-slate-400 font-semibold">
+                            <td colspan="5" class="py-10 text-center text-zinc-500 dark:text-slate-400 font-semibold text-base">
                                 Nenhum insumo encontrado com os critérios de filtro informados.
                             </td>
                         </tr>
@@ -204,30 +207,30 @@
                 <div class="flex items-center justify-between pb-3 mb-3 border-b border-zinc-200 dark:border-slate-800">
                     <h3 class="font-black text-sm text-zinc-950 dark:text-white flex items-center gap-2">
                         <span>⏳</span>
-                        <span>Vencimentos Próximos (FEFO)</span>
+                        <span>Vencimentos Próximos</span>
                     </h3>
                 </div>
 
                 <div class="space-y-3">
                     {% for lote in lotes_urgentes %}
-                    <div class="p-3 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-xl flex items-center justify-between text-xs">
-                        <div>
-                            <div class="font-bold text-zinc-900 dark:text-white">{{ lote.insumo.nome }}</div>
-                            <div class="text-zinc-500 dark:text-slate-400 font-mono text-[11px]">
+                    <div class="p-3.5 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-xl flex items-center justify-between gap-3 text-sm">
+                        <div class="min-w-0">
+                            <div class="font-bold text-zinc-900 dark:text-white truncate">{{ lote.insumo.nome }}</div>
+                            <div class="text-zinc-500 dark:text-slate-400 font-mono text-xs mt-0.5">
                                 Lote: {{ lote.numero_lote }} • {{ lote.local_armazenamento.nome }}
                             </div>
                         </div>
-                        <div class="text-right">
+                        <div class="text-right shrink-0">
                             <div class="font-bold text-amber-700 dark:text-amber-400">
                                 Val: {{ lote.data_validade|date:"d/m/Y" }}
                             </div>
-                            <div class="font-mono text-zinc-600 dark:text-slate-400 font-semibold">
+                            <div class="font-mono text-xs text-zinc-600 dark:text-slate-400 font-semibold">
                                 {{ lote.quantidade_atual|floatformat:1 }} {{ lote.insumo.unidade_base }}
                             </div>
                         </div>
                     </div>
                     {% empty %}
-                    <p class="text-xs text-zinc-500 dark:text-slate-400 py-3 text-center">
+                    <p class="text-sm text-zinc-500 dark:text-slate-400 py-3 text-center">
                         Nenhum lote com validade crítica identificada no momento.
                     </p>
                     {% endfor %}
@@ -239,29 +242,29 @@
                 <div class="flex items-center justify-between pb-3 mb-3 border-b border-zinc-200 dark:border-slate-800">
                     <h3 class="font-black text-sm text-zinc-950 dark:text-white flex items-center gap-2">
                         <span>📑</span>
-                        <span>Últimos Lançamentos (Ledger)</span>
+                        <span>Últimos Lançamentos</span>
                     </h3>
                 </div>
 
                 <div class="space-y-3">
                     {% for mov in movimentacoes_recentes %}
-                    <div class="text-xs border-b border-zinc-100 dark:border-slate-800/80 pb-2.5 last:border-0 last:pb-0">
-                        <div class="flex items-center justify-between">
-                            <span class="font-bold text-zinc-900 dark:text-white">{{ mov.insumo.nome }}</span>
-                            <span class="font-mono font-bold text-[11px]
+                    <div class="text-sm border-b border-zinc-100 dark:border-slate-800/80 pb-3 last:border-0 last:pb-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-zinc-900 dark:text-white truncate">{{ mov.insumo.nome }}</span>
+                            <span class="font-mono font-bold text-xs shrink-0
                                 {% if 'ENTRADA' in mov.tipo %}text-emerald-600 dark:text-emerald-400
                                 {% elif 'SAIDA' in mov.tipo %}text-rose-600 dark:text-rose-400
                                 {% else %}text-zinc-600 dark:text-slate-300{% endif %}">
                                 {% if 'ENTRADA' in mov.tipo %}+{% elif 'SAIDA' in mov.tipo %}-{% endif %}{{ mov.quantidade|floatformat:2 }} {{ mov.insumo.unidade_base }}
                             </span>
                         </div>
-                        <div class="flex items-center justify-between text-[11px] text-zinc-500 dark:text-slate-400 mt-0.5">
+                        <div class="flex items-center justify-between text-xs text-zinc-500 dark:text-slate-400 mt-0.5">
                             <span>{{ mov.get_tipo_display }}</span>
                             <span class="font-mono">{{ mov.data_hora|date:"H:i" }}</span>
                         </div>
                     </div>
                     {% empty %}
-                    <p class="text-xs text-zinc-500 dark:text-slate-400 py-3 text-center">
+                    <p class="text-sm text-zinc-500 dark:text-slate-400 py-3 text-center">
                         Nenhuma movimentação registrada hoje.
                     </p>
                     {% endfor %}

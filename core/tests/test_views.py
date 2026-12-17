@@ -252,3 +252,38 @@ class ViewsIntegrationTestCase(TestCase):
         content = b"".join(resp_csv.streaming_content).decode("utf-8")
         self.assertIn("ID_LOG", content)
         self.assertIn("00000000001", content)
+
+    def test_api_buscar_estudantes_incremental(self):
+        Estudante.objects.create(
+            matricula="00000000002",
+            nome_completo="Segundo Aluno Busca",
+            categoria=CategoriaEstudante.GERAL,
+            saldo=Decimal("15.50"),
+        )
+        url = reverse("core:api_buscar_estudantes")
+
+        # Sem permissão da Central -> 403 JSON
+        self.client.force_login(self.op_user)
+        resp_forbidden = self.client.get(url, {"q": "00000"})
+        self.assertEqual(resp_forbidden.status_code, 403)
+
+        # Caixa da Central -> busca parcial retorna ambos (unico=False)
+        self.client.force_login(self.caixa_user)
+        resp_multi = self.client.get(url, {"q": "0000000000"})
+        self.assertEqual(resp_multi.status_code, 200)
+        data_multi = resp_multi.json()
+        self.assertEqual(data_multi["total"], 2)
+        self.assertFalse(data_multi["unico"])
+
+        # Busca afunilada para 1 matrícula -> unico=True com todos os dados
+        resp_unico = self.client.get(url, {"q": "00000000002"})
+        self.assertEqual(resp_unico.status_code, 200)
+        data_unico = resp_unico.json()
+        self.assertEqual(data_unico["total"], 1)
+        self.assertTrue(data_unico["unico"])
+        est = data_unico["estudantes"][0]
+        self.assertEqual(est["matricula"], "00000000002")
+        self.assertEqual(est["nome_completo"], "Segundo Aluno Busca")
+        self.assertEqual(est["saldo"], "15.50")
+        self.assertIn("cartao_qr_url", est)
+        self.assertIn("editar_url", est)

@@ -5,11 +5,11 @@
 {% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 py-8" x-data="instagramApp()">
+<div class="space-y-6" x-data="instagramApp()">
     {% csrf_token %}
 
     <!-- Cabeçalho -->
-    <div class="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-slate-800">
         <div>
             <div class="flex items-center gap-2 mb-1">
                 <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase bg-pink-100 dark:bg-pink-950/80 text-pink-700 dark:text-pink-300">
@@ -17,24 +17,24 @@
                 </span>
                 <span class="text-xs text-slate-400 font-bold">• Resolução 4:5 Portrait</span>
             </div>
-            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight">
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">
                 Gerador Automático de Artes para o Instagram
             </h1>
             <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">
                 Gera imagens idênticas à identidade visual oficial da semana para publicação direta no feed.
             </p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
             <button
                 type="button"
                 onclick="alternarTemaAdmin()"
-                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
+                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs inline-flex items-center gap-2 whitespace-nowrap shadow-sm"
             >
                 <span class="dark:hidden">🌙 Modo Escuro</span>
                 <span class="hidden dark:inline">☀️ Modo Claro</span>
             </button>
-            <a href="{% url 'core:cardapios_hub' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
-                &larr; Voltar aos Cardápios
+            <a href="{% url 'core:cardapios_hub' %}" class="h-10 px-4 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+                <span>&larr;</span> Voltar aos Cardápios
             </a>
         </div>
     </div>

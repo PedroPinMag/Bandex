@@ -57,11 +57,11 @@ document.addEventListener("DOMContentLoaded", () => {
     function resetarPainelOperador() {
         if (!resultContainer) return;
         resultContainer.innerHTML = `
-            <div class="p-12 sm:p-16 text-center bg-zinc-50 border-2 border-dashed border-zinc-200 rounded-3xl text-zinc-400">
-                <div class="w-16 h-16 rounded-full bg-zinc-100 mx-auto flex items-center justify-center text-2xl mb-3">
+            <div class="p-12 sm:p-16 text-center bg-zinc-50 dark:bg-slate-900 border-2 border-dashed border-zinc-200 dark:border-slate-700 rounded-3xl text-zinc-400 dark:text-slate-400">
+                <div class="w-16 h-16 rounded-full bg-zinc-100 dark:bg-slate-800 mx-auto flex items-center justify-center text-2xl mb-3">
                     📷
                 </div>
-                <p class="font-bold text-base text-zinc-600">Aguardando leitura do cartão...</p>
+                <p class="font-bold text-base text-zinc-600 dark:text-slate-300">Aguardando leitura do cartão...</p>
             </div>
         `;
         focarInput();
@@ -134,11 +134,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ""));
         const safeUrl = window.BandexUtils ? window.BandexUtils.safeUrl : (v => esc(v));
 
-        let fotoHtml = `<div class="w-24 h-24 rounded-2xl bg-zinc-100 flex items-center justify-center text-zinc-400 text-2xl font-bold border border-zinc-200 shrink-0">?</div>`;
+        let fotoHtml = `<div class="w-24 h-24 rounded-2xl bg-zinc-100 dark:bg-slate-800 flex items-center justify-center text-zinc-400 dark:text-slate-500 text-2xl font-bold border border-zinc-200 dark:border-slate-700 shrink-0">?</div>`;
         if (data.estudante && data.estudante.foto_url) {
             const urlSegura = safeUrl(data.estudante.foto_url);
             if (urlSegura) {
-                fotoHtml = `<img src="${urlSegura}" alt="Foto do estudante" class="w-24 h-24 object-cover rounded-2xl border-2 border-zinc-200 shadow-sm shrink-0">`;
+                fotoHtml = `<img src="${urlSegura}" alt="Foto do estudante" class="w-24 h-24 object-cover rounded-2xl border-2 border-zinc-200 dark:border-slate-700 shadow-sm shrink-0">`;
             }
         }
 
@@ -150,20 +150,20 @@ document.addEventListener("DOMContentLoaded", () => {
         // 1. CASO: REPETIÇÃO PENDENTE (Design ultra-minimalista: foto, nome e BOTÃO GRANDE LIBERAR)
         if (pendente && data.estudante) {
             resultContainer.innerHTML = `
-                <div class="p-8 rounded-3xl border-2 border-amber-400 bg-amber-50/40 shadow-sm">
+                <div class="p-8 rounded-3xl border-2 border-amber-400 dark:border-amber-700 bg-amber-50/40 dark:bg-amber-950/30 shadow-sm">
                     <div class="flex items-center justify-between mb-4">
-                        <span class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-200 text-amber-900">
+                        <span class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-200 dark:bg-amber-900 text-amber-900 dark:text-amber-200">
                             Repetição de Refeição
                         </span>
-                        <span class="text-xs font-mono font-bold text-zinc-400">${horario}</span>
+                        <span class="text-xs font-mono font-bold text-zinc-400 dark:text-slate-400">${horario}</span>
                     </div>
 
                     <div class="flex items-center gap-5">
                         ${fotoHtml}
                         <div class="min-w-0 flex-1">
-                            <h3 class="text-2xl font-black text-zinc-950 truncate">${nome}</h3>
-                            <p class="font-mono text-sm text-zinc-600 mt-0.5">Matrícula: <strong class="text-zinc-900">${matricula}</strong></p>
-                            <p class="text-xs text-amber-900 font-semibold mt-1">Já almoçou/jantou hoje. Deseja liberar a repetição?</p>
+                            <h3 class="text-2xl font-black text-zinc-950 dark:text-white truncate">${nome}</h3>
+                            <p class="font-mono text-sm text-zinc-600 dark:text-slate-400 mt-0.5">Matrícula: <strong class="text-zinc-900 dark:text-white">${matricula}</strong></p>
+                            <p class="text-xs text-amber-900 dark:text-amber-300 font-semibold mt-1">Já almoçou/jantou hoje. Deseja liberar a repetição?</p>
                         </div>
                     </div>
 
@@ -209,20 +209,20 @@ document.addEventListener("DOMContentLoaded", () => {
         // 2. CASO: ACESSO LIBERADO
         if (liberado) {
             resultContainer.innerHTML = `
-                <div class="p-8 rounded-3xl border-2 border-emerald-500 bg-emerald-50/40 shadow-sm">
+                <div class="p-8 rounded-3xl border-2 border-emerald-500 dark:border-emerald-700 bg-emerald-50/40 dark:bg-emerald-950/30 shadow-sm">
                     <div class="flex items-center justify-between mb-4">
                         <span class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-600 text-white">
                             Acesso Liberado
                         </span>
-                        <span class="text-xs font-mono font-bold text-zinc-400">${horario}</span>
+                        <span class="text-xs font-mono font-bold text-zinc-400 dark:text-slate-400">${horario}</span>
                     </div>
 
                     <div class="flex items-center gap-5">
                         ${fotoHtml}
                         <div class="min-w-0 flex-1">
-                            <h3 class="text-2xl font-black text-zinc-950 truncate">${nome}</h3>
-                            <p class="font-mono text-sm text-zinc-600 mt-0.5">Matrícula: <strong class="text-zinc-900">${matricula}</strong></p>
-                            <p class="text-sm font-bold text-emerald-800 mt-1">${mensagem}</p>
+                            <h3 class="text-2xl font-black text-zinc-950 dark:text-white truncate">${nome}</h3>
+                            <p class="font-mono text-sm text-zinc-600 dark:text-slate-400 mt-0.5">Matrícula: <strong class="text-zinc-900 dark:text-white">${matricula}</strong></p>
+                            <p class="text-sm font-bold text-emerald-800 dark:text-emerald-300 mt-1">${mensagem}</p>
                         </div>
                     </div>
                 </div>
@@ -232,20 +232,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // 3. CASO: ACESSO BLOQUEADO
         resultContainer.innerHTML = `
-            <div class="p-8 rounded-3xl border-2 border-red-500 bg-red-50/40 shadow-sm">
+            <div class="p-8 rounded-3xl border-2 border-red-500 dark:border-red-700 bg-red-50/40 dark:bg-red-950/30 shadow-sm">
                 <div class="flex items-center justify-between mb-4">
                     <span class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-red-600 text-white">
                         Acesso Bloqueado
                     </span>
-                    <span class="text-xs font-mono font-bold text-zinc-400">${horario}</span>
+                    <span class="text-xs font-mono font-bold text-zinc-400 dark:text-slate-400">${horario}</span>
                 </div>
 
                 <div class="flex items-center gap-5">
                     ${fotoHtml}
                     <div class="min-w-0 flex-1">
-                        <h3 class="text-2xl font-black text-zinc-950 truncate">${nome}</h3>
-                        <p class="font-mono text-sm text-zinc-600 mt-0.5">Matrícula: <strong class="text-zinc-900">${matricula}</strong></p>
-                        <p class="text-sm font-bold text-red-800 mt-1">${mensagem}</p>
+                        <h3 class="text-2xl font-black text-zinc-950 dark:text-white truncate">${nome}</h3>
+                        <p class="font-mono text-sm text-zinc-600 dark:text-slate-400 mt-0.5">Matrícula: <strong class="text-zinc-900 dark:text-white">${matricula}</strong></p>
+                        <p class="text-sm font-bold text-red-800 dark:text-red-300 mt-1">${mensagem}</p>
                     </div>
                 </div>
             </div>
@@ -259,14 +259,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const pendente = data.requer_confirmacao_operador;
 
         let icon = "✗";
-        let colorClass = "text-red-700 bg-red-50 border-red-200";
+        let colorClass = "text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900";
 
         if (pendente) {
             icon = "⚠️";
-            colorClass = "text-amber-800 bg-amber-50 border-amber-200";
+            colorClass = "text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900";
         } else if (liberado) {
             icon = "✓";
-            colorClass = "text-emerald-700 bg-emerald-50 border-emerald-200";
+            colorClass = "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900";
         }
 
         const mat = esc((data.estudante && data.estudante.matricula) || data.matricula_lida || "???");
@@ -277,10 +277,10 @@ document.addEventListener("DOMContentLoaded", () => {
         item.innerHTML = `
             <div class="flex items-center gap-2.5">
                 <span class="font-black text-sm">${icon}</span>
-                <span class="font-mono font-black text-sm text-zinc-900">${mat}</span>
-                ${pendente ? `<span class="text-[10px] uppercase font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">Pendente</span>` : ""}
+                <span class="font-mono font-black text-sm text-zinc-900 dark:text-white">${mat}</span>
+                ${pendente ? `<span class="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 rounded">Pendente</span>` : ""}
             </div>
-            <span class="text-zinc-500 font-mono text-xs">${horario}</span>
+            <span class="text-zinc-500 dark:text-slate-400 font-mono text-xs">${horario}</span>
         `;
         historyList.prepend(item);
 

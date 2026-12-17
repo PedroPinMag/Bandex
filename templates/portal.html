@@ -5,117 +5,117 @@
 {% block content %}
 <div class="max-w-7xl mx-auto py-6 sm:py-10">
     <!-- Cabeçalho Tátil / Boas-Vindas -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 sm:mb-12 border-b border-zinc-200 pb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8 sm:mb-12 border-b border-zinc-200 dark:border-slate-800 pb-6">
         <div>
-            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 tracking-tight flex items-center gap-3">
+            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-3">
                 <span>Central Bandex</span>
-                <span class="text-xs uppercase bg-emerald-100 text-emerald-800 font-extrabold px-3 py-1 rounded-full border border-emerald-200">
+                <span class="text-xs uppercase bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 font-extrabold px-3 py-1 rounded-full border border-emerald-200 dark:border-emerald-800">
                     Operação RU
                 </span>
             </h1>
-            <p class="text-zinc-600 font-semibold text-base mt-1">
+            <p class="text-zinc-600 dark:text-slate-400 font-semibold text-base mt-1">
                 Selecione o módulo de trabalho desejado. As opções são filtradas pelo seu perfil de acesso.
             </p>
         </div>
-        <div class="flex items-center gap-2 self-start sm:self-auto bg-zinc-100 px-4 py-2.5 rounded-2xl border border-zinc-200 text-sm font-bold text-zinc-700">
+        <div class="flex items-center gap-2 self-start sm:self-auto bg-zinc-100 dark:bg-slate-800 px-4 py-2.5 rounded-2xl border border-zinc-200 dark:border-slate-700 text-sm font-bold text-zinc-700 dark:text-slate-300">
             <span>👤 Conectado:</span>
-            <span class="text-zinc-950 font-black">{{ funcionario_nome }}</span>
+            <span class="text-zinc-950 dark:text-white font-black">{{ funcionario_nome }}</span>
         </div>
     </div>
 
     <!-- Grade Tátil com Botões Gigantes: Apenas Módulos Autorizados -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 sm:gap-8">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
         
         <!-- MÓDULO 1: ENTRADA NO BANDEJÃO -->
         {% if pode_catraca %}
-        <div class="bg-white border-4 border-zinc-200 hover:border-emerald-600 rounded-3xl p-6 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
+        <div class="bg-white dark:bg-slate-900 border-2 border-zinc-200 dark:border-slate-800 hover:border-emerald-600 dark:hover:border-emerald-500 rounded-3xl p-5 min-w-0 overflow-hidden flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
             <div class="text-center sm:text-left mb-6">
-                <div class="w-16 h-16 mx-auto sm:mx-0 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-3xl font-black mb-4 shadow-lg">
+                <div class="w-14 h-14 mx-auto sm:mx-0 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-2xl font-black mb-4 shadow-lg">
                     🍽️
                 </div>
-                <h2 class="text-2xl font-black text-zinc-950">Entrada no Bandejão</h2>
-                <p class="text-zinc-500 text-sm font-semibold mt-1">Operar Catraca & Visor</p>
+                <h2 class="text-xl leading-tight break-words font-black text-zinc-950 dark:text-white">Entrada no Bandejão</h2>
+                <p class="text-zinc-500 dark:text-slate-400 text-sm font-semibold mt-1">Operar Catraca & Visor</p>
             </div>
-            <a href="{% url 'core:portaria_seletor' %}" class="w-full h-16 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-lg rounded-2xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg">
+            <a href="{% url 'core:portaria_seletor' %}" class="w-full min-h-[3.5rem] px-3 py-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-sm tracking-wide leading-tight text-center rounded-2xl flex items-center justify-center gap-1.5 transition-transform active:scale-95 shadow-lg">
                 <span>CATRACA</span>
-                <span class="text-2xl">&rarr;</span>
+                <span class="text-base shrink-0" aria-hidden="true">&rarr;</span>
             </a>
         </div>
         {% endif %}
 
         <!-- MÓDULO 2: CENTRAL DE CRÉDITOS -->
         {% if pode_central %}
-        <div class="bg-white border-4 border-zinc-200 hover:border-sky-600 rounded-3xl p-6 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
+        <div class="bg-white dark:bg-slate-900 border-2 border-zinc-200 dark:border-slate-800 hover:border-sky-600 dark:hover:border-sky-500 rounded-3xl p-5 min-w-0 overflow-hidden flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
             <div class="text-center sm:text-left mb-6">
-                <div class="w-16 h-16 mx-auto sm:mx-0 rounded-2xl bg-sky-600 text-white flex items-center justify-center text-3xl font-black mb-4 shadow-lg">
+                <div class="w-14 h-14 mx-auto sm:mx-0 rounded-2xl bg-sky-600 text-white flex items-center justify-center text-2xl font-black mb-4 shadow-lg">
                     💳
                 </div>
-                <h2 class="text-2xl font-black text-zinc-950">Central de Créditos</h2>
-                <p class="text-zinc-500 text-sm font-semibold mt-1">Recargas & Novos Alunos</p>
+                <h2 class="text-xl leading-tight break-words font-black text-zinc-950 dark:text-white">Central de Créditos</h2>
+                <p class="text-zinc-500 dark:text-slate-400 text-sm font-semibold mt-1">Recargas & Novos Alunos</p>
             </div>
-            <a href="{% url 'core:central_hub' %}" class="w-full h-16 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-black text-lg rounded-2xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg">
+            <a href="{% url 'core:central_hub' %}" class="w-full min-h-[3.5rem] px-3 py-3 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-black text-sm tracking-wide leading-tight text-center rounded-2xl flex items-center justify-center gap-1.5 transition-transform active:scale-95 shadow-lg">
                 <span>RECARGAS</span>
-                <span class="text-2xl">&rarr;</span>
+                <span class="text-base shrink-0" aria-hidden="true">&rarr;</span>
             </a>
         </div>
         {% endif %}
 
         <!-- MÓDULO 3: CARDÁPIOS & NUTRIÇÃO -->
         {% if pode_cardapios %}
-        <div class="bg-white border-4 border-zinc-200 hover:border-teal-600 rounded-3xl p-6 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
+        <div class="bg-white dark:bg-slate-900 border-2 border-zinc-200 dark:border-slate-800 hover:border-teal-600 dark:hover:border-teal-500 rounded-3xl p-5 min-w-0 overflow-hidden flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
             <div class="text-center sm:text-left mb-6">
-                <div class="w-16 h-16 mx-auto sm:mx-0 rounded-2xl bg-teal-600 text-white flex items-center justify-center text-3xl font-black mb-4 shadow-lg">
+                <div class="w-14 h-14 mx-auto sm:mx-0 rounded-2xl bg-teal-600 text-white flex items-center justify-center text-2xl font-black mb-4 shadow-lg">
                     🥗
                 </div>
-                <h2 class="text-2xl font-black text-zinc-950">Cardápios</h2>
-                <p class="text-zinc-500 text-sm font-semibold mt-1">Planejamento, Kcal & IA</p>
+                <h2 class="text-xl leading-tight break-words font-black text-zinc-950 dark:text-white">Cardápios</h2>
+                <p class="text-zinc-500 dark:text-slate-400 text-sm font-semibold mt-1">Planejamento, Calorias & Inteligência Artificial</p>
             </div>
-            <a href="{% url 'core:cardapios_hub' %}" class="w-full h-16 bg-teal-600 hover:bg-teal-500 active:bg-teal-700 text-white font-black text-lg rounded-2xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg">
+            <a href="{% url 'core:cardapios_hub' %}" class="w-full min-h-[3.5rem] px-3 py-3 bg-teal-600 hover:bg-teal-500 active:bg-teal-700 text-white font-black text-sm tracking-wide leading-tight text-center rounded-2xl flex items-center justify-center gap-1.5 transition-transform active:scale-95 shadow-lg">
                 <span>CARDÁPIOS</span>
-                <span class="text-2xl">&rarr;</span>
+                <span class="text-base shrink-0" aria-hidden="true">&rarr;</span>
             </a>
         </div>
         {% endif %}
 
         <!-- MÓDULO 4: ESTOQUE & ALMOXARIFADO -->
         {% if pode_estoque %}
-        <div class="bg-white border-4 border-zinc-200 hover:border-amber-600 rounded-3xl p-6 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
+        <div class="bg-white dark:bg-slate-900 border-2 border-zinc-200 dark:border-slate-800 hover:border-amber-600 dark:hover:border-amber-500 rounded-3xl p-5 min-w-0 overflow-hidden flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
             <div class="text-center sm:text-left mb-6">
-                <div class="w-16 h-16 mx-auto sm:mx-0 rounded-2xl bg-amber-600 text-white flex items-center justify-center text-3xl font-black mb-4 shadow-lg">
+                <div class="w-14 h-14 mx-auto sm:mx-0 rounded-2xl bg-amber-600 text-white flex items-center justify-center text-2xl font-black mb-4 shadow-lg">
                     📦
                 </div>
-                <h2 class="text-2xl font-black text-zinc-950">Estoque</h2>
-                <p class="text-zinc-500 text-sm font-semibold mt-1">Almoxarifado & FEFO</p>
+                <h2 class="text-xl leading-tight break-words font-black text-zinc-950 dark:text-white">Estoque</h2>
+                <p class="text-zinc-500 dark:text-slate-400 text-sm font-semibold mt-1">Almoxarifado & Validades</p>
             </div>
-            <a href="{% url 'core:estoque_hub' %}" class="w-full h-16 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-black text-lg rounded-2xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg">
+            <a href="{% url 'core:estoque_hub' %}" class="w-full min-h-[3.5rem] px-3 py-3 bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-black text-sm tracking-wide leading-tight text-center rounded-2xl flex items-center justify-center gap-1.5 transition-transform active:scale-95 shadow-lg">
                 <span>ALMOXARIFADO</span>
-                <span class="text-2xl">&rarr;</span>
+                <span class="text-base shrink-0" aria-hidden="true">&rarr;</span>
             </a>
         </div>
         {% endif %}
 
         <!-- MÓDULO 5: ADMINISTRAÇÃO & GOVERNANÇA -->
         {% if pode_admin %}
-        <div class="bg-white border-4 border-zinc-200 hover:border-purple-600 rounded-3xl p-6 flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
+        <div class="bg-white dark:bg-slate-900 border-2 border-zinc-200 dark:border-slate-800 hover:border-purple-600 dark:hover:border-purple-500 rounded-3xl p-5 min-w-0 overflow-hidden flex flex-col justify-between transition-all duration-150 shadow-md hover:shadow-xl group">
             <div class="text-center sm:text-left mb-6">
-                <div class="w-16 h-16 mx-auto sm:mx-0 rounded-2xl bg-purple-600 text-white flex items-center justify-center text-3xl font-black mb-4 shadow-lg">
+                <div class="w-14 h-14 mx-auto sm:mx-0 rounded-2xl bg-purple-600 text-white flex items-center justify-center text-2xl font-black mb-4 shadow-lg">
                     ⚡
                 </div>
-                <h2 class="text-2xl font-black text-zinc-950">Administração</h2>
-                <p class="text-zinc-500 text-sm font-semibold mt-1">Painel Live & Auditoria</p>
+                <h2 class="text-xl leading-tight break-words font-black text-zinc-950 dark:text-white">Administração</h2>
+                <p class="text-zinc-500 dark:text-slate-400 text-sm font-semibold mt-1">Painel Live & Auditoria</p>
             </div>
-            <a href="{% url 'core:admin_dashboard' %}" class="w-full h-16 bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white font-black text-lg rounded-2xl flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg">
+            <a href="{% url 'core:admin_dashboard' %}" class="w-full min-h-[3.5rem] px-3 py-3 bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white font-black text-sm tracking-wide leading-tight text-center rounded-2xl flex items-center justify-center gap-1.5 transition-transform active:scale-95 shadow-lg">
                 <span>PAINEL ADMIN</span>
-                <span class="text-2xl">&rarr;</span>
+                <span class="text-base shrink-0" aria-hidden="true">&rarr;</span>
             </a>
         </div>
         {% endif %}
 
         {% if not pode_catraca and not pode_central and not pode_cardapios and not pode_estoque and not pode_admin %}
-        <div class="col-span-full max-w-md mx-auto text-center p-8 bg-amber-50 border-2 border-amber-300 rounded-3xl">
+        <div class="col-span-full max-w-md mx-auto text-center p-8 bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-300 dark:border-amber-800 rounded-3xl">
             <div class="text-4xl mb-3">🔒</div>
-            <h3 class="text-xl font-bold text-amber-900 mb-2">Sem Permissões Habilitadas</h3>
-            <p class="text-sm text-amber-800">
+            <h3 class="text-xl font-bold text-amber-900 dark:text-amber-200 mb-2">Sem Permissões Habilitadas</h3>
+            <p class="text-sm text-amber-800 dark:text-amber-300">
                 Seu usuário não possui módulos liberados no momento. Entre em contato com a administração do restaurante para liberar o acesso.
             </p>
         </div>

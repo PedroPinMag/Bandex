@@ -133,7 +133,7 @@ class CardapioRefactorFase2TestCase(TestCase):
         response = self.client.get(reverse("core:cardapios_hub"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Gestão de Cardápios & Valor Calórico")
-        self.assertContains(response, "Calendário & Kcal")
+        self.assertContains(response, "Calendário & Calorias")
         self.assertContains(response, "Sobrecoxa Assada com Ervas")
 
         # Novo cardápio

@@ -13,6 +13,7 @@ from .central_views import (
     CartaoQRCodeView,
     AdicionarSaldoAPIView,
     ConsultarEstudanteAPIView,
+    BuscarEstudantesAPIView,
 )
 from .admin_views import (
     AdminDashboardLiveView,
@@ -74,6 +75,7 @@ __all__ = [
     "CartaoQRCodeView",
     "AdicionarSaldoAPIView",
     "ConsultarEstudanteAPIView",
+    "BuscarEstudantesAPIView",
     "AdminDashboardLiveView",
     "AlterarStatusTurnoAPIView",
     "LiveMetricsAPIView",

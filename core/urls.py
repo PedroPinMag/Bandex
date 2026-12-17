@@ -25,6 +25,7 @@ urlpatterns = [
     path("central/estudante/<int:pk>/editar/", views.EstudanteUpdateView.as_view(), name="estudante_update"),
     path("central/estudante/<int:pk>/cartao-qr/", views.CartaoQRCodeView.as_view(), name="cartao_qr"),
     path("api/v1/central/recarga/", views.AdicionarSaldoAPIView.as_view(), name="api_recarga_saldo"),
+    path("api/v1/central/busca/", views.BuscarEstudantesAPIView.as_view(), name="api_buscar_estudantes"),
     path("api/v1/central/consulta/<str:matricula>/", views.ConsultarEstudanteAPIView.as_view(), name="api_consultar_estudante"),
 
     # Módulo de Cardápios & Nutrição (Hub Dedicado - Fase 2)

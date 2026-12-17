@@ -1,51 +1,55 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="pt-BR" class="h-full bg-white text-zinc-950">
+<html lang="pt-BR" class="h-full bg-white dark:bg-slate-950 text-zinc-950 dark:text-slate-100">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Visor do Estudante - {{ ponto.nome }} | Bandex</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' };
+    </script>
+    <script src="{% static 'js/theme_toggle.js' %}"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@700;900&display=swap');
         body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
         .font-mono { font-family: 'JetBrains Mono', monospace; }
     </style>
 </head>
-<body class="h-full w-full overflow-hidden select-none bg-white text-zinc-950">
-    <!-- Tela de Espera Minimalista Branca (Idle State) -->
-    <div id="screen-idle" class="h-full w-full flex flex-col justify-between p-12 md:p-20 bg-white">
+<body class="h-full w-full overflow-hidden select-none bg-white dark:bg-slate-950 text-zinc-950 dark:text-slate-100">
+    <!-- Tela de Espera Minimalista (Idle State) -->
+    <div id="screen-idle" class="h-full w-full flex flex-col justify-between p-12 md:p-20 bg-white dark:bg-slate-950">
         <!-- Topo: Identificação e Refeição Ativa -->
         <div class="flex justify-between items-start">
             <div>
-                <span class="text-zinc-500 font-mono text-sm tracking-widest font-black uppercase block mb-1">
+                <span class="text-zinc-500 dark:text-slate-400 font-mono text-sm tracking-widest font-black uppercase block mb-1">
                     RU &bull; {{ ponto.nome }}
                 </span>
-                <h1 class="text-3xl md:text-5xl font-black text-zinc-950 tracking-tight">
+                <h1 class="text-3xl md:text-5xl font-black text-zinc-950 dark:text-white tracking-tight">
                     {% if turno_ativo == 'CAFE' %}CAFÉ DA MANHÃ (R$ 0,70)
                     {% elif turno_ativo == 'ALMOCO' %}ALMOÇO (R$ 1,45)
                     {% elif turno_ativo == 'JANTAR' %}JANTAR (R$ 1,45)
-                    {% else %}<span class="text-red-600">CATRACA BLOQUEADA / FECHADO</span>{% endif %}
+                    {% else %}<span class="text-red-600 dark:text-red-400">CATRACA BLOQUEADA / FECHADO</span>{% endif %}
                 </h1>
             </div>
 
             {% if cardapio %}
-            <div class="bg-zinc-100 border-2 border-zinc-300 px-8 py-5 rounded-3xl text-right">
-                <span class="text-zinc-500 text-xs font-black uppercase tracking-wider block">Calorias da Refeição</span>
-                <span class="text-4xl font-black text-zinc-950">{{ cardapio.calorias_totais }} <span class="text-base font-bold text-zinc-500">kcal</span></span>
+            <div class="bg-zinc-100 dark:bg-slate-900 border-2 border-zinc-300 dark:border-slate-700 px-8 py-5 rounded-3xl text-right">
+                <span class="text-zinc-500 dark:text-slate-400 text-xs font-black uppercase tracking-wider block">Calorias da Refeição</span>
+                <span class="text-4xl font-black text-zinc-950 dark:text-white">{{ cardapio.calorias_totais }} <span class="text-base font-bold text-zinc-500 dark:text-slate-400">kcal</span></span>
             </div>
             {% endif %}
         </div>
 
         <!-- Centro: Instrução Monumental com Ícone Limpo -->
         <div class="text-center my-auto">
-            <div class="w-40 h-40 md:w-52 md:h-52 mx-auto mb-10 rounded-full bg-zinc-100 border-4 border-zinc-900 flex items-center justify-center text-6xl md:text-8xl shadow-sm">
+            <div class="w-40 h-40 md:w-52 md:h-52 mx-auto mb-10 rounded-full bg-zinc-100 dark:bg-slate-900 border-4 border-zinc-900 dark:border-slate-700 flex items-center justify-center text-6xl md:text-8xl shadow-sm">
                 💳
             </div>
-            <h2 class="text-5xl md:text-8xl font-black tracking-tight text-zinc-950 mb-6">
+            <h2 class="text-5xl md:text-8xl font-black tracking-tight text-zinc-950 dark:text-white mb-6">
                 APROXIME O SEU CARTÃO
             </h2>
-            <p class="text-2xl md:text-4xl text-zinc-600 font-bold max-w-3xl mx-auto">
+            <p class="text-2xl md:text-4xl text-zinc-600 dark:text-slate-400 font-bold max-w-3xl mx-auto">
                 Posicione o QR Code sob o leitor óptico
             </p>
         </div>

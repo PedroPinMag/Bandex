@@ -2,41 +2,47 @@
 
 {% block title %}Catracas - Bandex{% endblock %}
 
+{% block body_classes %}bg-white dark:bg-slate-950 text-zinc-900 dark:text-slate-100 lg:h-screen lg:overflow-hidden{% endblock %}
+
+{% block main_classes %}py-4 lg:min-h-0 lg:flex lg:flex-col{% endblock %}
+
 {% block content %}
-<div class="max-w-4xl mx-auto px-4 py-12">
-    <div class="mb-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-zinc-200 pb-6">
+<div class="max-w-4xl w-full mx-auto px-4 py-4 sm:py-6 lg:flex-1 lg:min-h-0 lg:flex lg:flex-col">
+    <div class="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-zinc-200 dark:border-slate-800 pb-4 shrink-0">
         <div>
-            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 tracking-tight">Catracas</h1>
-            <p class="text-zinc-600 text-base mt-1">Selecione o terminal para iniciar o atendimento.</p>
+            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 dark:text-white tracking-tight">Catracas</h1>
+            <p class="text-zinc-600 dark:text-slate-400 text-base mt-1">Selecione o terminal para iniciar o atendimento.</p>
         </div>
-        <a href="{% url 'core:portal' %}" class="text-sm font-bold text-zinc-600 hover:text-zinc-950">&larr; Voltar ao Início</a>
+        <a href="{% url 'core:portal' %}" class="text-sm font-bold text-zinc-600 dark:text-slate-400 hover:text-zinc-950 dark:hover:text-white">&larr; Voltar ao Início</a>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {% for ponto in pontos %}
-        <div class="bg-white border-2 border-zinc-300 rounded-3xl p-8 flex flex-col justify-between shadow-sm hover:shadow-lg transition-all">
-            <div>
-                <div class="flex items-center justify-between mb-4">
-                    <span class="px-3 py-1.5 text-xs font-mono font-black rounded-lg bg-zinc-100 text-zinc-900 border border-zinc-300">
-                        {{ ponto.codigo }}
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-                        <span class="w-2 h-2 rounded-full bg-emerald-600"></span> Operacional
-                    </span>
+    <div class="lg:flex-1 lg:min-h-0 lg:overflow-y-auto pr-1">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {% for ponto in pontos %}
+            <div class="bg-white dark:bg-slate-900 border-2 border-zinc-300 dark:border-slate-800 rounded-3xl p-6 flex flex-col justify-between shadow-sm hover:shadow-lg transition-all">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="px-3 py-1.5 text-xs font-mono font-black rounded-lg bg-zinc-100 dark:bg-slate-800 text-zinc-900 dark:text-slate-200 border border-zinc-300 dark:border-slate-700">
+                            {{ ponto.codigo }}
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-full">
+                            <span class="w-2 h-2 rounded-full bg-emerald-600 dark:bg-emerald-400"></span> Operacional
+                        </span>
+                    </div>
+                    <h2 class="text-2xl font-black text-zinc-950 dark:text-white mb-2">{{ ponto.nome }}</h2>
                 </div>
-                <h2 class="text-2xl font-black text-zinc-950 mb-2">{{ ponto.nome }}</h2>
+                <div class="pt-4">
+                    <a href="{% url 'core:portaria_operador' codigo_ponto=ponto.codigo %}" class="w-full h-14 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black rounded-2xl flex items-center justify-center text-base tracking-wide transition-all shadow-md">
+                        OPERAR CATRACA &rarr;
+                    </a>
+                </div>
             </div>
-            <div class="pt-6">
-                <a href="{% url 'core:portaria_operador' codigo_ponto=ponto.codigo %}" class="w-full h-16 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black rounded-2xl flex items-center justify-center text-base tracking-wide transition-all shadow-md">
-                    OPERAR CATRACA &rarr;
-                </a>
+            {% empty %}
+            <div class="col-span-2 text-center py-16 bg-zinc-50 dark:bg-slate-900 border-2 border-dashed border-zinc-300 dark:border-slate-700 rounded-3xl">
+                <p class="text-zinc-700 dark:text-slate-300 font-bold text-lg">Nenhum ponto de entrada cadastrado.</p>
             </div>
+            {% endfor %}
         </div>
-        {% empty %}.
-        <div class="col-span-2 text-center py-20 bg-zinc-50 border-2 border-dashed border-zinc-300 rounded-3xl">
-            <p class="text-zinc-700 font-bold text-lg">Nenhum ponto de entrada cadastrado.</p>
-        </div>
-        {% endfor %}
     </div>
 </div>
 {% endblock %}

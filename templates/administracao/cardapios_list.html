@@ -1,32 +1,32 @@
 {% extends "base.html" %}
 
-{% block title %}Cardápios & Kcal - Administração Bandex{% endblock %}
+{% block title %}Cardápios & Calorias - Administração Bandex{% endblock %}
 
 {% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 py-8">
+<div class="space-y-6">
     <!-- Cabeçalho -->
-    <div class="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-slate-800">
         <div>
-            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight">Gestão de Cardápios & Valor Calórico</h1>
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight">Gestão de Cardápios & Valor Calórico</h1>
             <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">
                 Planejamento nutricional com cálculo calórico balanceado e registro de pratos servidos.
             </p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
             <button
                 type="button"
                 onclick="alternarTemaAdmin()"
-                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
+                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs inline-flex items-center gap-2 whitespace-nowrap shadow-sm"
             >
                 <span class="dark:hidden">🌙 Modo Escuro</span>
                 <span class="hidden dark:inline">☀️ Modo Claro</span>
             </button>
-            <a href="{% url 'core:portal' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
-                &larr; Voltar ao Portal
+            <a href="{% url 'core:portal' %}" class="h-10 px-4 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+                <span>&larr;</span> Voltar ao Portal
             </a>
-            <a href="{% url 'core:cardapio_novo' %}" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors shadow-sm flex items-center gap-2">
+            <a href="{% url 'core:cardapio_novo' %}" class="h-10 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors shadow-sm inline-flex items-center gap-2 whitespace-nowrap">
                 <span>➕</span> PLANEJAR REFEIÇÃO
             </a>
         </div>
@@ -76,7 +76,7 @@
             </div>
             <div>
                 <div class="flex items-center gap-2">
-                    <h3 class="text-sm font-black text-slate-900 dark:text-white">Motor Prescritivo de Cardápios & Compras (IA MILP)</h3>
+                    <h3 class="text-sm font-black text-slate-900 dark:text-white">Gerador Automático de Cardápios & Compras (Inteligência Artificial)</h3>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-violet-100 dark:bg-violet-900/60 text-violet-700 dark:text-violet-300 border border-violet-300 dark:border-violet-800">Fase 4 Ativa</span>
                 </div>
                 <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">Gere grades de 7 ou 30 dias automaticamente com restrições de monotonia, balanço calórico do PNAE e projeção de demanda.</p>

@@ -37,7 +37,7 @@
     </style>
     {% block extra_head %}{% endblock %}
 </head>
-<body class="h-full flex flex-col {% block body_classes %}bg-white text-zinc-900{% endblock %} antialiased selection:bg-emerald-500 selection:text-white">
+<body class="h-full flex flex-col {% block body_classes %}bg-white dark:bg-slate-950 text-zinc-900 dark:text-slate-100{% endblock %} antialiased selection:bg-emerald-500 selection:text-white transition-colors">
     <!-- Navbar Global -->
     {% block navbar %}
     <header class="bg-white dark:bg-slate-900 border-b border-zinc-200 dark:border-slate-800 sticky top-0 z-40 transition-colors">
@@ -129,12 +129,12 @@
     {% endif %}
 
     <!-- Conteúdo Principal -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 {% block main_classes %}py-6{% endblock %}">
         {% block content %}{% endblock %}
     </main>
 
     <!-- Rodapé -->
-    <footer class="border-t border-zinc-200 dark:border-slate-800 py-6 text-center text-xs text-zinc-600 dark:text-slate-400">
+    <footer class="border-t border-zinc-200 dark:border-slate-800 py-3.5 shrink-0 text-center text-xs text-zinc-600 dark:text-slate-400">
         <p>Bandex &copy; {% now "Y" %} - Sistema Integrado de Restaurante Universitário. Todos os direitos reservados.</p>
     </footer>
 

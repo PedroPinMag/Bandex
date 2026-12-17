@@ -2,53 +2,75 @@
 
 {% block title %}Central de Créditos - Bandex{% endblock %}
 
+{% block body_classes %}bg-white dark:bg-slate-950 text-zinc-900 dark:text-slate-100 lg:h-screen lg:overflow-hidden{% endblock %}
+
+{% block main_classes %}py-4 lg:min-h-0 lg:flex lg:flex-col{% endblock %}
+
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 py-8 sm:py-10" x-data="centralCreditos()">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 border-b border-zinc-200 pb-6">
+<div class="lg:flex-1 lg:min-h-0 flex flex-col gap-4" x-data="centralCreditos()">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-200 dark:border-slate-800 pb-3.5 shrink-0">
         <div>
-            <h1 class="text-3xl sm:text-4xl font-black text-zinc-950 tracking-tight">Central de Créditos</h1>
-            <p class="text-zinc-600 text-sm sm:text-base mt-1">Recarga de saldo, cadastro e emissão de cartões.</p>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight">Central de Créditos</h1>
+            <p class="text-zinc-600 dark:text-slate-400 text-sm mt-0.5">Recarga de saldo, cadastro e emissão de cartões.</p>
         </div>
         <div class="flex gap-3">
-            <a href="{% url 'core:estudante_create' %}" class="h-14 px-8 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-sm rounded-2xl transition-all flex items-center gap-2 shadow-md">
+            <a href="{% url 'core:estudante_create' %}" class="h-11 px-6 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-sm rounded-2xl transition-all flex items-center gap-2 shadow-md">
                 <span>➕</span> NOVO ESTUDANTE
             </a>
         </div>
     </div>
 
     <!-- Barra de Busca Rápida e Recarga Direta -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8 mb-10">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 shrink-0">
         <!-- Caixa de Busca Ampla -->
-        <div class="lg:col-span-2 bg-white border-2 border-zinc-300 rounded-3xl p-6 sm:p-8 shadow-sm flex flex-col justify-center">
-            <h2 class="text-xs uppercase font-black text-zinc-500 tracking-wider mb-3">Buscar Estudante</h2>
-            <form method="GET" class="flex flex-col sm:flex-row gap-3">
-                <input
-                    type="text"
-                    name="q"
-                    value="{{ q }}"
-                    placeholder="Matrícula ou nome..."
-                    class="flex-1 h-16 px-5 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 font-mono text-xl placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
-                >
-                <button type="submit" class="h-16 px-10 bg-zinc-900 hover:bg-zinc-800 text-white font-black text-base rounded-2xl transition-colors shrink-0">
+        <div class="lg:col-span-2 bg-white dark:bg-slate-900 border-2 border-zinc-300 dark:border-slate-800 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col justify-center">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="text-xs uppercase font-black text-zinc-500 dark:text-slate-400 tracking-wider">Buscar Estudante</h2>
+                <span x-show="buscando" x-cloak class="text-xs font-bold text-emerald-600 dark:text-emerald-400">Buscando...</span>
+            </div>
+            <form method="GET" @submit.prevent="buscarEstudantes(true)" class="flex flex-col sm:flex-row gap-3">
+                <div class="relative flex-1">
+                    <input
+                        type="text"
+                        name="q"
+                        value="{{ q }}"
+                        x-model="termoBusca"
+                        @input="aoDigitarBusca()"
+                        placeholder="Digite a matrícula ou nome..."
+                        autocomplete="off"
+                        class="w-full h-12 pl-4 pr-11 bg-white dark:bg-slate-950 border-2 border-zinc-300 dark:border-slate-700 rounded-2xl text-zinc-950 dark:text-white font-mono text-lg placeholder-zinc-400 dark:placeholder-slate-500 focus:outline-none focus:border-zinc-900 dark:focus:border-emerald-500"
+                    >
+                    <button
+                        type="button"
+                        x-show="termoBusca.length > 0"
+                        x-cloak
+                        @click="limparBusca()"
+                        aria-label="Limpar busca"
+                        class="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-xl bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-500 dark:text-slate-300 font-bold flex items-center justify-center transition-colors"
+                    >
+                        ✕
+                    </button>
+                </div>
+                <button type="submit" class="h-12 px-8 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white font-black text-sm rounded-2xl transition-colors shrink-0">
                     BUSCAR
                 </button>
             </form>
         </div>
 
         <!-- Terminal de Recarga Direta -->
-        <div class="bg-white border-2 border-emerald-600 rounded-3xl p-6 sm:p-8 shadow-sm">
-            <h2 class="text-xs uppercase font-black text-emerald-800 tracking-wider mb-4 flex items-center justify-between">
+        <div class="bg-white dark:bg-slate-900 border-2 border-emerald-600 dark:border-emerald-700 rounded-3xl p-4 sm:p-5 shadow-sm">
+            <h2 class="text-xs uppercase font-black text-emerald-800 dark:text-emerald-300 tracking-wider mb-2.5 flex items-center justify-between">
                 <span>Recarga Rápida</span>
-                <span class="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full">Exige Comprovante</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 rounded-full">Exige Comprovante</span>
             </h2>
-            <form @submit.prevent="submeterRecarga" class="space-y-3">
+            <form @submit.prevent="submeterRecarga" class="space-y-2">
                 <div>
                     <input
                         type="text"
                         x-model="recarga.matricula"
                         placeholder="Matrícula..."
                         required
-                        class="w-full h-12 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 font-mono font-bold text-base placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
+                        class="w-full h-10 px-3.5 bg-white dark:bg-slate-950 border-2 border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-950 dark:text-white font-mono font-bold text-sm placeholder-zinc-400 dark:placeholder-slate-500 focus:outline-none focus:border-zinc-900 dark:focus:border-emerald-500"
                     >
                 </div>
                 <div class="grid grid-cols-2 gap-2">
@@ -59,101 +81,290 @@
                         x-model="recarga.valor"
                         placeholder="Valor R$..."
                         required
-                        class="w-full h-12 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 font-bold text-base placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
+                        class="w-full h-10 px-3.5 bg-white dark:bg-slate-950 border-2 border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-950 dark:text-white font-bold text-sm placeholder-zinc-400 dark:placeholder-slate-500 focus:outline-none focus:border-zinc-900 dark:focus:border-emerald-500"
                     >
                     <input
                         type="text"
                         x-model="recarga.codigo_documento"
                         placeholder="Comprovante..."
                         required
-                        class="w-full h-12 px-4 bg-white border-2 border-zinc-300 rounded-xl text-zinc-950 font-bold text-sm placeholder-zinc-400 focus:outline-none focus:border-zinc-900"
+                        class="w-full h-10 px-3.5 bg-white dark:bg-slate-950 border-2 border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-950 dark:text-white font-bold text-sm placeholder-zinc-400 dark:placeholder-slate-500 focus:outline-none focus:border-zinc-900 dark:focus:border-emerald-500"
                     >
                 </div>
                 <button
                     type="submit"
                     :disabled="carregando"
-                    class="w-full h-14 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black text-base rounded-2xl transition-all shadow-md mt-2"
+                    class="w-full h-11 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-black text-sm rounded-xl transition-all shadow-md"
                 >
                     <span x-show="!carregando">CONFIRMAR RECARGA</span>
                     <span x-show="carregando">Processando...</span>
                 </button>
             </form>
 
-            <div x-show="mensagemSucesso" class="mt-4 p-3 bg-emerald-50 border-2 border-emerald-400 text-emerald-900 rounded-2xl text-xs font-bold" x-text="mensagemSucesso"></div>
-            <div x-show="mensagemErro" class="mt-4 p-3 bg-red-50 border-2 border-red-400 text-red-900 rounded-2xl text-xs font-bold" x-text="mensagemErro"></div>
+            <div x-show="mensagemSucesso" class="mt-2.5 p-2.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-400 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 rounded-xl text-xs font-bold" x-text="mensagemSucesso"></div>
+            <div x-show="mensagemErro" class="mt-2.5 p-2.5 bg-red-50 dark:bg-red-950/50 border border-red-400 dark:border-red-800 text-red-900 dark:text-red-200 rounded-xl text-xs font-bold" x-text="mensagemErro"></div>
         </div>
     </div>
 
-    <!-- Tabela de Estudantes -->
-    <div class="bg-white border-2 border-zinc-200 rounded-3xl overflow-hidden shadow-sm">
-        <div class="px-6 sm:px-8 py-5 border-b border-zinc-200 flex justify-between items-center bg-zinc-50">
-            <h3 class="text-xs font-black text-zinc-700 uppercase tracking-wider">Estudantes Cadastrados</h3>
-            <span class="text-xs font-bold text-zinc-500">{{ estudantes|length }} registros</span>
+    <!-- Tabela / Ficha Dinâmica de Estudantes -->
+    <div class="bg-white dark:bg-slate-900 border-2 border-zinc-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-sm lg:flex-1 lg:min-h-0 flex flex-col">
+        <div class="px-6 py-3.5 border-b border-zinc-200 dark:border-slate-800 flex flex-wrap justify-between items-center gap-3 bg-zinc-50 dark:bg-slate-800/60 shrink-0">
+            <h3 class="text-xs font-black text-zinc-700 dark:text-slate-300 uppercase tracking-wider" x-text="buscaAtiva ? (estudanteUnico ? 'Ficha Completa do Estudante' : 'Resultados Compatíveis') : 'Estudantes Cadastrados'">
+                Estudantes Cadastrados
+            </h3>
+            <div class="flex items-center gap-3">
+                <span x-show="!buscaAtiva" class="text-xs font-bold text-zinc-500 dark:text-slate-400">{{ estudantes|length }} registros</span>
+                <span x-show="buscaAtiva" x-cloak class="text-xs font-bold text-zinc-500 dark:text-slate-400" x-text="totalEncontrado === 1 ? '1 registro único encontrado' : `${totalEncontrado} compatíveis`"></span>
+                <button
+                    type="button"
+                    x-show="buscaAtiva"
+                    x-cloak
+                    @click="limparBusca()"
+                    class="text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                >
+                    Mostrar todos
+                </button>
+            </div>
         </div>
-        <div class="overflow-x-auto">
+
+        <!-- MODO 1: Matrícula única encontrada -> Expande suavemente no espaço da lista -->
+        <div
+            x-show="buscaAtiva && estudanteUnico"
+            x-cloak
+            x-transition:enter="transition ease-out duration-300"
+            x-transition:enter-start="opacity-0 translate-y-2 scale-[0.985]"
+            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            class="p-5 sm:p-6 lg:flex-1 lg:min-h-0 lg:overflow-y-auto"
+        >
+            <template x-if="estudanteUnico">
+                <div class="space-y-5">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-5 border-b border-zinc-200 dark:border-slate-800">
+                        <div class="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
+                            <template x-if="estudanteUnico.foto_url">
+                                <img :src="estudanteUnico.foto_url" :alt="'Foto de ' + estudanteUnico.nome_completo" class="w-24 h-24 object-cover rounded-2xl border-2 border-zinc-300 dark:border-slate-700 shadow-sm shrink-0">
+                            </template>
+                            <template x-if="!estudanteUnico.foto_url">
+                                <div class="w-24 h-24 bg-zinc-200 dark:bg-slate-800 rounded-2xl border-2 border-zinc-300 dark:border-slate-700 flex items-center justify-center text-zinc-500 dark:text-slate-400 font-black text-xl shrink-0">
+                                    S/F
+                                </div>
+                            </template>
+
+                            <div class="min-w-0 space-y-1.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-3 py-1 rounded-xl bg-zinc-100 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 font-mono font-black text-sm text-zinc-950 dark:text-white" x-text="estudanteUnico.matricula"></span>
+                                    <span
+                                        class="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap border"
+                                        :class="estudanteUnico.categoria === 'BOLSISTA'
+                                            ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/70'
+                                            : (estudanteUnico.categoria === 'ALOJADO'
+                                                ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/70'
+                                                : 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700')"
+                                        x-text="estudanteUnico.categoria_display"
+                                    ></span>
+                                    <span
+                                        class="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap border"
+                                        :class="estudanteUnico.status_elegibilidade === 'ATIVO'
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+                                            : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60'"
+                                    >
+                                        <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="estudanteUnico.status_elegibilidade === 'ATIVO' ? 'bg-emerald-500' : 'bg-rose-500'"></span>
+                                        <span x-text="estudanteUnico.status_elegibilidade_display"></span>
+                                    </span>
+                                </div>
+                                <h4 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight break-words" x-text="estudanteUnico.nome_completo"></h4>
+                                <p class="text-sm font-semibold text-zinc-500 dark:text-slate-400" x-show="estudanteUnico.pronome" x-text="'Pronome: ' + estudanteUnico.pronome"></p>
+                            </div>
+                        </div>
+
+                        <div class="bg-zinc-50 dark:bg-slate-800/60 border border-zinc-200 dark:border-slate-700 rounded-2xl px-6 py-4 text-left lg:text-right shrink-0">
+                            <span class="text-xs font-black uppercase tracking-wider text-zinc-500 dark:text-slate-400 block">Saldo Disponível</span>
+                            <span
+                                class="text-3xl font-black font-mono mt-1 block"
+                                :class="estudanteUnico.is_isento ? 'text-sky-600 dark:text-sky-400' : 'text-emerald-600 dark:text-emerald-400'"
+                                x-text="estudanteUnico.is_isento ? 'Isento' : ('R$ ' + estudanteUnico.saldo)"
+                            ></span>
+                        </div>
+                    </div>
+
+                    <div x-show="estudanteUnico.motivo_inelegibilidade" class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-sm text-rose-800 dark:text-rose-200 font-semibold">
+                        <strong>Motivo de Inelegibilidade:</strong> <span x-text="estudanteUnico.motivo_inelegibilidade"></span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                        <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-slate-800/50 border border-zinc-200 dark:border-slate-800">
+                            <span class="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-slate-400 block mb-1">Troca 2 Almoços / Dia</span>
+                            <span class="text-base font-bold" :class="estudanteUnico.permite_dois_almocos_por_janta ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-600 dark:text-slate-400'" x-text="estudanteUnico.permite_dois_almocos_por_janta ? '✓ Permitido' : '✗ Não permitido'"></span>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-slate-800/50 border border-zinc-200 dark:border-slate-800">
+                            <span class="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-slate-400 block mb-1">Troca 2 Jantares / Dia</span>
+                            <span class="text-base font-bold" :class="estudanteUnico.permite_duas_jantas_por_almoco ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-600 dark:text-slate-400'" x-text="estudanteUnico.permite_duas_jantas_por_almoco ? '✓ Permitido' : '✗ Não permitido'"></span>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-slate-800/50 border border-zinc-200 dark:border-slate-800">
+                            <span class="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-slate-400 block mb-1">Cadastrado em</span>
+                            <span class="text-base font-mono font-bold text-zinc-900 dark:text-slate-200" x-text="estudanteUnico.criado_em"></span>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-zinc-50 dark:bg-slate-800/50 border border-zinc-200 dark:border-slate-800">
+                            <span class="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-slate-400 block mb-1">Última Atualização</span>
+                            <span class="text-base font-mono font-bold text-zinc-900 dark:text-slate-200" x-text="estudanteUnico.atualizado_em"></span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-end gap-3 pt-1">
+                        <button
+                            type="button"
+                            @click="preencherRecarga(estudanteUnico.matricula)"
+                            class="h-11 px-5 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-sm font-black rounded-xl transition-colors inline-flex items-center gap-2"
+                        >
+                            <span>💳</span> Selecionar para Recarga Rápida
+                        </button>
+                        <a :href="estudanteUnico.cartao_qr_url" class="h-11 px-5 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 border border-zinc-200 dark:border-slate-700 text-zinc-800 dark:text-slate-200 text-sm font-bold rounded-xl transition-colors inline-flex items-center gap-2">
+                            Cartão QR
+                        </a>
+                        <a :href="estudanteUnico.editar_url" class="h-11 px-5 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white text-sm font-bold rounded-xl transition-colors inline-flex items-center gap-2">
+                            Editar Cadastro
+                        </a>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- MODO 2: Lista (SSR padrão quando busca inativa OU resultados compatíveis diminuindo com rolagem suave) -->
+        <div
+            x-show="!(buscaAtiva && estudanteUnico)"
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0"
+            x-transition:enter-end="opacity-100"
+            class="lg:flex-1 lg:min-h-0 overflow-x-auto overflow-y-auto scroll-smooth transition-all duration-300"
+            :class="buscando ? 'opacity-80' : 'opacity-100'"
+        >
             <table class="w-full text-left border-collapse text-sm">
                 <thead>
-                    <tr class="border-b border-zinc-200 text-xs font-black text-zinc-500 uppercase tracking-wider bg-white">
-                        <th class="py-4 px-6">Foto</th>
-                        <th class="py-4 px-6">Matrícula</th>
-                        <th class="py-4 px-6">Nome Completo</th>
-                        <th class="py-4 px-6">Categoria</th>
-                        <th class="py-4 px-6">Elegibilidade</th>
-                        <th class="py-4 px-6">Saldo</th>
-                        <th class="py-4 px-6 text-right">Ações</th>
+                    <tr class="border-b border-zinc-200 dark:border-slate-800 text-xs font-black text-zinc-500 dark:text-slate-400 uppercase tracking-wider bg-white dark:bg-slate-900">
+                        <th class="py-3 px-4 whitespace-nowrap">Foto</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Matrícula</th>
+                        <th class="py-3 px-3">Nome Completo</th>
+                        <th class="py-3 px-3 text-center whitespace-nowrap">Categoria</th>
+                        <th class="py-3 px-3 text-center whitespace-nowrap">Elegibilidade</th>
+                        <th class="py-3 px-3 text-right whitespace-nowrap">Saldo</th>
+                        <th class="py-3 px-4 text-right whitespace-nowrap">Ações</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-zinc-200">
+                <tbody x-show="!buscaAtiva" class="divide-y divide-zinc-200 dark:divide-slate-800">
                     {% for est in estudantes %}
-                    <tr class="hover:bg-zinc-50 transition-colors">
-                        <td class="py-4 px-6">
+                    <tr class="hover:bg-zinc-50 dark:hover:bg-slate-800/50 transition-colors">
+                        <td class="py-3 px-4 align-middle">
                             {% if est.foto %}
-                            <img src="{{ est.foto.url }}" alt="Foto de {{ est.nome_completo }}" class="w-12 h-12 object-cover rounded-xl border border-zinc-300">
+                            <img src="{{ est.foto.url }}" alt="Foto de {{ est.nome_completo }}" class="w-11 h-11 object-cover rounded-xl border border-zinc-300 dark:border-slate-700">
                             {% else %}
-                            <div class="w-12 h-12 bg-zinc-200 rounded-xl flex items-center justify-center text-zinc-600 font-bold text-xs">
+                            <div class="w-11 h-11 bg-zinc-200 dark:bg-slate-800 rounded-xl flex items-center justify-center text-zinc-600 dark:text-slate-400 font-bold text-xs">
                                 S/F
                             </div>
                             {% endif %}
                         </td>
-                        <td class="py-4 px-6 font-mono font-black text-base text-zinc-950">{{ est.matricula }}</td>
-                        <td class="py-4 px-6 font-bold text-zinc-950">
+                        <td class="py-3 px-3 align-middle whitespace-nowrap font-mono font-black text-sm sm:text-base text-zinc-950 dark:text-white">{{ est.matricula }}</td>
+                        <td class="py-3 px-3 align-middle font-bold text-sm sm:text-base text-zinc-950 dark:text-white">
                             {{ est.nome_completo }}
-                            <span class="text-xs text-zinc-500 block font-normal">{{ est.pronome }}</span>
+                            <span class="text-xs text-zinc-500 dark:text-slate-400 block font-normal">{{ est.pronome }}</span>
                         </td>
-                        <td class="py-4 px-6">
-                            <span class="px-3 py-1 text-xs rounded-full font-bold
-                                {% if est.categoria == 'BOLSISTA' %}bg-sky-100 text-sky-800
-                                {% elif est.categoria == 'ALOJADO' %}bg-purple-100 text-purple-800
-                                {% else %}bg-zinc-100 text-zinc-800{% endif %}">
+                        <td class="py-3 px-3 align-middle text-center">
+                            <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border
+                                {% if est.categoria == 'BOLSISTA' %}bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/70
+                                {% elif est.categoria == 'ALOJADO' %}bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/70
+                                {% else %}bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700{% endif %}">
                                 {{ est.get_categoria_display }}
                             </span>
                         </td>
-                        <td class="py-4 px-6">
-                            <span class="px-3 py-1 text-xs rounded-full font-bold
-                                {% if est.status_elegibilidade == 'ATIVO' %}bg-emerald-100 text-emerald-800
-                                {% else %}bg-red-100 text-red-800{% endif %}">
+                        <td class="py-3 px-3 align-middle text-center">
+                            <span class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border
+                                {% if est.status_elegibilidade == 'ATIVO' %}bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60
+                                {% else %}bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60{% endif %}">
+                                <span class="w-1.5 h-1.5 rounded-full {% if est.status_elegibilidade == 'ATIVO' %}bg-emerald-500{% else %}bg-rose-500{% endif %} shrink-0"></span>
                                 {{ est.get_status_elegibilidade_display }}
                             </span>
                         </td>
-                        <td class="py-4 px-6 font-mono font-black text-base text-zinc-950">
-                            {% if est.is_isento %}Isento (R$ 0,00){% else %}R$ {{ est.saldo }}{% endif %}
+                        <td class="py-3 px-3 align-middle text-right whitespace-nowrap font-mono font-black text-sm sm:text-base text-zinc-950 dark:text-white">
+                            {% if est.is_isento %}Isento{% else %}R$ {{ est.saldo }}{% endif %}
                         </td>
-                        <td class="py-4 px-6 text-right space-x-2">
-                            <a href="{% url 'core:cartao_qr' pk=est.pk %}" class="h-10 px-4 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold rounded-xl transition-colors inline-flex items-center">
-                                Cartão QR
-                            </a>
-                            <a href="{% url 'core:estudante_update' pk=est.pk %}" class="h-10 px-4 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center">
-                                Editar
-                            </a>
+                        <td class="py-3 px-4 align-middle text-right">
+                            <div class="flex items-center justify-end gap-1.5 flex-nowrap">
+                                <a href="{% url 'core:cartao_qr' pk=est.pk %}" class="h-9 px-3 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 border border-zinc-200 dark:border-slate-700 text-zinc-800 dark:text-slate-200 text-xs font-bold rounded-xl transition-colors inline-flex items-center justify-center whitespace-nowrap">
+                                    Cartão QR
+                                </a>
+                                <a href="{% url 'core:estudante_update' pk=est.pk %}" class="h-9 px-3 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center justify-center whitespace-nowrap">
+                                    Editar
+                                </a>
+                            </div>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="7" class="py-16 text-center text-zinc-500 font-bold">
+                        <td colspan="7" class="py-14 text-center text-zinc-500 dark:text-slate-400 font-bold text-base">
                             Nenhum estudante encontrado.
                         </td>
                     </tr>
                     {% endfor %}
+                </tbody>
+                <tbody x-show="buscaAtiva" x-cloak class="divide-y divide-zinc-200 dark:divide-slate-800">
+                    <template x-for="est in resultadosBusca" :key="est.id">
+                        <tr class="hover:bg-zinc-50 dark:hover:bg-slate-800/50 transition-all duration-200 cursor-pointer" @click="selecionarDaLista(est.matricula)">
+                            <td class="py-3 px-4 align-middle">
+                                <template x-if="est.foto_url">
+                                    <img :src="est.foto_url" :alt="'Foto de ' + est.nome_completo" class="w-11 h-11 object-cover rounded-xl border border-zinc-300 dark:border-slate-700">
+                                </template>
+                                <template x-if="!est.foto_url">
+                                    <div class="w-11 h-11 bg-zinc-200 dark:bg-slate-800 rounded-xl flex items-center justify-center text-zinc-600 dark:text-slate-400 font-bold text-xs">
+                                        S/F
+                                    </div>
+                                </template>
+                            </td>
+                            <td class="py-3 px-3 align-middle whitespace-nowrap font-mono font-black text-sm sm:text-base text-zinc-950 dark:text-white" x-html="destacarTrecho(est.matricula)"></td>
+                            <td class="py-3 px-3 align-middle font-bold text-sm sm:text-base text-zinc-950 dark:text-white">
+                                <span x-html="destacarTrecho(est.nome_completo)"></span>
+                                <span class="text-xs text-zinc-500 dark:text-slate-400 block font-normal" x-text="est.pronome"></span>
+                            </td>
+                            <td class="py-3 px-3 align-middle text-center">
+                                <span
+                                    class="inline-flex items-center justify-center px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border"
+                                    :class="est.categoria === 'BOLSISTA'
+                                        ? 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/70'
+                                        : (est.categoria === 'ALOJADO'
+                                            ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/70'
+                                            : 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700')"
+                                    x-text="est.categoria_display"
+                                ></span>
+                            </td>
+                            <td class="py-3 px-3 align-middle text-center">
+                                <span
+                                    class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap border"
+                                    :class="est.status_elegibilidade === 'ATIVO'
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60'
+                                        : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60'"
+                                >
+                                    <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="est.status_elegibilidade === 'ATIVO' ? 'bg-emerald-500' : 'bg-rose-500'"></span>
+                                    <span x-text="est.status_elegibilidade_display"></span>
+                                </span>
+                            </td>
+                            <td class="py-3 px-3 align-middle text-right whitespace-nowrap font-mono font-black text-sm sm:text-base text-zinc-950 dark:text-white" x-text="est.is_isento ? 'Isento' : ('R$ ' + est.saldo)"></td>
+                            <td class="py-3 px-4 align-middle text-right" @click.stop>
+                                <div class="flex items-center justify-end gap-1.5 flex-nowrap">
+                                    <a :href="est.cartao_qr_url" class="h-9 px-3 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 border border-zinc-200 dark:border-slate-700 text-zinc-800 dark:text-slate-200 text-xs font-bold rounded-xl transition-colors inline-flex items-center justify-center whitespace-nowrap">
+                                        Cartão QR
+                                    </a>
+                                    <a :href="est.editar_url" class="h-9 px-3 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center justify-center whitespace-nowrap">
+                                        Editar
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+                    <tr x-show="!buscando && resultadosBusca.length === 0">
+                        <td colspan="7" class="py-14 text-center text-zinc-500 dark:text-slate-400 font-bold text-base">
+                            Nenhum estudante compatível encontrado.
+                        </td>
+                    </tr>
                 </tbody>
             </table>
         </div>
@@ -162,9 +373,21 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ estudantes_iniciais_data|json_script:"bandex-central-estudantes-iniciais" }}
 <script>
 function centralCreditos() {
+    const iniciaisEl = document.getElementById('bandex-central-estudantes-iniciais');
+    const estudantesIniciais = iniciaisEl ? JSON.parse(iniciaisEl.textContent || '[]') : [];
+
     return {
+        termoBusca: '{{ q|escapejs }}',
+        buscaAtiva: false,
+        buscando: false,
+        totalEncontrado: estudantesIniciais.length,
+        resultadosBusca: estudantesIniciais,
+        estudanteUnico: null,
+        _abortController: null,
+        _debounceTimer: null,
         recarga: {
             matricula: '',
             valor: '',
@@ -173,6 +396,103 @@ function centralCreditos() {
         carregando: false,
         mensagemSucesso: '',
         mensagemErro: '',
+        init() {
+            if (this.termoBusca && this.termoBusca.trim().length > 0) {
+                this.buscarEstudantes(true);
+            }
+        },
+        _filtrarLocalmente(termo) {
+            const q = termo.toLowerCase();
+            const fonte = this.resultadosBusca.length > 0 && this.buscaAtiva ? this.resultadosBusca : estudantesIniciais;
+            const pool = fonte.length >= estudantesIniciais.length ? fonte : estudantesIniciais;
+            const filtrados = pool.filter(e =>
+                (e.matricula && e.matricula.toLowerCase().includes(q)) ||
+                (e.nome_completo && e.nome_completo.toLowerCase().includes(q))
+            );
+            if (filtrados.length > 0) {
+                this.buscaAtiva = true;
+                this.resultadosBusca = filtrados;
+                this.totalEncontrado = filtrados.length;
+                if (filtrados.length > 1) {
+                    this.estudanteUnico = null;
+                }
+            }
+        },
+        aoDigitarBusca() {
+            const termo = (this.termoBusca || '').trim();
+            if (!termo) {
+                if (this._debounceTimer) clearTimeout(this._debounceTimer);
+                this.limparBusca();
+                return;
+            }
+            this._filtrarLocalmente(termo);
+            if (this._debounceTimer) clearTimeout(this._debounceTimer);
+            this._debounceTimer = setTimeout(() => {
+                this.buscarEstudantes(true);
+            }, 140);
+        },
+        destacarTrecho(texto) {
+            const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => String(v ?? ''));
+            const safeTexto = esc(texto || '');
+            const termo = (this.termoBusca || '').trim();
+            if (!termo) return safeTexto;
+            const safeTermo = esc(termo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return safeTexto.replace(
+                new RegExp(`(${safeTermo})`, 'gi'),
+                '<mark class="bg-emerald-100 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200 px-0.5 rounded">$1</mark>'
+            );
+        },
+        async buscarEstudantes(forcar = false) {
+            const termo = (this.termoBusca || '').trim();
+            if (!termo) {
+                this.limparBusca();
+                return;
+            }
+
+            // Prévia instantânea em memória para a lista ir diminuindo sem piscar
+            this._filtrarLocalmente(termo);
+
+            if (this._abortController) {
+                this._abortController.abort();
+            }
+            this._abortController = new AbortController();
+            this.buscando = true;
+
+            try {
+                const url = `/api/v1/central/busca/?q=${encodeURIComponent(termo)}`;
+                const resp = await fetch(url, { signal: this._abortController.signal });
+                if (!resp.ok) return;
+                const data = await resp.json();
+                this.buscaAtiva = true;
+                this.totalEncontrado = data.total || 0;
+                this.resultadosBusca = data.estudantes || [];
+                this.estudanteUnico = data.unico && this.resultadosBusca.length === 1 ? this.resultadosBusca[0] : null;
+            } catch (e) {
+                if (e.name !== 'AbortError') {
+                    console.error('Erro ao buscar estudantes:', e);
+                }
+            } finally {
+                this.buscando = false;
+            }
+        },
+        limparBusca() {
+            if (this._abortController) {
+                this._abortController.abort();
+            }
+            this.termoBusca = '';
+            this.buscaAtiva = false;
+            this.buscando = false;
+            this.totalEncontrado = estudantesIniciais.length;
+            this.resultadosBusca = estudantesIniciais;
+            this.estudanteUnico = null;
+        },
+        selecionarDaLista(matricula) {
+            this.termoBusca = matricula;
+            this.buscarEstudantes(true);
+        },
+        preencherRecarga(matricula) {
+            this.recarga.matricula = matricula;
+        },
         async submeterRecarga() {
             this.carregando = true;
             this.mensagemSucesso = '';

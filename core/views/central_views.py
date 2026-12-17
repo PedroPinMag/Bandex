@@ -3,10 +3,10 @@ import logging
 from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import Case, IntegerField, Q, Value, When
 from django.http import JsonResponse
 from django.shortcuts import redirect
-from django.urls import reverse_lazy
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views import View
 from django.views.generic import ListView, CreateView, UpdateView, DetailView
@@ -29,12 +29,15 @@ class CentralCreditosHubView(PermissaoCentralMixin, ListView):
         query = self.request.GET.get("q", "").strip()
         qs = Estudante.objects.all()
         if query:
-            qs = qs.filter(Q(matricula=query) | Q(nome_completo__icontains=query))
+            qs = qs.filter(Q(matricula__icontains=query) | Q(nome_completo__icontains=query))
         return qs.order_by("-atualizado_em")
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["q"] = self.request.GET.get("q", "")
+        context["estudantes_iniciais_data"] = [
+            _serializar_estudante(est) for est in context.get("estudantes", [])
+        ]
         context["ultimas_recargas"] = TransacaoFinanceira.objects.filter(
             tipo="RECARGA"
         ).select_related("estudante").order_by("-criado_em")[:10]
@@ -143,26 +146,63 @@ class AdicionarSaldoAPIView(PermissaoCentralMixin, View):
             return JsonResponse({"error": "Erro interno ao processar recarga."}, status=500)
 
 
+def _serializar_estudante(estudante: Estudante) -> dict:
+    return {
+        "id": estudante.pk,
+        "matricula": estudante.matricula,
+        "nome_completo": estudante.nome_completo,
+        "pronome": estudante.pronome,
+        "categoria": estudante.categoria,
+        "categoria_display": estudante.get_categoria_display(),
+        "status_elegibilidade": estudante.status_elegibilidade,
+        "status_elegibilidade_display": estudante.get_status_elegibilidade_display(),
+        "motivo_inelegibilidade": estudante.motivo_inelegibilidade,
+        "saldo": str(estudante.saldo),
+        "is_isento": estudante.is_isento,
+        "is_elegivel": estudante.is_elegivel,
+        "permite_dois_almocos_por_janta": estudante.permite_dois_almocos_por_janta,
+        "permite_duas_jantas_por_almoco": estudante.permite_duas_jantas_por_almoco,
+        "foto_url": estudante.foto.url if estudante.foto else None,
+        "criado_em": timezone.localtime(estudante.criado_em).strftime("%d/%m/%Y %H:%M"),
+        "atualizado_em": timezone.localtime(estudante.atualizado_em).strftime("%d/%m/%Y %H:%M"),
+        "cartao_qr_url": reverse("core:cartao_qr", kwargs={"pk": estudante.pk}),
+        "editar_url": reverse("core:estudante_update", kwargs={"pk": estudante.pk}),
+    }
+
+
 class ConsultarEstudanteAPIView(PermissaoCentralMixin, View):
     def get(self, request, matricula, *args, **kwargs):
         estudante = Estudante.objects.filter(matricula=str(matricula).strip()).first()
         if not estudante:
             return JsonResponse({"encontrado": False, "mensagem": f"Matrícula '{matricula}' não encontrada."}, status=404)
 
+        return JsonResponse({"encontrado": True, **_serializar_estudante(estudante)})
+
+
+class BuscarEstudantesAPIView(PermissaoCentralMixin, View):
+    def get(self, request, *args, **kwargs):
+        query = request.GET.get("q", "").strip()
+        qs = Estudante.objects.all()
+
+        if query:
+            qs = qs.filter(Q(matricula__icontains=query) | Q(nome_completo__icontains=query)).annotate(
+                relevancia=Case(
+                    When(matricula=query, then=Value(0)),
+                    When(matricula__startswith=query, then=Value(1)),
+                    When(nome_completo__istartswith=query, then=Value(2)),
+                    default=Value(3),
+                    output_field=IntegerField(),
+                )
+            ).order_by("relevancia", "matricula", "nome_completo")
+        else:
+            qs = qs.order_by("-atualizado_em")
+
+        total = qs.count()
+        estudantes = [_serializar_estudante(est) for est in qs[:25]]
+
         return JsonResponse({
-            "encontrado": True,
-            "id": estudante.pk,
-            "matricula": estudante.matricula,
-            "nome_completo": estudante.nome_completo,
-            "pronome": estudante.pronome,
-            "categoria": estudante.categoria,
-            "categoria_display": estudante.get_categoria_display(),
-            "status_elegibilidade": estudante.status_elegibilidade,
-            "status_elegibilidade_display": estudante.get_status_elegibilidade_display(),
-            "saldo": str(estudante.saldo),
-            "is_isento": estudante.is_isento,
-            "is_elegivel": estudante.is_elegivel,
-            "permite_dois_almocos_por_janta": estudante.permite_dois_almocos_por_janta,
-            "permite_duas_jantas_por_almoco": estudante.permite_duas_jantas_por_almoco,
-            "foto_url": estudante.foto.url if estudante.foto else None,
+            "query": query,
+            "total": total,
+            "unico": total == 1,
+            "estudantes": estudantes,
         })

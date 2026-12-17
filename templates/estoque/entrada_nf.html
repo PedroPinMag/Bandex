@@ -3,21 +3,23 @@
 {% block title %}Entrada de NF-e - Estoque Bandex{% endblock %}
 
 {% block content %}
-<div class="max-w-5xl mx-auto space-y-6" x-data="entradaNFForm()">
+<div class="space-y-6" x-data="entradaNFForm()">
     <!-- Header -->
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-zinc-200 dark:border-slate-800">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-slate-800">
         <div>
             <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
                 <span>📥</span>
                 <span>Recebimento Físico & Entrada de NF-e</span>
             </h1>
             <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
-                Lançamento no livro-razão com criação de lotes físicos rastreáveis e recálculo automático de PMP.
+                Lançamento no livro-razão com criação de lotes físicos rastreáveis e recálculo automático do preço médio.
             </p>
         </div>
-        <a href="{% url 'core:estoque_hub' %}" class="px-4 py-2 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-700 dark:text-slate-300 font-bold rounded-xl text-sm transition-colors self-start sm:self-auto flex items-center gap-2">
-            <span>&larr;</span> Voltar ao Painel
-        </a>
+        <div class="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+            <a href="{% url 'core:estoque_hub' %}" class="h-10 px-4 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 border border-zinc-200 dark:border-slate-700 text-zinc-700 dark:text-slate-200 font-bold rounded-xl text-sm transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+                <span>&larr;</span> Voltar ao Painel
+            </a>
+        </div>
     </div>
 
     <!-- Sub-nav -->
@@ -86,78 +88,86 @@
                 </button>
             </div>
 
-            <!-- Tabela Dinâmica de Itens -->
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs border-collapse">
-                    <thead>
-                        <tr class="bg-zinc-50 dark:bg-slate-800/50 border-b border-zinc-200 dark:border-slate-800 text-zinc-500 dark:text-slate-400 font-black uppercase">
-                            <th class="py-2.5 px-3 min-w-[200px]">Insumo *</th>
-                            <th class="py-2.5 px-3 min-w-[130px]">Lote Fabricante *</th>
-                            <th class="py-2.5 px-3 min-w-[160px]">Local Alocação *</th>
-                            <th class="py-2.5 px-3 min-w-[100px] text-right">Qtd *</th>
-                            <th class="py-2.5 px-3 min-w-[110px] text-right">Custo Unit. (R$) *</th>
-                            <th class="py-2.5 px-3 min-w-[120px]">Validade *</th>
-                            <th class="py-2.5 px-3 text-right">Subtotal</th>
-                            <th class="py-2.5 px-2 text-center w-10"></th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-zinc-100 dark:divide-slate-800">
-                        <template x-for="(item, index) in itens" :key="index">
-                            <tr class="hover:bg-zinc-50/60 dark:hover:bg-slate-800/40 transition-colors">
-                                <!-- Insumo -->
-                                <td class="py-2 px-3">
-                                    <select name="item_insumo_id[]" x-model="item.insumo_id" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500">
-                                        <option value="">Selecione...</option>
-                                        {% for ins in insumos %}
-                                        <option value="{{ ins.pk }}">{{ ins.nome }} ({{ ins.unidade_base }})</option>
-                                        {% endfor %}
-                                    </select>
-                                </td>
+            <!-- Lista Responsiva de Itens e Lotes -->
+            <div class="space-y-3">
+                <template x-for="(item, index) in itens" :key="index">
+                    <div class="p-4 rounded-xl bg-zinc-50/70 dark:bg-slate-800/40 border border-zinc-200 dark:border-slate-700/80 space-y-3">
+                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-zinc-200/70 dark:border-slate-700/60">
+                            <span class="text-xs font-black uppercase tracking-wider text-zinc-500 dark:text-slate-400">
+                                Item #<span x-text="index + 1"></span>
+                            </span>
+                            <div class="flex items-center gap-3">
+                                <span class="text-xs font-mono font-bold text-zinc-900 dark:text-white">
+                                    Subtotal: R$ <span x-text="((item.quantidade || 0) * (item.custo || 0)).toFixed(2)"></span>
+                                </span>
+                                <button type="button" @click="removerLinha(index)" aria-label="Remover item" title="Remover item" class="text-rose-500 hover:text-rose-700 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors">
+                                    ✕
+                                </button>
+                            </div>
+                        </div>
 
-                                <!-- Lote -->
-                                <td class="py-2 px-3">
-                                    <input type="text" name="item_lote[]" x-model="item.lote" placeholder="Ex: LOT-2026-X" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-mono font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500" />
-                                </td>
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                            <!-- Insumo -->
+                            <div class="md:col-span-5 min-w-0">
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-slate-400 mb-1">
+                                    Insumo *
+                                </label>
+                                <select name="item_insumo_id[]" x-model="item.insumo_id" required class="w-full min-w-0 bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                    <option value="">Selecione...</option>
+                                    {% for ins in insumos %}
+                                    <option value="{{ ins.pk }}">{{ ins.nome }} ({{ ins.unidade_base }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
 
-                                <!-- Local de Alocação -->
-                                <td class="py-2 px-3">
-                                    <select name="item_local_id[]" x-model="item.local_id" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500">
-                                        {% for loc in locais %}
-                                        <option value="{{ loc.pk }}">{{ loc.nome }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </td>
+                            <!-- Local de Alocação -->
+                            <div class="md:col-span-4 min-w-0">
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-slate-400 mb-1">
+                                    Local Alocação *
+                                </label>
+                                <select name="item_local_id[]" x-model="item.local_id" required class="w-full min-w-0 bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500">
+                                    {% for loc in locais %}
+                                    <option value="{{ loc.pk }}">{{ loc.nome }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
 
-                                <!-- Quantidade -->
-                                <td class="py-2 px-3">
-                                    <input type="number" step="0.001" min="0.001" name="item_quantidade[]" x-model.number="item.quantidade" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-mono text-right font-bold focus:outline-none focus:ring-1 focus:ring-amber-500" />
-                                </td>
+                            <!-- Lote -->
+                            <div class="md:col-span-3 min-w-0">
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-slate-400 mb-1">
+                                    Lote Fabricante *
+                                </label>
+                                <input type="text" name="item_lote[]" x-model="item.lote" placeholder="Ex: LOT-2026-X" required class="w-full min-w-0 bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs font-mono font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500" />
+                            </div>
+                        </div>
 
-                                <!-- Custo Unitário -->
-                                <td class="py-2 px-3">
-                                    <input type="number" step="0.0001" min="0.0000" name="item_custo[]" x-model.number="item.custo" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-mono text-right font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500" />
-                                </td>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <!-- Quantidade -->
+                            <div class="min-w-0">
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-slate-400 mb-1">
+                                    Quantidade *
+                                </label>
+                                <input type="number" step="0.001" min="0.001" name="item_quantidade[]" x-model.number="item.quantidade" required class="w-full min-w-0 bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs font-mono text-right font-bold text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500" />
+                            </div>
 
-                                <!-- Validade -->
-                                <td class="py-2 px-3">
-                                    <input type="date" name="item_validade[]" x-model="item.validade" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg p-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-amber-500" />
-                                </td>
+                            <!-- Custo Unitário -->
+                            <div class="min-w-0">
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-slate-400 mb-1">
+                                    Custo Unitário (R$) *
+                                </label>
+                                <input type="number" step="0.0001" min="0.0000" name="item_custo[]" x-model.number="item.custo" required class="w-full min-w-0 bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs font-mono text-right font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500" />
+                            </div>
 
-                                <!-- Subtotal Calculado -->
-                                <td class="py-2 px-3 text-right font-mono font-bold text-zinc-900 dark:text-white">
-                                    R$ <span x-text="((item.quantidade || 0) * (item.custo || 0)).toFixed(2)"></span>
-                                </td>
-
-                                <!-- Remover -->
-                                <td class="py-2 px-2 text-center">
-                                    <button type="button" @click="removerLinha(index)" class="text-rose-500 hover:text-rose-700 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40" title="Remover item">
-                                        ✕
-                                    </button>
-                                </td>
-                            </tr>
-                        </template>
-                    </tbody>
-                </table>
+                            <!-- Validade -->
+                            <div class="min-w-0">
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-500 dark:text-slate-400 mb-1">
+                                    Validade *
+                                </label>
+                                <input type="date" name="item_validade[]" x-model="item.validade" required class="w-full min-w-0 bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-700 rounded-lg px-2.5 py-2 text-xs font-semibold text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-amber-500" />
+                            </div>
+                        </div>
+                    </div>
+                </template>
             </div>
 
             <!-- Resumo Financeiro da Nota -->
@@ -180,7 +190,7 @@
                 Cancelar
             </a>
             <button type="submit" class="px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-black text-sm shadow-md transition-all flex items-center gap-2">
-                <span>✓</span> Confirmar Entrada & Recalcular PMP
+                <span>✓</span> Confirmar Entrada & Recalcular Preço Médio
             </button>
         </div>
     </form>

@@ -5,33 +5,33 @@
 {% block body_classes %}bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 py-8">
+<div class="space-y-6">
     <!-- Cabeçalho -->
-    <div class="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-slate-800">
         <div>
             <div class="flex items-center gap-2 text-xs font-bold text-violet-600 dark:text-violet-400 uppercase tracking-wider mb-1">
                 <span>🤖 Inteligência Artificial Prescritiva</span>
                 <span>•</span>
                 <span>Fase 4 MILP & HiGHS</span>
             </div>
-            <h1 class="text-3xl font-black text-slate-950 dark:text-white tracking-tight flex items-center gap-3">
+            <h1 class="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white tracking-tight flex items-center gap-3">
                 Otimizador & Sugestão de Cardápio
             </h1>
             <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">
                 Algoritmo de Programação Linear Inteira Mista (MILP) com restrições de monotonia, diretrizes nutricionais e projeção de demanda.
             </p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
             <button
                 type="button"
                 onclick="alternarTemaAdmin()"
-                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
+                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs inline-flex items-center gap-2 whitespace-nowrap shadow-sm"
             >
                 <span class="dark:hidden">🌙 Modo Escuro</span>
                 <span class="hidden dark:inline">☀️ Modo Claro</span>
             </button>
-            <a href="{% url 'core:admin_cardapios' %}" class="px-4 py-2 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors">
-                &larr; Voltar aos Cardápios
+            <a href="{% url 'core:admin_cardapios' %}" class="h-10 px-4 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+                <span>&larr;</span> Voltar aos Cardápios
             </a>
         </div>
     </div>
