@@ -48,6 +48,8 @@ from .admin_views import (
     ComponenteToggleAtivoView,
     CalendarioAcademicoView,
     CalendarioAplicarPeriodoView,
+    IASaudeDashboardView,
+    DossieAlunoPDFView,
     AnaliseAlunosListView,
     EstudanteAcaoLoteView,
     DossieAlunoDetailView,

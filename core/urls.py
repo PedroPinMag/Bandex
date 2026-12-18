@@ -119,4 +119,6 @@ urlpatterns = [
     path("administracao/pontos/<int:pk>/toggle/", views.PontoDeEntradaToggleStatusView.as_view(), name="admin_ponto_toggle"),
     path("administracao/calendario/", views.CalendarioAcademicoView.as_view(), name="admin_calendario"),
     path("administracao/calendario/aplicar-periodo/", views.CalendarioAplicarPeriodoView.as_view(), name="admin_calendario_aplicar"),
+    path("administracao/ia-saude/", views.IASaudeDashboardView.as_view(), name="admin_ia_saude"),
+    path("administracao/alunos/<int:pk>/pdf/", views.DossieAlunoPDFView.as_view(), name="admin_aluno_pdf"),
 ]

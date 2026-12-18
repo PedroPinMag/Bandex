@@ -141,7 +141,54 @@ class AnalyticsService:
             },
             "top_motivos_bloqueio": top_motivos,
             "ultimas_leituras": ultimas_leituras,
+            "curva_horaria": cls._obter_curva_horaria(logs_hoje),
+            "tendencia_7_dias": cls._obter_tendencia_7_dias(hoje),
         }
+
+    @staticmethod
+    def _obter_curva_horaria(logs_hoje) -> list:
+        from django.db.models.functions import TruncHour
+        rows = (
+            logs_hoje.annotate(hora=TruncHour("data_hora"))
+            .values("hora")
+            .annotate(
+                liberadas=Count("id", filter=Q(acesso_liberado=True, estorno__isnull=True)),
+                bloqueadas=Count("id", filter=Q(acesso_liberado=False)),
+            )
+            .order_by("hora")
+        )
+        return [
+            {
+                "hora": timezone.localtime(r["hora"]).strftime("%H:00") if r["hora"] else "",
+                "liberadas": r["liberadas"] or 0,
+                "bloqueadas": r["bloqueadas"] or 0,
+            }
+            for r in rows
+        ]
+
+    @staticmethod
+    def _obter_tendencia_7_dias(hoje) -> list:
+        from datetime import timedelta
+        from core.models import MetricaConsumoRefeicao
+        inicio = hoje - timedelta(days=6)
+        rows = (
+            MetricaConsumoRefeicao.objects.filter(data_refeicao__gte=inicio, data_refeicao__lte=hoje)
+            .values("data_refeicao")
+            .annotate(
+                pagantes=Sum("total_pagantes"),
+                bolsistas=Sum("total_bolsistas"),
+                desperdicio=Sum("desperdicio_total_kg"),
+            )
+            .order_by("data_refeicao")
+        )
+        return [
+            {
+                "data": r["data_refeicao"].strftime("%d/%m"),
+                "total": (r["pagantes"] or 0) + (r["bolsistas"] or 0),
+                "desperdicio_kg": float(r["desperdicio"] or 0),
+            }
+            for r in rows
+        ]
 
     @classmethod
     def obter_dossie_aluno(cls, estudante_id: int) -> dict:
@@ -190,7 +237,24 @@ class AnalyticsService:
                 "calorias_acumuladas": calorias_acumuladas,
                 "media_calorias": media_calorias,
             },
-            "historico_logs": logs.select_related("ponto_entrada").order_by("-data_hora")[:100],
+            "historico_logs": logs.select_related("ponto_entrada").order_by("-data_hora"),
+            "total_recarregado": float(
+                TransacaoFinanceira.objects.filter(estudante=estudante, tipo="RECARGA").aggregate(t=Sum("valor"))["t"]
+                or 0
+            ),
+            "total_debitado": float(
+                TransacaoFinanceira.objects.filter(estudante=estudante, tipo="DEBITO_REFEICAO").aggregate(t=Sum("valor"))["t"]
+                or 0
+            ),
+            "total_estornado": float(
+                TransacaoFinanceira.objects.filter(estudante=estudante, tipo="ESTORNO").aggregate(t=Sum("valor"))["t"]
+                or 0
+            ),
+            "transacoes": list(
+                TransacaoFinanceira.objects.filter(estudante=estudante)
+                .select_related("operador")
+                .order_by("-criado_em")[:50]
+            ),
         }
 
     @staticmethod

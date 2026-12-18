@@ -279,3 +279,29 @@ class DemandForecastingService:
             "versao_modelo": "fallback-rule-v1",
             "features_utilizadas": features,
         }
+
+
+    @classmethod
+    def obter_status_modelo(cls) -> dict:
+        import json
+        from pathlib import Path
+        from django.conf import settings
+        from core.models import MetricaConsumoRefeicao
+
+        ai_dir = Path(settings.BASE_DIR) / "core" / "ai_models"
+        meta_path = ai_dir / "metadata.json"
+        if not meta_path.exists():
+            return {"disponivel": False, "motivo": "metadata.json não encontrado."}
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            return {"disponivel": False, "motivo": f"Erro ao ler metadata.json: {e}"}
+
+        return {
+            "disponivel": True,
+            "modelo_versao": meta.get("modelo_versao", "N/A"),
+            "treinado_em": meta.get("treinado_em", "N/A"),
+            "total_amostras": meta.get("total_amostras", 0),
+            "metricas_validacao": meta.get("metricas_validacao", {}),
+            "total_metricas_banco": MetricaConsumoRefeicao.objects.count(),
+        }

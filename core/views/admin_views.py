@@ -1596,3 +1596,54 @@ class ProcurementExportPDFView(PermissaoEstoqueMixin, View):
             logger.exception("Erro ao exportar relatório PDF de compras.")
             return HttpResponse("Erro interno ao exportar relatório PDF.", status=500)
 
+
+
+class IASaudeDashboardView(PermissaoAdminMixin, View):
+    template_name = "administracao/ia_saude.html"
+
+    def get(self, request):
+        from core.models import MetricaConsumoRefeicao
+        from core.services.demand_forecasting_service import DemandForecastingService
+
+        status_modelo = DemandForecastingService.obter_status_modelo()
+        turnos_recentes = MetricaConsumoRefeicao.objects.order_by("-data_refeicao", "tipo_refeicao")[:14]
+        return render(request, self.template_name, {
+            "active_menu": "ia_saude",
+            "status_modelo": status_modelo,
+            "turnos_recentes": turnos_recentes,
+        })
+
+    def post(self, request):
+        from django.core.cache import cache
+        from core.models import MetricaConsumoRefeicao
+
+        acao = request.POST.get("acao", "").strip()
+        if acao == "desperdicio":
+            metrica_id = request.POST.get("metrica_id")
+            kg_str = request.POST.get("desperdicio_total_kg", "0").strip()
+            try:
+                m = get_object_or_404(MetricaConsumoRefeicao, pk=metrica_id)
+                m.desperdicio_total_kg = Decimal(kg_str)
+                m.save(update_fields=["desperdicio_total_kg"])
+                messages.success(request, f"Desperdício atualizado para {m.data_refeicao:%d/%m/%Y} ({m.get_tipo_refeicao_display()}).")
+            except (InvalidOperation, ValueError):
+                messages.error(request, "Valor de desperdício inválido.")
+        elif acao == "retreinar":
+            if not cache.add("bandex:ml:training_lock", 1, timeout=300):
+                messages.warning(request, "Treinamento em cooldown ou já em execução (aguarde 5 minutos).")
+            else:
+                messages.success(request, "Lock de treinamento registrado. Execute o comando treinar_modelo_demanda para atualizar o modelo.")
+        return redirect("core:admin_ia_saude")
+
+
+class DossieAlunoPDFView(PermissaoAdminMixin, View):
+    def get(self, request, pk):
+        from core.services.analytics_service import AnalyticsService
+        from core.services.report_pdf_service import ReportPDFService
+
+        dossie = AnalyticsService.obter_dossie_aluno(pk)
+        pdf_bytes = ReportPDFService.gerar_dossie_aluno_pdf(dossie)
+        matricula = dossie["estudante"].matricula
+        resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="dossie_{matricula}.pdf"'
+        return resp
