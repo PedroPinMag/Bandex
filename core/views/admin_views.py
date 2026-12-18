@@ -6,7 +6,8 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import Count, Q
 from django.http import Http404, HttpResponse, HttpResponseForbidden, JsonResponse, StreamingHttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse_lazy
@@ -17,11 +18,13 @@ from django.utils import timezone
 from core.constants import TipoRefeicao, TipoComponenteCardapio, CategoriaInsumo
 from core.forms import (
     ComponenteCardapioForm,
+    ComponenteIngredienteFormSet,
     FuncionarioCreateForm,
     FuncionarioUpdateForm,
     PontoDeEntradaForm,
 )
 from core.models import (
+    CalendarioAcademico,
     ConfiguracaoOperacional,
     CardapioRefeicao,
     ComponenteCardapio,
@@ -197,6 +200,34 @@ class CardapioListCreateView(PermissaoCardapiosMixin, View):
         total_componentes = ComponenteCardapio.objects.filter(ativo=True).count()
         total_modelos = RefeicaoPreProgramada.objects.filter(ativo=True).count()
 
+        visao = request.GET.get("visao", "lista").strip()
+        semana_str = request.GET.get("semana", "").strip()
+        try:
+            data_ref_sem = datetime.strptime(semana_str, "%Y-%m-%d").date() if semana_str else hoje
+        except ValueError:
+            data_ref_sem = hoje
+        segunda = data_ref_sem - timedelta(days=data_ref_sem.weekday())
+        domingo = segunda + timedelta(days=6)
+
+        grade_semana = []
+        if visao == "grade":
+            cardapios_sem = (
+                CardapioRefeicao.objects.filter(data_refeicao__range=(segunda, domingo))
+                .select_related("proteina_principal", "opcao_vegana", "guarnicao")
+            )
+            mapa_sem = {(c.data_refeicao, c.tipo_refeicao): c for c in cardapios_sem}
+            dias_nomes = ("Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo")
+            for i in range(7):
+                d = segunda + timedelta(days=i)
+                grade_semana.append({
+                    "data": d,
+                    "data_iso": d.isoformat(),
+                    "dia_nome": dias_nomes[i],
+                    "cafe": mapa_sem.get((d, TipoRefeicao.CAFE)),
+                    "almoco": mapa_sem.get((d, TipoRefeicao.ALMOCO)),
+                    "jantar": mapa_sem.get((d, TipoRefeicao.JANTAR)),
+                })
+
         return render(request, self.template_name, {
             "cardapios": page_obj,
             "page_obj": page_obj,
@@ -209,7 +240,28 @@ class CardapioListCreateView(PermissaoCardapiosMixin, View):
             "data_inicio": data_inicio,
             "data_fim": data_fim,
             "tipo_refeicao": tipo_refeicao,
+            "visao": visao,
+            "grade_semana": grade_semana,
+            "segunda_iso": segunda.isoformat(),
+            "semana_anterior_iso": (segunda - timedelta(days=7)).isoformat(),
+            "semana_proxima_iso": (segunda + timedelta(days=7)).isoformat(),
+            "periodo_semana_label": f"{segunda:%d/%m/%Y} a {domingo:%d/%m/%Y}",
         })
+
+
+class CardapioDuplicarSemanaView(PermissaoCardapiosMixin, View):
+    def post(self, request, *args, **kwargs):
+        try:
+            origem = datetime.strptime(request.POST.get("segunda_origem", "").strip(), "%Y-%m-%d").date()
+            destino = datetime.strptime(request.POST.get("segunda_destino", "").strip(), "%Y-%m-%d").date()
+            sobrescrever = request.POST.get("sobrescrever") == "on"
+            seg_orig = origem - timedelta(days=origem.weekday())
+            seg_dest = destino - timedelta(days=destino.weekday())
+            res = MenuService.duplicar_semana(seg_orig, seg_dest, sobrescrever=sobrescrever)
+            messages.success(request, f"Semana duplicada: {res['copiados']} cardápios copiados, {res['ignorados']} ignorados.")
+        except (ValueError, ValidationError) as e:
+            messages.error(request, str(e.message if hasattr(e, "message") else e))
+        return redirect("core:cardapios_hub")
 
 
 class CardapioDeleteView(PermissaoCardapiosMixin, View):
@@ -291,13 +343,15 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
         bebidas_edit = list(cardapio_edit.bebidas.all()) if cardapio_edit else []
         sobremesas_edit = list(cardapio_edit.sobremesas.all()) if cardapio_edit else []
 
-        # Dados iniciais para edição ou novo
-        # ATENÇÃO: Se for novo cadastro, 'data_refeicao' É ESTRITAMENTE VAZIA (""),
-        # NUNCA sugerida automaticamente a pedido do usuário.
+        data_qs = request.GET.get("data", "").strip()
+        turno_qs = request.GET.get("turno", "").strip().upper()
+        if turno_qs not in dict(TipoRefeicao.choices):
+            turno_qs = "ALMOCO"
+
         cardapio_data = {
             "id": cardapio_edit.pk if cardapio_edit else None,
-            "data_refeicao": str(cardapio_edit.data_refeicao) if cardapio_edit else "",
-            "tipo_refeicao": cardapio_edit.tipo_refeicao if cardapio_edit else "ALMOCO",
+            "data_refeicao": str(cardapio_edit.data_refeicao) if cardapio_edit else data_qs,
+            "tipo_refeicao": cardapio_edit.tipo_refeicao if cardapio_edit else turno_qs,
             "proteina_principal": _comp_dict(cardapio_edit.proteina_principal) if cardapio_edit and cardapio_edit.proteina_principal else None,
             "proteina_secundaria": _comp_dict(cardapio_edit.proteina_secundaria) if cardapio_edit and cardapio_edit.proteina_secundaria else None,
             "opcao_vegana": _comp_dict(cardapio_edit.opcao_vegana) if cardapio_edit and cardapio_edit.opcao_vegana else None,
@@ -597,16 +651,27 @@ class ComponenteCreateView(PermissaoCardapiosMixin, CreateView):
     model = ComponenteCardapio
     form_class = ComponenteCardapioForm
     template_name = "cardapios/componente_form.html"
-    success_url = reverse_lazy("core:cardapios_hub")
+    success_url = reverse_lazy("core:componentes_list")
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx["active_menu"] = "componentes"
         ctx["componentes_recentes"] = ComponenteCardapio.objects.all().order_by("-id")[:15]
+        if self.request.POST:
+            ctx["formset"] = ComponenteIngredienteFormSet(self.request.POST, prefix="bom")
+        else:
+            ctx["formset"] = ComponenteIngredienteFormSet(prefix="bom")
         return ctx
 
     def form_valid(self, form):
-        comp = form.save()
+        ctx = self.get_context_data()
+        formset = ctx["formset"]
+        if not formset.is_valid():
+            return self.render_to_response(self.get_context_data(form=form))
+        with transaction.atomic():
+            comp = form.save()
+            formset.instance = comp
+            formset.save()
         if self.request.headers.get("x-requested-with") == "XMLHttpRequest" or self.request.content_type == "application/json":
             return JsonResponse({
                 "sucesso": True,
@@ -624,6 +689,165 @@ class ComponenteCreateView(PermissaoCardapiosMixin, CreateView):
             return JsonResponse({"sucesso": False, "erros": form.errors}, status=400)
         messages.error(self.request, "Erro ao adicionar componente.")
         return redirect("core:cardapios_hub")
+
+
+class ComponenteListView(PermissaoCardapiosMixin, ListView):
+    model = ComponenteCardapio
+    template_name = "cardapios/componentes_list.html"
+    context_object_name = "componentes"
+    paginate_by = 25
+
+    def get_queryset(self):
+        qs = (
+            ComponenteCardapio.objects.annotate(qtd_insumos=Count("itens_ficha_tecnica"))
+            .order_by("tipo", "nome")
+        )
+        q = self.request.GET.get("q", "").strip()
+        tipo = self.request.GET.get("tipo", "").strip()
+        ativo = self.request.GET.get("ativo", "").strip()
+        if q:
+            qs = qs.filter(Q(nome__icontains=q) | Q(ingredientes__icontains=q))
+        if tipo:
+            qs = qs.filter(tipo=tipo)
+        if ativo in ("1", "0"):
+            qs = qs.filter(ativo=(ativo == "1"))
+        return qs
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["active_menu"] = "componentes"
+        ctx["tipos_choices"] = ComponenteCardapio._meta.get_field("tipo").choices
+        ctx["q"] = self.request.GET.get("q", "").strip()
+        ctx["tipo_filtro"] = self.request.GET.get("tipo", "").strip()
+        ctx["ativo_filtro"] = self.request.GET.get("ativo", "").strip()
+        return ctx
+
+
+class ComponenteUpdateView(PermissaoCardapiosMixin, UpdateView):
+    model = ComponenteCardapio
+    form_class = ComponenteCardapioForm
+    template_name = "cardapios/componente_form.html"
+    success_url = reverse_lazy("core:componentes_list")
+
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["active_menu"] = "componentes"
+        ctx["editando"] = True
+        if self.request.POST:
+            ctx["formset"] = ComponenteIngredienteFormSet(
+                self.request.POST, instance=self.object, prefix="bom"
+            )
+        else:
+            ctx["formset"] = ComponenteIngredienteFormSet(
+                instance=self.object, prefix="bom"
+            )
+        return ctx
+
+    def form_valid(self, form):
+        ctx = self.get_context_data()
+        formset = ctx["formset"]
+        if not formset.is_valid():
+            return self.render_to_response(self.get_context_data(form=form))
+        with transaction.atomic():
+            comp = form.save()
+            formset.save()
+        messages.success(self.request, f"Componente '{comp.nome}' atualizado com sucesso!")
+        return redirect(self.success_url)
+
+
+class ComponenteToggleAtivoView(PermissaoCardapiosMixin, View):
+    def post(self, request, pk):
+        comp = get_object_or_404(ComponenteCardapio, pk=pk)
+        comp.ativo = not comp.ativo
+        comp.save(update_fields=["ativo"])
+        estado = "ativado" if comp.ativo else "desativado"
+        messages.success(request, f"Componente '{comp.nome}' {estado}.")
+        return redirect("core:componentes_list")
+
+
+_CALENDARIO_TIPOS = [
+    ("LETIVO", "Dia Letivo"),
+    ("FERIADO", "Feriado"),
+    ("RECESSO", "Recesso / Férias"),
+    ("EMENDA", "Emenda de Feriado"),
+    ("PROVAS", "Semana de Provas"),
+]
+
+
+def _calendario_defaults(tipo: str, descricao: str) -> dict:
+    return {
+        "is_letivo": tipo in ("LETIVO", "PROVAS"),
+        "is_feriado": tipo == "FERIADO",
+        "is_recesso": tipo == "RECESSO",
+        "is_emenda_feriado": tipo == "EMENDA",
+        "is_semana_provas": tipo == "PROVAS",
+        "descricao_evento": descricao,
+    }
+
+
+class CalendarioAcademicoView(PermissaoAdminMixin, View):
+    template_name = "administracao/calendario_academico.html"
+
+    def get(self, request):
+        hoje = timezone.localdate()
+        ano = int(request.GET.get("ano", hoje.year))
+        mes = int(request.GET.get("mes", hoje.month))
+        if mes < 1 or mes > 12:
+            mes = hoje.month
+        dias = CalendarioAcademico.objects.filter(
+            data__year=ano, data__month=mes
+        ).order_by("data")
+        return render(request, self.template_name, {
+            "active_menu": "admin_calendario",
+            "ano": ano,
+            "mes": mes,
+            "dias": dias,
+            "tipos_dia": _CALENDARIO_TIPOS,
+        })
+
+    def post(self, request):
+        data_str = request.POST.get("data", "").strip()
+        tipo = request.POST.get("tipo", "LETIVO").strip()
+        descricao = request.POST.get("descricao", "").strip()
+        if data_str:
+            try:
+                data_obj = date.fromisoformat(data_str)
+                CalendarioAcademico.objects.update_or_create(
+                    data=data_obj,
+                    defaults=_calendario_defaults(tipo, descricao),
+                )
+                messages.success(request, f"Dia {data_obj.strftime('%d/%m/%Y')} atualizado.")
+            except ValueError:
+                messages.error(request, "Data inválida.")
+        return redirect(f"{reverse('core:admin_calendario')}?ano={request.POST.get('ano', '')}&mes={request.POST.get('mes', '')}")
+
+
+class CalendarioAplicarPeriodoView(PermissaoAdminMixin, View):
+    def post(self, request):
+        inicio_str = request.POST.get("data_inicio", "").strip()
+        fim_str = request.POST.get("data_fim", "").strip()
+        tipo = request.POST.get("tipo", "RECESSO").strip()
+        descricao = request.POST.get("descricao", "").strip()
+        try:
+            d_ini = date.fromisoformat(inicio_str)
+            d_fim = date.fromisoformat(fim_str)
+            if d_fim < d_ini or (d_fim - d_ini).days > 180:
+                raise ValueError("Intervalo inválido (máx 180 dias).")
+            cur = d_ini
+            count = 0
+            defaults = _calendario_defaults(tipo, descricao)
+            with transaction.atomic():
+                while cur <= d_fim:
+                    CalendarioAcademico.objects.update_or_create(
+                        data=cur,
+                        defaults=defaults,
+                    )
+                    cur += timedelta(days=1)
+                    count += 1
+            messages.success(request, f"{count} dias atualizados no calendário acadêmico.")
+        except ValueError as e:
+            messages.error(request, f"Erro ao aplicar período: {e}")
+        return redirect("core:admin_calendario")
 
 
 class AnaliseAlunosListView(PermissaoAdminMixin, ListView):

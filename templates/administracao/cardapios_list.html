@@ -79,6 +79,91 @@
         </a>
     </div>
 
+    <!-- Alternador de Visão: Grade Semanal | Lista + Clonar Semana -->
+    <div x-data="{ modalClonar: false }" class="mb-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3">
+            <div class="flex items-center gap-2">
+                <a href="?visao=grade&semana={{ segunda_iso }}" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors {% if visao == 'grade' %}bg-emerald-600 text-white{% else %}bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %}">
+                    🗓️ Grade Semanal
+                </a>
+                <a href="?visao=lista" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors {% if visao == 'lista' %}bg-emerald-600 text-white{% else %}bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %}">
+                    📋 Lista
+                </a>
+            </div>
+            {% if visao == 'grade' %}
+            <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                <a href="?visao=grade&semana={{ semana_anterior_iso }}" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">← Semana Anterior</a>
+                <span class="px-3 py-1.5 text-slate-700 dark:text-slate-200 font-mono">{{ periodo_semana_label }}</span>
+                <a href="?visao=grade&semana={{ semana_proxima_iso }}" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700">Próxima Semana →</a>
+                <button type="button" @click="modalClonar = true" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white">📑 Clonar Semana</button>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if visao == 'grade' %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3">
+            {% for dia in grade_semana %}
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 space-y-2.5">
+                <div class="border-b border-slate-100 dark:border-slate-800 pb-2">
+                    <div class="text-xs font-black text-slate-900 dark:text-white">{{ dia.dia_nome }}</div>
+                    <div class="text-[11px] font-mono text-slate-500">{{ dia.data|date:"d/m" }}</div>
+                </div>
+                {% for turno_label, turno_key, obj in dia_turnos %}{% endfor %}
+                <div class="space-y-2 text-xs">
+                    <div class="p-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900/40">
+                        <div class="font-bold text-amber-800 dark:text-amber-300 mb-0.5">☕ Café</div>
+                        {% if dia.cafe %}
+                        <a href="{% url 'core:cardapio_editar' dia.cafe.pk %}" class="font-semibold text-slate-800 dark:text-slate-200 hover:underline block truncate">{{ dia.cafe.proteina_principal.nome|default:"Configurado" }}</a>
+                        {% else %}
+                        <a href="{% url 'core:cardapio_novo' %}?data={{ dia.data_iso }}&turno=CAFE" class="text-amber-700 dark:text-amber-400 font-bold hover:underline">+ Planejar</a>
+                        {% endif %}
+                    </div>
+                    <div class="p-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/40">
+                        <div class="font-bold text-emerald-800 dark:text-emerald-300 mb-0.5">🍽️ Almoço</div>
+                        {% if dia.almoco %}
+                        <a href="{% url 'core:cardapio_editar' dia.almoco.pk %}" class="font-semibold text-slate-800 dark:text-slate-200 hover:underline block truncate">{{ dia.almoco.proteina_principal.nome|default:"Configurado" }}</a>
+                        {% else %}
+                        <a href="{% url 'core:cardapio_novo' %}?data={{ dia.data_iso }}&turno=ALMOCO" class="text-emerald-700 dark:text-emerald-400 font-bold hover:underline">+ Planejar</a>
+                        {% endif %}
+                    </div>
+                    <div class="p-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/40">
+                        <div class="font-bold text-indigo-800 dark:text-indigo-300 mb-0.5">🌙 Jantar</div>
+                        {% if dia.jantar %}
+                        <a href="{% url 'core:cardapio_editar' dia.jantar.pk %}" class="font-semibold text-slate-800 dark:text-slate-200 hover:underline block truncate">{{ dia.jantar.proteina_principal.nome|default:"Configurado" }}</a>
+                        {% else %}
+                        <a href="{% url 'core:cardapio_novo' %}?data={{ dia.data_iso }}&turno=JANTAR" class="text-indigo-700 dark:text-indigo-400 font-bold hover:underline">+ Planejar</a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Modal Clonar Semana -->
+        <div x-show="modalClonar" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div @click.away="modalClonar = false" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 w-full max-w-md space-y-4">
+                <h3 class="text-base font-black text-slate-900 dark:text-white">📑 Clonar Semana de Cardápios</h3>
+                <form method="POST" action="{% url 'core:cardapio_duplicar_semana' %}" class="space-y-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="segunda_origem" value="{{ segunda_iso }}">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Segunda-feira de Destino</label>
+                        <input type="date" name="segunda_destino" required class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+                    </div>
+                    <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+                        <input type="checkbox" name="sobrescrever" class="rounded">
+                        <span>Sobrescrever cardápios já existentes no destino</span>
+                    </label>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="modalClonar = false" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">Cancelar</button>
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Clonar Semana</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <!-- Bloco de Atalho: Refeições Pré-Programadas -->
     <div class="mb-8 p-6 bg-gradient-to-r from-indigo-50 to-blue-50 dark:from-slate-900 dark:to-indigo-950/40 border border-indigo-200 dark:border-indigo-900/60 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-3">

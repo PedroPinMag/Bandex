@@ -32,7 +32,7 @@
                 <span>📝</span> Dados da Preparação Culinária
             </h2>
 
-            <form method="POST" action="{% url 'core:componente_create' %}" class="space-y-4">
+            <form method="POST" action="{% if editando %}{% url 'core:componente_update' object.pk %}{% else %}{% url 'core:componente_create' %}{% endif %}" class="space-y-4">
                 {% csrf_token %}
 
                 {% if form.errors %}
@@ -79,14 +79,83 @@
                 </div>
 
                 <!-- Ingredientes / Ficha Técnica -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Categoria Proteica</label>
+                        {{ form.categoria_proteica }}
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">Método de Cocção</label>
+                        {{ form.metodo_cocao }}
+                    </div>
+                    <div class="flex items-end pb-2">
+                        <label class="inline-flex items-center gap-2 text-sm font-bold text-zinc-700 dark:text-slate-300 cursor-pointer">
+                            {{ form.ativo }}
+                            <span>Ativo no Cardápio</span>
+                        </label>
+                    </div>
+                </div>
+
                 <div>
                     <label class="block text-xs font-bold text-zinc-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
-                        Ficha Técnica & Ingredientes por Porção
+                        Descrição / Ingredientes por Porção
                     </label>
-                    <textarea name="ingredientes" rows="4" placeholder="Ex: 150g de peito de frango, 2g de sal refinado, 1ml de azeite, 0.5g de alecrim fresco..." class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">{{ form.ingredientes.value|default:'' }}</textarea>
-                    <p class="text-xs text-zinc-500 dark:text-slate-400 mt-1">
-                        Utilizado para cálculo do balanço nutricional e explosão de demanda nas requisições do almoxarifado.
-                    </p>
+                    <textarea name="ingredientes" rows="3" placeholder="Ex: 150g de peito de frango, 2g de sal refinado, 1ml de azeite..." class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">{{ form.ingredientes.value|default:'' }}</textarea>
+                </div>
+
+                <!-- Ficha Técnica Estruturada (Insumos) -->
+                <div class="pt-4 border-t border-zinc-100 dark:border-slate-800 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-sm font-black text-zinc-900 dark:text-white">📦 Ficha Técnica de Insumos (por Porção)</h3>
+                            <p class="text-xs text-zinc-500 dark:text-slate-400">Vincule insumos do estoque para cálculo automático de demanda.</p>
+                        </div>
+                        <button type="button" id="btn-add-bom-row" class="px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors">
+                            + Adicionar Insumo
+                        </button>
+                    </div>
+                    {{ formset.management_form }}
+                    <div id="bom-rows" class="space-y-2">
+                        {% for f in formset %}
+                        <div class="bom-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-zinc-50 dark:bg-slate-800/60 p-2.5 rounded-xl border border-zinc-200 dark:border-slate-700">
+                            {{ f.id }}
+                            <div class="sm:col-span-5">{{ f.insumo }}</div>
+                            <div class="sm:col-span-3">{{ f.quantidade_liquida_porcao }}</div>
+                            <div class="sm:col-span-2">{{ f.fator_correcao }}</div>
+                            <div class="sm:col-span-2 flex items-center justify-end gap-1 text-xs text-rose-600 font-bold">
+                                {% if f.instance.pk %}{{ f.DELETE }} <label>Remover</label>{% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <template id="bom-empty-template">
+                        <div class="bom-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-zinc-50 dark:bg-slate-800/60 p-2.5 rounded-xl border border-zinc-200 dark:border-slate-700">
+                            {{ formset.empty_form.id }}
+                            <div class="sm:col-span-5">{{ formset.empty_form.insumo }}</div>
+                            <div class="sm:col-span-3">{{ formset.empty_form.quantidade_liquida_porcao }}</div>
+                            <div class="sm:col-span-2">{{ formset.empty_form.fator_correcao }}</div>
+                            <div class="sm:col-span-2 text-right">
+                                <button type="button" onclick="this.closest('.bom-row').remove()" class="text-xs font-bold text-rose-500 hover:text-rose-700">Remover</button>
+                            </div>
+                        </div>
+                    </template>
+                    <script>
+                    (function () {
+                        const btn = document.getElementById('btn-add-bom-row');
+                        const container = document.getElementById('bom-rows');
+                        const tpl = document.getElementById('bom-empty-template');
+                        const totalForms = document.getElementById('id_bom-TOTAL_FORMS');
+                        if (!btn || !container || !tpl || !totalForms) return;
+                        btn.addEventListener('click', function () {
+                            const idx = parseInt(totalForms.value, 10);
+                            const html = tpl.innerHTML.replace(/__prefix__/g, idx);
+                            const wrap = document.createElement('div');
+                            wrap.innerHTML = html.trim();
+                            container.appendChild(wrap.firstElementChild);
+                            totalForms.value = idx + 1;
+                        });
+                    })();
+                    </script>
                 </div>
 
                 <!-- Botões de Ação -->

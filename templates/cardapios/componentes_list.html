@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Itens Culinários - Bandex{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-slate-800">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
+                <span>🥗</span>
+                <span>Itens Culinários & Fichas Técnicas</span>
+            </h1>
+            <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
+                Catálogo de preparações, calorias por porção e composição de insumos.
+            </p>
+        </div>
+        <a href="{% url 'core:componente_create' %}" class="h-10 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-sm transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+            <span>➕</span> Novo Item Culinário
+        </a>
+    </div>
+
+    {% include "cardapios/_cardapios_nav.html" with active_menu="componentes" %}
+
+    <form method="GET" class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap gap-3 items-end">
+        <div class="flex-1 min-w-[200px]">
+            <label class="block text-xs font-bold text-zinc-600 dark:text-slate-400 uppercase mb-1">Buscar</label>
+            <input type="text" name="q" value="{{ q }}" placeholder="Nome ou ingrediente..." class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-zinc-900 dark:text-white">
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-zinc-600 dark:text-slate-400 uppercase mb-1">Categoria</label>
+            <select name="tipo" class="bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-zinc-900 dark:text-white">
+                <option value="">Todas</option>
+                {% for val, label in tipos_choices %}
+                <option value="{{ val }}" {% if tipo_filtro == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-bold text-zinc-600 dark:text-slate-400 uppercase mb-1">Status</label>
+            <select name="ativo" class="bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-zinc-900 dark:text-white">
+                <option value="">Todos</option>
+                <option value="1" {% if ativo_filtro == '1' %}selected{% endif %}>Ativos</option>
+                <option value="0" {% if ativo_filtro == '0' %}selected{% endif %}>Inativos</option>
+            </select>
+        </div>
+        <button type="submit" class="px-4 py-2 bg-zinc-900 dark:bg-slate-700 text-white font-bold rounded-xl text-sm">Filtrar</button>
+    </form>
+
+    <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm border-collapse">
+                <thead>
+                    <tr class="bg-zinc-50 dark:bg-slate-800/60 border-b border-zinc-200 dark:border-slate-800 text-xs uppercase text-zinc-500 dark:text-slate-400 font-black">
+                        <th class="py-3 px-4">Nome</th>
+                        <th class="py-3 px-4">Categoria</th>
+                        <th class="py-3 px-4 text-right">Calorias</th>
+                        <th class="py-3 px-4 text-center">Insumos</th>
+                        <th class="py-3 px-4 text-center">Status</th>
+                        <th class="py-3 px-4 text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-100 dark:divide-slate-800">
+                    {% for comp in componentes %}
+                    <tr class="hover:bg-zinc-50/70 dark:hover:bg-slate-800/40">
+                        <td class="py-3 px-4 font-bold text-zinc-900 dark:text-white">{{ comp.nome }}</td>
+                        <td class="py-3 px-4 text-zinc-600 dark:text-slate-300">{{ comp.get_tipo_display }}</td>
+                        <td class="py-3 px-4 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">{{ comp.valor_energetico_kcal|floatformat:0 }} kcal</td>
+                        <td class="py-3 px-4 text-center font-mono">{{ comp.qtd_insumos }}</td>
+                        <td class="py-3 px-4 text-center">
+                            {% if comp.ativo %}
+                            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">Ativo</span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-zinc-200 text-zinc-700 dark:bg-slate-800 dark:text-slate-400">Inativo</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-4 text-right space-x-2">
+                            <a href="{% url 'core:componente_update' comp.pk %}" class="text-xs font-bold text-amber-600 hover:underline">Editar</a>
+                            <form method="POST" action="{% url 'core:componente_toggle' comp.pk %}" class="inline">
+                                {% csrf_token %}
+                                <button type="submit" class="text-xs font-bold text-zinc-600 dark:text-slate-300 hover:underline">
+                                    {% if comp.ativo %}Desativar{% else %}Ativar{% endif %}
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="py-8 text-center text-zinc-500">Nenhum item culinário encontrado.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% include "partials/_pagination.html" %}
+</div>
+{% endblock %}

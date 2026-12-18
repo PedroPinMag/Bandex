@@ -2,9 +2,18 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+from django.forms import inlineformset_factory
 
 from core.constants import TipoComponenteCardapio
-from core.models import Estudante, ComponenteCardapio, CardapioRefeicao, PerfilFuncionario, PontoDeEntrada
+from core.models import (
+    Estudante,
+    ComponenteCardapio,
+    ComponenteIngrediente,
+    Insumo,
+    CardapioRefeicao,
+    PerfilFuncionario,
+    PontoDeEntrada,
+)
 from core.services.credit_service import CreditService, MAX_WEBCAM_IMAGE_BYTES
 from core.validators import validar_matricula_estrita
 
@@ -279,9 +288,27 @@ class EstudanteForm(forms.ModelForm):
 
 
 class ComponenteCardapioForm(forms.ModelForm):
+    CATEGORIAS_PROTEINA_CHOICES = [
+        ("", "Não se aplica / Outras"),
+        ("Bovina", "Bovina"),
+        ("Aves (Frango)", "Aves (Frango)"),
+        ("Suína", "Suína"),
+        ("Pescado", "Pescado"),
+        ("Ovos", "Ovos"),
+        ("Proteína Vegetal", "Proteína Vegetal"),
+    ]
+
+    categoria_proteica = forms.ChoiceField(
+        choices=CATEGORIAS_PROTEINA_CHOICES,
+        required=False,
+        widget=forms.Select(attrs={
+            "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
+        }),
+    )
+
     class Meta:
         model = ComponenteCardapio
-        fields = ["nome", "tipo", "valor_energetico_kcal", "ingredientes"]
+        fields = ["nome", "tipo", "categoria_proteica", "metodo_cocao", "valor_energetico_kcal", "ingredientes", "ativo"]
         widgets = {
             "nome": forms.TextInput(attrs={
                 "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
@@ -289,6 +316,10 @@ class ComponenteCardapioForm(forms.ModelForm):
             }),
             "tipo": forms.Select(attrs={
                 "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
+            }),
+            "metodo_cocao": forms.TextInput(attrs={
+                "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
+                "placeholder": "Ex: Grelhado, Assado, Cozido, Frito",
             }),
             "valor_energetico_kcal": forms.NumberInput(attrs={
                 "class": "w-full h-12 px-4 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-900 dark:text-white",
@@ -300,4 +331,37 @@ class ComponenteCardapioForm(forms.ModelForm):
                 "rows": 3,
                 "placeholder": "Ex: 0.5ml de azeite, 60g arroz cru, 0.3g sal, 1.5g alho",
             }),
+            "ativo": forms.CheckboxInput(attrs={
+                "class": "w-6 h-6 text-emerald-600 rounded-lg",
+            }),
         }
+
+
+class ComponenteIngredienteForm(forms.ModelForm):
+    class Meta:
+        model = ComponenteIngrediente
+        fields = ["insumo", "quantidade_liquida_porcao"]
+        widgets = {
+            "insumo": forms.Select(attrs={
+                "class": "w-full h-10 px-3 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-xs font-semibold text-zinc-900 dark:text-white",
+            }),
+            "quantidade_liquida_porcao": forms.NumberInput(attrs={
+                "step": "0.0001",
+                "min": "0.0001",
+                "class": "w-full h-10 px-3 bg-white dark:bg-slate-900 border border-zinc-300 dark:border-slate-700 rounded-xl text-xs font-mono text-right text-zinc-900 dark:text-white",
+                "placeholder": "Ex: 0.1200",
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["insumo"].queryset = Insumo.objects.filter(ativo=True).order_by("nome")
+
+
+ComponenteIngredienteFormSet = inlineformset_factory(
+    ComponenteCardapio,
+    ComponenteIngrediente,
+    form=ComponenteIngredienteForm,
+    extra=1,
+    can_delete=True,
+)

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import List, Optional
 from django.core.exceptions import ValidationError
@@ -178,3 +178,55 @@ class MenuService:
             )
 
         return cardapio
+
+    @classmethod
+    @transaction.atomic
+    def duplicar_semana(
+        cls,
+        segunda_origem: date,
+        segunda_destino: date,
+        turnos: Optional[List[str]] = None,
+        sobrescrever: bool = False,
+    ) -> dict:
+        if segunda_origem == segunda_destino:
+            raise ValidationError("A semana de destino deve ser diferente da semana de origem.")
+
+        turnos_validos = turnos or list(TipoRefeicao.values)
+        domingo_origem = segunda_origem + timedelta(days=6)
+        origens = (
+            CardapioRefeicao.objects.filter(
+                data_refeicao__range=(segunda_origem, domingo_origem),
+                tipo_refeicao__in=turnos_validos,
+            )
+            .select_related("proteina_principal", "proteina_secundaria", "opcao_vegana", "guarnicao", "bebida", "fruta")
+            .prefetch_related("acompanhamentos", "saladas", "bebidas", "sobremesas")
+        )
+
+        copiados = 0
+        ignorados = 0
+        for orig in origens:
+            offset = (orig.data_refeicao - segunda_origem).days
+            data_dest = segunda_destino + timedelta(days=offset)
+            existe = CardapioRefeicao.objects.filter(data_refeicao=data_dest, tipo_refeicao=orig.tipo_refeicao).first()
+            if existe and not sobrescrever:
+                ignorados += 1
+                continue
+
+            cls.salvar_ou_atualizar_cardapio(
+                data_refeicao=data_dest,
+                tipo_refeicao=orig.tipo_refeicao,
+                proteina_principal=orig.proteina_principal,
+                opcao_vegana=orig.opcao_vegana,
+                guarnicao=orig.guarnicao,
+                acompanhamentos=list(orig.acompanhamentos.all()),
+                saladas=list(orig.saladas.all()),
+                proteina_secundaria=orig.proteina_secundaria,
+                bebida=orig.bebida,
+                fruta=orig.fruta,
+                bebidas=list(orig.bebidas.all()),
+                sobremesas=list(orig.sobremesas.all()),
+                cardapio_id=existe.pk if existe else None,
+            )
+            copiados += 1
+
+        return {"copiados": copiados, "ignorados": ignorados}

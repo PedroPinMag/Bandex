@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Calendário Acadêmico - Bandex{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-slate-800">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
+                <span>📆</span>
+                <span>Calendário Acadêmico</span>
+            </h1>
+            <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
+                Defina dias letivos, feriados, recessos e pontos facultativos para previsão de demanda.
+            </p>
+        </div>
+    </div>
+
+    {% include "administracao/_admin_nav.html" with active_menu="admin_calendario" %}
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Atualizar Dia -->
+        <form method="POST" action="{% url 'core:admin_calendario' %}" class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="ano" value="{{ ano }}">
+            <input type="hidden" name="mes" value="{{ mes }}">
+            <h2 class="text-base font-black text-zinc-900 dark:text-white">Atualizar Dia Específico</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-zinc-600 dark:text-slate-400 mb-1">Data</label>
+                    <input type="date" name="data" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-zinc-600 dark:text-slate-400 mb-1">Tipo</label>
+                    <select name="tipo" class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+                        {% for val, label in tipos_dia %}
+                        <option value="{{ val }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-bold uppercase text-zinc-600 dark:text-slate-400 mb-1">Descrição</label>
+                <input type="text" name="descricao" placeholder="Ex: Feriado Nacional" class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+            </div>
+            <button type="submit" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl text-sm">Salvar Dia</button>
+        </form>
+
+        <!-- Aplicar Período -->
+        <form method="POST" action="{% url 'core:admin_calendario_aplicar' %}" class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
+            {% csrf_token %}
+            <h2 class="text-base font-black text-zinc-900 dark:text-white">Aplicar Período em Lote</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-zinc-600 dark:text-slate-400 mb-1">Início</label>
+                    <input type="date" name="data_inicio" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-zinc-600 dark:text-slate-400 mb-1">Fim</label>
+                    <input type="date" name="data_fim" required class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-bold uppercase text-zinc-600 dark:text-slate-400 mb-1">Tipo</label>
+                    <select name="tipo" class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+                        {% for val, label in tipos_dia %}
+                        <option value="{{ val }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase text-zinc-600 dark:text-slate-400 mb-1">Descrição</label>
+                    <input type="text" name="descricao" placeholder="Ex: Recesso Escolar" class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+                </div>
+            </div>
+            <button type="submit" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white font-bold rounded-xl text-sm">Aplicar Período</button>
+        </form>
+    </div>
+
+    <!-- Lista do Mês -->
+    <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-black text-zinc-900 dark:text-white">Registros de {{ mes }}/{{ ano }}</h2>
+            <form method="GET" class="flex gap-2">
+                <input type="number" name="mes" min="1" max="12" value="{{ mes }}" class="w-20 bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg px-2 py-1 text-sm">
+                <input type="number" name="ano" min="2020" max="2035" value="{{ ano }}" class="w-24 bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-lg px-2 py-1 text-sm">
+                <button type="submit" class="px-3 py-1 bg-zinc-900 dark:bg-slate-700 text-white font-bold rounded-lg text-xs">Ir</button>
+            </form>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-zinc-200 dark:border-slate-800 text-xs uppercase text-zinc-500">
+                        <th class="py-2 px-3">Data</th>
+                        <th class="py-2 px-3">Tipo</th>
+                        <th class="py-2 px-3">Descrição</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-100 dark:divide-slate-800">
+                    {% for d in dias %}
+                    <tr>
+                        <td class="py-2 px-3 font-mono font-bold">{{ d.data|date:"d/m/Y" }}</td>
+                        <td class="py-2 px-3 font-semibold">{{ d.get_tipo_display }}</td>
+                        <td class="py-2 px-3 text-zinc-600 dark:text-slate-400">{{ d.descricao|default:"—" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3" class="py-6 text-center text-zinc-500">Nenhum evento cadastrado para este mês.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

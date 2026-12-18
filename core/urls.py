@@ -44,11 +44,15 @@ urlpatterns = [
     path("cardapios/novo/", views.CardapioCadastrarView.as_view(), name="cardapio_novo"),
     path("cardapios/<int:pk>/editar/", views.CardapioCadastrarView.as_view(), name="cardapio_editar"),
     path("cardapios/<int:pk>/excluir/", views.CardapioDeleteView.as_view(), name="cardapio_excluir"),
+    path("cardapios/duplicar-semana/", views.CardapioDuplicarSemanaView.as_view(), name="cardapio_duplicar_semana"),
     path("cardapios/otimizador-ia/", views.MenuOptimizationView.as_view(), name="cardapios_ia"),
     path("cardapios/instagram/", views.InstagramCardapioGeneratorView.as_view(), name="instagram_generator"),
     path("cardapios/instagram/imagem/", views.InstagramCardapioImagemStreamView.as_view(), name="instagram_imagem"),
     path("cardapios/instagram/zip/", views.InstagramCardapioZipStreamView.as_view(), name="instagram_zip"),
+    path("cardapios/componentes/", views.ComponenteListView.as_view(), name="componentes_list"),
     path("cardapios/componentes/novo/", views.ComponenteCreateView.as_view(), name="componente_create"),
+    path("cardapios/componentes/<int:pk>/editar/", views.ComponenteUpdateView.as_view(), name="componente_update"),
+    path("cardapios/componentes/<int:pk>/toggle/", views.ComponenteToggleAtivoView.as_view(), name="componente_toggle"),
 
     # Módulo de Estoque & Almoxarifado (Hub Dedicado - Fase 4)
     path("estoque/", views.EstoqueHubDashboardView.as_view(), name="estoque_hub"),
@@ -105,4 +109,6 @@ urlpatterns = [
     path("administracao/pontos/novo/", views.PontoDeEntradaCreateView.as_view(), name="admin_ponto_create"),
     path("administracao/pontos/<int:pk>/editar/", views.PontoDeEntradaUpdateView.as_view(), name="admin_ponto_update"),
     path("administracao/pontos/<int:pk>/toggle/", views.PontoDeEntradaToggleStatusView.as_view(), name="admin_ponto_toggle"),
+    path("administracao/calendario/", views.CalendarioAcademicoView.as_view(), name="admin_calendario"),
+    path("administracao/calendario/aplicar-periodo/", views.CalendarioAplicarPeriodoView.as_view(), name="admin_calendario_aplicar"),
 ]
