@@ -664,14 +664,15 @@ class ComponenteCreateView(PermissaoCardapiosMixin, CreateView):
         return ctx
 
     def form_valid(self, form):
-        ctx = self.get_context_data()
-        formset = ctx["formset"]
-        if not formset.is_valid():
+        has_formset = "bom-TOTAL_FORMS" in self.request.POST
+        formset = self.get_context_data()["formset"] if has_formset else None
+        if has_formset and not formset.is_valid():
             return self.render_to_response(self.get_context_data(form=form))
         with transaction.atomic():
             comp = form.save()
-            formset.instance = comp
-            formset.save()
+            if has_formset:
+                formset.instance = comp
+                formset.save()
         if self.request.headers.get("x-requested-with") == "XMLHttpRequest" or self.request.content_type == "application/json":
             return JsonResponse({
                 "sucesso": True,
