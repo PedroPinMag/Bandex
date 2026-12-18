@@ -1,300 +1,784 @@
-# DUMP COMPLETO DE FUNCIONALIDADES — SISTEMA BANDEX (RESTAURANTE UNIVERSITÁRIO)
+# DUMP COMPLETO DE INFORMAÇÕES — SISTEMA BANDEX
 
-> Documento técnico e funcional detalhado para geração de apresentações, documentação executiva e material de treinamento.
-> **Stack:** Django 6.1, Python 3.12+, Tailwind CSS, Alpine.js, Chart.js, LightGBM, PuLP (MILP), ReportLab, OpenPyXL, SQLite / PostgreSQL 16, Docker / Render.
+> Documento exaustivo de referência técnica e funcional extraído diretamente do código-fonte.
 
----
+## 1. MODELOS DE DADOS (`core/models.py`)
 
-## 1. VISÃO GERAL E PROPOSTA DE VALOR
+### `_ImmutableLedgerQuerySet` (models.QuerySet)
 
-O **Bandex** é um sistema completo de gestão operacional, financeira, nutricional, logística e analítica para **Restaurantes Universitários (RUs)**. Ele integra em uma única plataforma web:
+- Método/Propriedade `update()`
+- Método/Propriedade `delete()`
 
-1. **Controle de Acesso em Tempo Real (Portaria / Catraca):** validação instantânea por matrícula ou QR Code, com regras de elegibilidade, bloqueios, controle de turno único, segunda refeição/troca e estorno auditável.
-2. **Gestão Financeira Estudantil (Central de Créditos):** recargas presenciais, estorno auditável, extrato individual, recibo térmico de caixa, fechamento de turno e importação em lote de estudantes via CSV/XLSX.
-3. **Planejamento Nutricional & Cardápios:** grade semanal visual, clonagem de semanas, fichas técnicas com insumos (BOM), cálculo calórico automático, geração de artes para Instagram e otimizador matemático (MILP) com Inteligência Artificial.
-4. **Almoxarifado & Estoque Sanitário:** controle rigoroso por **lote e data de validade (FEFO — First-Expired, First-Out)**, entrada de NF-e, requisições da cozinha com romaneio A4, registro de perdas/avarias, inventário físico, transferência entre câmaras, quarentena e Livro-Razão imutável.
-5. **Compras & Suprimentos:** cálculo automático de necessidade de compras cruzando previsão de demanda (IA), fichas técnicas e saldo útil vigente em estoque, com exportação em Excel e PDF.
-6. **Governança, Analytics & Inteligência Artificial:** painel ao vivo com curvas horárias e tendência de 7 dias, previsão de demanda com LightGBM, painel de saúde da IA com registro de desperdício real, dossiê completo do aluno em PDF e trilha de auditoria imutável.
+### `_ImmutableLedgerManager` (models.Manager.from_queryset(_ImmutableLedgerQuerySet))
 
----
+- Método/Propriedade `bulk_update(objs, fields, batch_size)`
 
-## 2. ARQUITETURA, SEGURANÇA E GOVERNANÇA DE DADOS
+### `ImmutableLedgerModel` (models.Model)
 
-### 2.1. Modelo de Dados e Imutabilidade Contábil (`ImmutableLedgerModel`)
-Para garantir integridade fiscal, financeira e sanitária, as tabelas críticas de movimentação herdam de `ImmutableLedgerModel`:
-- **`LogAcessoBandejao`**: registra cada tentativa de passagem na catraca (liberada ou bloqueada), motivo, turno, ponto de entrada, valor debitado e operador.
-- **`TransacaoFinanceira`**: livro-razão financeiro de recargas, débitos de refeição e estornos, com `saldo_anterior` e `saldo_posterior`.
-- **`MovimentacaoEstoque`**: livro-razão físico-financeiro de entradas por NF-e, saídas para produção (FEFO), perdas/avarias, validade, descarte por contaminação, transferências e ajustes de inventário.
-- **`EstornoAcesso`**: registro imutável de estorno de passagem na catraca, vinculando o log original e o operador responsável.
-- **`AuditEvent`**: trilha de auditoria administrativa para ações críticas de governança (ex.: alteração de tarifas, permissões, bloqueios).
+- Campo `objects`: `_ImmutableLedgerManager()`
+- Método/Propriedade `save()`
+- Método/Propriedade `delete()`
 
-**Regra de Imutabilidade:** qualquer tentativa de `save()` em registro já existente ou `delete()` nessas tabelas dispara `ValidationError` em nível de aplicação, impedindo adulteração retroativa de históricos.
+### `PerfilFuncionario` (models.Model)
 
-### 2.2. Autenticação, Rate Limiting e Permissões (RBAC)
-- **Login Protegido (`BandexLoginView`):** autenticação padrão Django com **Rate Limiting** por endereço IP (bloqueio HTTP 429 após 10 tentativas falhas em 5 minutos).
-- **Segregação por Perfis/Mixins:**
-  - `PermissaoPortariaMixin`: acesso à catraca, validação de acesso e estorno de passagem.
-  - `PermissaoCentralMixin`: acesso à central de créditos, recargas, estornos financeiros, cadastro e importação em lote de alunos.
-  - `PermissaoCardapiosMixin`: gestão de cardápios, itens culinários, fichas técnicas, calendário de artes e otimizador IA.
-  - `PermissaoEstoqueMixin`: gestão de almoxarifado, lotes, NF-e, requisições, inventário, avarias e compras.
-  - `PermissaoAdminMixin`: painel ao vivo, auditoria global (Super-Log), funcionários/permissões, pontos de entrada, calendário acadêmico e saúde da IA.
-- **Tema Universal (Claro/Escuro):** alternância persistente via `localStorage` integrada na barra de navegação superior, aplicada de forma consistente em todos os módulos e gráficos.
+Extensão do usuário para controle de permissões por módulo:
+- Entrada no Bandejão (Catracas)
+- Central de Créditos e Manutenção
+- Administração & BI
 
----
+- Campo `user`: `models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='perfil_funcionario')`
+- Campo `nome_completo`: `models.CharField(max_length=150)`
+- Campo `pode_acessar_catraca`: `models.BooleanField(default=False, verbose_name='Acesso à Entrada do Bandejão (Catracas)', help_text='Permite ao funcionário operar o termin`
+- Campo `pode_acessar_central`: `models.BooleanField(default=False, verbose_name='Acesso à Central de Créditos', help_text='Permite cadastrar estudantes, tirar fotos e adici`
+- Campo `pode_acessar_admin`: `models.BooleanField(default=False, verbose_name='Acesso à Administração & BI', help_text='Permite gerenciar turnos, cardápios, funcionários `
+- Campo `pode_acessar_cardapios`: `models.BooleanField(default=False, verbose_name='Acesso a Cardápios & Nutrição', help_text='Permite planejar cardápios, gerenciar fichas téc`
+- Campo `pode_acessar_estoque`: `models.BooleanField(default=False, verbose_name='Acesso ao Estoque & Almoxarifado', help_text='Permite gerenciar insumos, entradas com NF-e,`
+- Campo `ativo`: `models.BooleanField(default=True)`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Método/Propriedade `__str__()`
 
-## 3. PORTAL INICIAL E CARDÁPIO PÚBLICO
+### `Estudante` (models.Model)
 
-### 3.1. Portal Operacional (`/`)
-- Exibe os módulos autorizados para o usuário logado com cartões de acesso rápido.
-- **Contexto Operacional:** exibe o turno ativo no momento (Café, Almoço ou Jantar) ou indicação de refeitório fechado/bloqueado, além dos pontos de entrada ativos.
+Representa o estudante cadastrado no sistema Bandex.
+A matrícula é rigorosamente tratada como string para garantir que '1' != '00000000001'.
 
-### 3.2. Cardápio Público da Semana (`/cardapio/` e `/api/v1/publico/cardapio-semana/`)
-- Página pública (não exige login) para estudantes e comunidade acadêmica consultarem o cardápio semanal por dia e turno.
-- **API JSON Cacheada:** endpoint público com cache em memória (`LocMemCache`) para suportar alto volume de acessos simultâneos em horários de pico sem sobrecarregar o banco de dados.
+- Campo `matricula`: `models.CharField(max_length=11, unique=True, db_index=True, validators=[validar_matricula_estrita], help_text='Matrícula com 1 a 11 dígitos `
+- Campo `nome_completo`: `models.CharField(max_length=200, db_index=True)`
+- Campo `pronome`: `models.CharField(max_length=40, default='Ele/Dele', blank=True, help_text='Ex: Ele/Dele, Ela/Dela, Elu/Delu')`
+- Campo `foto`: `models.ImageField(upload_to=estudante_foto_upload_to, null=True, blank=True, help_text='Foto capturada pela webcam ou enviada na Central de `
+- Campo `categoria`: `models.CharField(max_length=20, choices=CategoriaEstudante.choices, default=CategoriaEstudante.GERAL, db_index=True)`
+- Campo `status_elegibilidade`: `models.CharField(max_length=20, choices=StatusElegibilidade.choices, default=StatusElegibilidade.ATIVO, db_index=True, help_text='Determina `
+- Campo `motivo_inelegibilidade`: `models.CharField(max_length=255, blank=True, default='', help_text='Detalhamento complementar se status não for ATIVO.')`
+- Campo `saldo`: `models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'), validators=[MinValueValidator(Decimal('0.00'))], help_text='Sa`
+- Campo `permite_dois_almocos_por_janta`: `models.BooleanField(default=False, help_text='Autorização para retirar 2 almoços no mesmo dia em troca do jantar.')`
+- Campo `permite_duas_jantas_por_almoco`: `models.BooleanField(default=False, help_text='Autorização para retirar 2 jantares no mesmo dia em troca do almoço de amanhã.')`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Campo `atualizado_em`: `models.DateTimeField(auto_now=True)`
+- Método/Propriedade `__str__()`
+- Método/Propriedade `save()`
+- Método/Propriedade `is_isento()`
+- Método/Propriedade `is_elegivel()`
 
----
+### `PontoDeEntrada` (models.Model)
 
-## 4. MÓDULO DE PORTARIA & CATRACA (`/portaria/`)
+- Campo `codigo`: `models.SlugField(max_length=30, unique=True, help_text='Identificador único (ex: catraca-01, entrada-lateral).')`
+- Campo `nome`: `models.CharField(max_length=100, help_text='Nome descritivo (ex: Catraca 01 - Principal).')`
+- Campo `ativo`: `models.BooleanField(default=True)`
+- Campo `ultimo_evento_id`: `models.BigIntegerField(default=0)`
+- Campo `ultimo_evento_payload`: `models.JSONField(default=dict, blank=True)`
+- Campo `ultimo_evento_em`: `models.DateTimeField(null=True, blank=True)`
+- Método/Propriedade `__str__()`
 
-### 4.1. Operação em Tempo Real
-- **Seleção de Ponto de Entrada:** operador escolhe a catraca/guichê ativo (ex.: Catraca Principal, Guichê Acessibilidade).
-- **Sincronização Automática de Turno:** a interface sincroniza com o turno aberto no servidor (Café, Almoço ou Jantar) e exibe o status operacional (Aberto, Pausado ou Fechado).
-- **Leitura por Matrícula ou QR Code:** busca instantânea com **debounce de 3 segundos** para evitar leituras duplicadas acidentais na catraca.
-- **Atalhos de Teclado:** agilidade para operação contínua em horário de pico.
+### `ConfiguracaoOperacional` (models.Model)
 
-### 4.2. Regras de Validação de Acesso
-1. **Verificação de Turno e Bloqueio Geral:** impede passagem se o turno estiver fechado, pausado ou em bloqueio de emergência.
-2. **Elegibilidade do Estudante:** verifica se o aluno está `ATIVO/ELEGÍVEL` (bloqueia `TRANCADO`, `INATIVO`, `SUSPENSO`, etc.).
-3. **Categoria e Tarifa:**
-   - **Bolsista / Isento:** acesso gratuito sem débito financeiro (sem exibir valores desnecessários).
-   - **Geral / Pagante:** verifica se há saldo suficiente e debita automaticamente a tarifa do turno em transação atômica (`select_for_update`), registrando `TransacaoFinanceira` e `LogAcessoBandejao`.
-4. **Controle de Unicidade e Troca (2ª Refeição):**
-   - Impede dupla passagem indevida no mesmo turno.
-   - Trata regras configuradas de 2º almoço / 2º jantar (troca de refeição) com registro explícito no log.
-5. **Estorno Imutável de Acesso:** caso ocorra erro operacional na catraca, o operador autorizado pode estornar a passagem, gerando um `EstornoAcesso` imutável e devolvendo o crédito ao aluno quando aplicável.
+- Campo `id`: `models.PositiveSmallIntegerField(primary_key=True, default=1)`
+- Campo `cafe_aberto`: `models.BooleanField(default=False)`
+- Campo `almoco_aberto`: `models.BooleanField(default=False)`
+- Campo `jantar_aberto`: `models.BooleanField(default=False)`
+- Campo `bloqueio_emergencia`: `models.BooleanField(default=False, help_text='Se True, bloqueia todas as catracas imediatamente independente dos turnos.')`
+- Campo `atualizado_em`: `models.DateTimeField(auto_now=True)`
+- Campo `atualizado_por`: `models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)`
+- Método/Propriedade `__str__()`
+- Método/Propriedade `get_refeicao_ativa()`
 
----
+### `ComponenteCardapio` (models.Model)
 
-## 5. CENTRAL DE CRÉDITOS & ATENDIMENTO (`/central/`)
+- Campo `nome`: `models.CharField(max_length=120)`
+- Campo `tipo`: `models.CharField(max_length=30, choices=TipoComponenteCardapio.choices, db_index=True)`
+- Campo `categoria_proteica`: `models.CharField(max_length=50, blank=True, default='', db_index=True, help_text='Taxonomia da proteína para IA (ex: Bovina, Frango, Suína, `
+- Campo `metodo_cocao`: `models.CharField(max_length=50, blank=True, default='', help_text='Método culinário principal (ex: Grelhado, Assado, Cozido, Frito).')`
+- Campo `valor_energetico_kcal`: `models.DecimalField(max_digits=7, decimal_places=2, validators=[MinValueValidator(Decimal('0.00'))], help_text='Calorias (kcal) por porção p`
+- Campo `ingredientes`: `models.TextField(blank=True, default='', verbose_name='Ingredientes por Porção', help_text='Ingredientes necessários por porção padrão servi`
+- Campo `vezes_utilizado`: `models.PositiveIntegerField(default=0)`
+- Campo `ultima_utilizacao`: `models.DateField(null=True, blank=True)`
+- Campo `ativo`: `models.BooleanField(default=True)`
+- Método/Propriedade `__str__()`
 
-### 5.1. Busca Progressiva e Painel do Estudante
-- **Busca Dinâmica por Matrícula/Nome:** conforme o atendente digita a matrícula, a lista filtra progressivamente os resultados até exibir o perfil completo do estudante selecionado.
-- **Ações Rápidas:** exibição de Cartão Digital / QR Code do aluno, edição cadastral e visualização imediata de saldo e status de elegibilidade.
+### `Insumo` (models.Model)
 
-### 5.2. Operações Financeiras e Auditoria de Caixa
-- **Recarga de Créditos:** lançamento instantâneo com geração de código de documento e registro imutável em `TransacaoFinanceira`.
-- **Estorno Financeiro Auditável:** reversão controlada de lançamentos com justificativa obrigatória.
-- **Extrato Individual & Recibo Térmico:** visualização do histórico de transações do aluno e emissão de recibo formatado para impressora térmica.
-- **Fechamento de Caixa do Operador:** consolidação de valores recebidos e estornados no turno para conferência financeira.
+Representa a matéria-prima adquirida junto aos fornecedores institucionais.
+Contém os coeficientes fundamentais de engenharia de alimentos e estoque.
 
-### 5.3. Gestão em Lote de Estudantes
-- **Importação CSV/XLSX em 2 Etapas:**
-  1. Upload e **pré-visualização/validação** das linhas (identificando novos cadastros, atualizações e eventuais erros de formatação).
-  2. Confirmação atômica da importação em lote.
-- **Ações em Lote:** alteração massiva de status de elegibilidade (ex.: ativar ou trancar lote de matrículas) com registro em log.
+- Campo `codigo_sku`: `models.CharField(max_length=60, unique=True, db_index=True)`
+- Campo `nome`: `models.CharField(max_length=150, unique=True, db_index=True)`
+- Campo `categoria`: `models.CharField(max_length=50, choices=CategoriaInsumo.choices, default=CategoriaInsumo.OUTROS, db_index=True)`
+- Campo `unidade_base`: `models.CharField(max_length=10, choices=UnidadeBaseInsumo.choices, default=UnidadeBaseInsumo.KG)`
+- Campo `fator_correcao`: `models.DecimalField(max_digits=6, decimal_places=3, default=Decimal('1.000'), validators=[MinValueValidator(Decimal('1.000'))], help_text='F`
+- Campo `fator_coccao`: `models.DecimalField(max_digits=6, decimal_places=3, default=Decimal('1.000'), validators=[MinValueValidator(Decimal('0.010'))], help_text='F`
+- Campo `custo_unitario`: `models.DecimalField(max_digits=10, decimal_places=4, default=Decimal('0.0000'), validators=[MinValueValidator(Decimal('0.0000'))], help_text`
+- Campo `estoque_atual`: `models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('0.000'), validators=[MinValueValidator(Decimal('0.000'))], help_text='`
+- Campo `estoque_minimo`: `models.DecimalField(max_digits=12, decimal_places=3, default=Decimal('0.000'), validators=[MinValueValidator(Decimal('0.000'))], help_text='`
+- Campo `lead_time_dias`: `models.PositiveSmallIntegerField(default=3, help_text='Tempo médio de reposição pelo fornecedor em dias.')`
+- Campo `ativo`: `models.BooleanField(default=True)`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Campo `atualizado_em`: `models.DateTimeField(auto_now=True)`
+- Método/Propriedade `__str__()`
+- Método/Propriedade `is_abaixo_estoque_minimo()`
+- Método/Propriedade `preco_medio_ponderado()`
+- Método/Propriedade `preco_medio_ponderado(value)`
 
----
+### `ComponenteIngrediente` (models.Model)
 
-## 6. CARDÁPIOS & NUTRIÇÃO (`/cardapios/`)
+Ficha Técnica de Preparação (FTP): Vincula cada prato (ComponenteCardapio)
+aos seus insumos constituintes com porções unitárias estritas por comensal.
 
-### 6.1. Planejamento e Grade Semanal
-- **Alternador `[Grade Semanal | Lista]`:** visão em calendário de 7 dias (Segunda a Domingo) com os 3 turnos (Café, Almoço, Jantar) lado a lado.
-- **Clonagem de Semana (`MenuService.duplicar_semana`):** permite copiar toda a grade de uma semana para outra data de destino, com opção de sobrescrever ou preservar cardápios já existentes.
-- **Criação e Edição de Refeições:** seleção de proteína principal, proteína secundária, opção vegana, guarnição, acompanhamentos, saladas, bebidas e sobremesas, com **cálculo ao vivo de calorias totais (kcal)**.
-- **Refeições Pré-Programadas:** modelos reutilizáveis para acelerar o planejamento de pratos recorrentes.
+- Campo `componente`: `models.ForeignKey(ComponenteCardapio, on_delete=models.CASCADE, related_name='itens_ficha_tecnica')`
+- Campo `insumo`: `models.ForeignKey(Insumo, on_delete=models.PROTECT, related_name='utilizado_em_componentes')`
+- Campo `quantidade_liquida_porcao`: `models.DecimalField(max_digits=9, decimal_places=4, validators=[MinValueValidator(Decimal('0.0001'))], help_text='Quantidade líquida (pronta`
+- Campo `quantidade_bruta_porcao`: `models.DecimalField(max_digits=9, decimal_places=4, validators=[MinValueValidator(Decimal('0.0001'))], help_text='Quantidade bruta requerida`
+- Campo `descricao_original`: `models.CharField(max_length=200, blank=True, default='', help_text='Texto original da receita (ex: 60g de arroz agulhinha cru).')`
+- Método/Propriedade `save()`
+- Método/Propriedade `__str__()`
 
-### 6.2. Catálogo de Itens Culinários & Fichas Técnicas (BOM)
-- **Listagem Paginada e Filtrável (`/cardapios/componentes/`):** busca por nome/ingrediente, filtro por categoria e status (Ativo/Inativo), com toggle rápido de ativação.
-- **Editor de Ficha Técnica (`ComponenteIngredienteFormSet`):** vincula múltiplos insumos do estoque a cada preparação culinária, definindo quantidade líquida por porção e fator de correção (FC).
+### `CalendarioAcademico` (models.Model)
 
-### 6.3. Otimizador IA (MILP), Artes Instagram e Calendário Acadêmico
-- **Otimizador Matemático (MILP via PuLP):** gera grades otimizadas de 7 ou 30 dias respeitando restrições de monotonia proteica, balanço calórico (PNAE) e projeção de demanda.
-- **Gerador de Artes para Instagram (`/cardapios/instagram/`):** geração automática de imagens prontas para redes sociais com o cardápio do dia.
-- **Calendário Acadêmico (`/administracao/calendario/`):** marcação individual ou em lote (por intervalo de datas) de dias letivos, feriados, recessos, emendas e semanas de provas.
+Dimensão Temporal Universitária: Alimenta o modelo de Machine Learning com
+as variáveis exógenas mais correlacionadas com a presença no Restaurante Universitário.
 
----
+- Campo `data`: `models.DateField(primary_key=True)`
+- Campo `is_letivo`: `models.BooleanField(default=True, db_index=True)`
+- Campo `semana_semestre`: `models.PositiveSmallIntegerField(default=1, help_text='Número da semana no período letivo (1 a 18). 0 se férias/recesso.')`
+- Campo `is_semana_provas`: `models.BooleanField(default=False, db_index=True)`
+- Campo `is_recesso`: `models.BooleanField(default=False)`
+- Campo `is_feriado`: `models.BooleanField(default=False)`
+- Campo `is_emenda_feriado`: `models.BooleanField(default=False, help_text='Emenda ou ponte de feriado.')`
+- Campo `descricao_evento`: `models.CharField(max_length=150, blank=True, default='')`
+- Método/Propriedade `__str__()`
 
-## 7. ESTOQUE & ALMOXARIFADO (`/estoque/`)
+### `MetricaConsumoRefeicao` (models.Model)
 
-### 7.1. Cockpit Executivo e Saneamento Sanitário
-- **KPIs Sanitários Separados:**
-  - **Capital Útil Vigente (R$):** considera apenas lotes `ATIVO` com `data_validade >= hoje`.
-  - **Capital Vencido (R$):** isola lotes expirados (`data_validade < hoje` ou status `VENCIDO`) para que não mascarem a disponibilidade real.
-  - **Alertas Críticos:** contagem de lotes vencendo nos próximos 7 dias, insumos abaixo do estoque mínimo útil, insumos sem saldo útil e requisições pendentes.
-- **Comando Automático `processar_lotes_vencidos`:** suporta `--dry-run` (simulação) e `--baixar-automatico` (gera `SAIDA_VALIDADE` zerando lotes expirados).
+Data Mart / Tabela Analítica de Rollup Diário:
+Armazena o consolidado fechado de cada turno. Elimina a necessidade
+de scanear milhões de linhas em LogAcessoBandejao para inferência da IA.
 
-### 7.2. Catálogo, Lotes e Operações de Almoxarifado
-- **Catálogo Paginado (`/estoque/insumos/`):** busca por nome/SKU e filtro por categoria, com acesso direto aos lotes de cada insumo.
-- **Visão Global de Lotes (`/estoque/lotes/`):** lotes ordenados por data de validade (FEFO), com ações de:
-  - **Transferência entre Locais/Câmaras** (`StockEngineService.transferir_lote_local`).
-  - **Quarentena / Reativação** para bloqueio sanitário preventivo.
-- **Entrada de Nota Fiscal (NF-e):** lançamento de múltiplos itens com lote, local de alocação, quantidade, custo unitário, data de validade e cálculo de subtotal em tempo real.
-- **Registro de Perdas e Avarias:** suporta classificação sanitária (`PERDA_AVARIA`, `SAIDA_VALIDADE`, `SAIDA_DESCARTE_CONTAMINACAO`) deduzindo do lote específico ou via FEFO.
-- **Livro-Razão Global (`/estoque/movimentacoes/`):** histórico paginado de todas as movimentações com **exportação CSV protegida contra Formula Injection** (sanitização de prefixos `=`, `+`, `-`, `@`).
+- Campo `data_refeicao`: `models.DateField(db_index=True)`
+- Campo `tipo_refeicao`: `models.CharField(max_length=20, choices=TipoRefeicao.choices, db_index=True)`
+- Campo `cardapio`: `models.ForeignKey('CardapioRefeicao', on_delete=models.SET_NULL, null=True, blank=True, related_name='metricas_fechadas')`
+- Campo `hash_cardapio`: `models.CharField(max_length=64, blank=True, default='', db_index=True)`
+- Campo `categoria_proteina_principal`: `models.CharField(max_length=50, blank=True, default='', db_index=True)`
+- Campo `total_checkins`: `models.PositiveIntegerField(default=0)`
+- Campo `total_bolsistas`: `models.PositiveIntegerField(default=0)`
+- Campo `total_pagantes`: `models.PositiveIntegerField(default=0)`
+- Campo `desperdicio_total_kg`: `models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'))`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Método/Propriedade `__str__()`
 
-### 7.3. Requisições da Cozinha & Inventário Físico
-- **Requisições da Cozinha (`/estoque/requisicoes/`):**
-  - Explosão automática de demanda a partir do cardápio e do número de comensais previstos.
-  - Diagnóstico de cobertura por insumo (Coberto vs. Déficit) e dispensa atômica via FEFO.
-  - **Romaneio de Separação A4 (`/estoque/requisicoes/<pk>/romaneio/`):** folha de impressão para conferência física no almoxarifado.
-  - **Cancelamento Auditável:** permite cancelar requisições não dispensadas, liberando o cardápio para nova geração.
-- **Auditoria & Inventário (`/estoque/inventario/`):**
-  - Proteção contra abertura de inventário duplicado no mesmo local.
-  - Contagem física com conciliação de sobras e quebras.
-  - **Cancelamento Seguro:** permite cancelar inventário aberto sem travar o local.
+### `CardapioRefeicao` (models.Model)
 
-### 7.4. Compras & Suprimentos (`/administracao/compras/`)
-- Integrado à navegação do Estoque (`PermissaoEstoqueMixin`).
-- Cruza cardápios planejados, previsão de comensais (IA), fichas técnicas e **saldo útil vigente** (ignorando lotes vencidos) para calcular a ordem de compras com margem de segurança, exportável em **Excel (.xlsx)** e **PDF**.
+Cardápio servido em uma data e turno específicos.
+O cálculo energético faz a média entre as proteínas disponíveis (principal + secundária opcional + opção vegana),
+pois o estudante consome apenas uma das opções proteicas.
 
----
+- Campo `data_refeicao`: `models.DateField(db_index=True)`
+- Campo `tipo_refeicao`: `models.CharField(max_length=20, choices=TipoRefeicao.choices, db_index=True)`
+- Campo `proteina_principal`: `models.ForeignKey(ComponenteCardapio, on_delete=models.PROTECT, related_name='cardapios_como_proteina', limit_choices_to={'tipo': TipoCompon`
+- Campo `proteina_secundaria`: `models.ForeignKey(ComponenteCardapio, on_delete=models.SET_NULL, null=True, blank=True, related_name='cardapios_como_proteina_secundaria', l`
+- Campo `opcao_vegana`: `models.ForeignKey(ComponenteCardapio, on_delete=models.PROTECT, related_name='cardapios_como_vegano', limit_choices_to={'tipo': TipoComponen`
+- Campo `guarnicao`: `models.ForeignKey(ComponenteCardapio, on_delete=models.PROTECT, related_name='cardapios_como_guarnicao', limit_choices_to={'tipo': TipoCompo`
+- Campo `bebida`: `models.ForeignKey(ComponenteCardapio, on_delete=models.PROTECT, null=True, blank=True, related_name='cardapios_como_bebida', limit_choices_t`
+- Campo `fruta`: `models.ForeignKey(ComponenteCardapio, on_delete=models.PROTECT, null=True, blank=True, related_name='cardapios_como_fruta', limit_choices_to`
+- Campo `acompanhamentos`: `models.ManyToManyField(ComponenteCardapio, related_name='cardapios_acompanhamentos', blank=True)`
+- Campo `saladas`: `models.ManyToManyField(ComponenteCardapio, related_name='cardapios_saladas', blank=True)`
+- Campo `bebidas`: `models.ManyToManyField(ComponenteCardapio, related_name='cardapios_bebidas', blank=True)`
+- Campo `sobremesas`: `models.ManyToManyField(ComponenteCardapio, related_name='cardapios_sobremesas', blank=True)`
+- Campo `calorias_totais`: `models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'), help_text='Cálculo calórico: Média(Proteínas + Vegano) + Guarni`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Método/Propriedade `__str__()`
+- Método/Propriedade `calcular_calorias_totais()`
+- Método/Propriedade `gerar_snapshot_json()`
 
-## 8. ADMINISTRAÇÃO, ANALYTICS & INTELIGÊNCIA ARTIFICIAL (`/administracao/`)
+### `RefeicaoPreProgramada` (models.Model)
 
-### 8.1. Navegação Reorganizada
-- Barra superior em linha única separando **Ações Principais** (`Painel Live`, `Auditoria`, `Alunos & Cotas`) do menu agrupado **`Sistema & Cadastros ▾`** (`Operadores & Permissões`, `Pontos de Entrada & Catracas`, `Calendário Acadêmico`, `Saúde da IA & Desperdício`).
+Refeição pré-programada (modelo/template) com composição de pratos pronta.
+Permite copiar e aplicar instantaneamente para qualquer data e turno sem redigitar.
 
-### 8.2. Painel Live (`/administracao/`)
-- **Controle de Turno Dedicado:** ao iniciar Café, Almoço ou Jantar, a área de abertura se transforma em um painel dedicado ao turno ativo com botões de **Pausar Entradas** e **Finalizar Turno**.
-- **Métricas em Tempo Real (`/api/v1/administracao/live-metrics/`):**
-  - Totais por turno, por categoria, trocas, arrecadação nas catracas, recargas na central e calorias servidas.
-  - **Principais Motivos de Bloqueio Hoje**, **Curva Horária** (`TruncHour`) e **Tendência dos Últimos 7 Dias** (`MetricaConsumoRefeicao`).
+- Campo `nome`: `models.CharField(max_length=150, unique=True, help_text='Nome da refeição pré-programada (ex: Feijoada Tradicional).')`
+- Campo `descricao`: `models.TextField(blank=True, default='', help_text='Observações ou detalhes do modelo.')`
+- Campo `tipo_refeicao_padrao`: `models.CharField(max_length=20, choices=TipoRefeicao.choices, default=TipoRefeicao.ALMOCO, help_text='Turno padrão sugerido (Almoço, Jantar `
+- Campo `proteina_principal`: `models.ForeignKey(ComponenteCardapio, on_delete=models.PROTECT, related_name='modelos_como_proteina', limit_choices_to={'tipo': TipoComponen`
+- Campo `proteina_secundaria`: `models.ForeignKey(ComponenteCardapio, on_delete=models.SET_NULL, null=True, blank=True, related_name='modelos_como_proteina_secundaria', lim`
+- Campo `opcao_vegana`: `models.ForeignKey(ComponenteCardapio, on_delete=models.PROTECT, related_name='modelos_como_vegano', limit_choices_to={'tipo': TipoComponente`
+- Campo `guarnicao`: `models.ForeignKey(ComponenteCardapio, on_delete=models.PROTECT, related_name='modelos_como_guarnicao', limit_choices_to={'tipo': TipoCompone`
+- Campo `acompanhamentos`: `models.ManyToManyField(ComponenteCardapio, related_name='modelos_acompanhamentos', blank=True)`
+- Campo `saladas`: `models.ManyToManyField(ComponenteCardapio, related_name='modelos_saladas', blank=True)`
+- Campo `bebidas`: `models.ManyToManyField(ComponenteCardapio, related_name='modelos_bebidas', blank=True)`
+- Campo `sobremesas`: `models.ManyToManyField(ComponenteCardapio, related_name='modelos_sobremesas', blank=True)`
+- Campo `ativo`: `models.BooleanField(default=True)`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Campo `atualizado_em`: `models.DateTimeField(auto_now=True)`
+- Método/Propriedade `__str__()`
+- Método/Propriedade `calcular_calorias_totais()`
+- Método/Propriedade `to_dict()`
 
-### 8.3. Log de Auditoria Global (Super-Log), Dossiê PDF e Saúde da IA
-- **Super-Log (`/administracao/super-log/`):** consulta avançada de acessos com exportação em streaming CSV.
-- **Dossiê Completo do Aluno + PDF (`/administracao/alunos/<pk>/pdf/`):** consolida acessos, calorias, total recarregado/debitado/estornado e gera documento PDF oficial via `ReportLab`.
-- **Saúde da IA & Desperdício (`/administracao/ia-saude/`):**
-  - Exibe versão do modelo LightGBM, amostras de treino e registros no Data Mart.
-  - Permite registrar o **desperdício real em kg** dos últimos 14 turnos e solicitar retreinamento com proteção por lock/cooldown no cache.
-- **Previsão de Demanda (ML):** modelo LightGBM com verificação de integridade **SHA-256** dos artefatos em disco antes da inferência.
+### `LogAcessoBandejao` (ImmutableLedgerModel)
 
----
+- Campo `objects`: `_ImmutableLedgerManager()`
+- Campo `data_hora`: `models.DateTimeField(default=timezone.now, db_index=True)`
+- Campo `data_referencia`: `models.DateField(db_index=True)`
+- Campo `matricula_lida`: `models.CharField(max_length=30, db_index=True)`
+- Campo `estudante`: `models.ForeignKey(Estudante, on_delete=models.SET_NULL, null=True, blank=True, related_name='logs_acesso')`
+- Campo `nome_estudante_snapshot`: `models.CharField(max_length=200, blank=True, default='')`
+- Campo `categoria_estudante_snapshot`: `models.CharField(max_length=20, blank=True, default='')`
+- Campo `ponto_entrada`: `models.ForeignKey(PontoDeEntrada, on_delete=models.SET_NULL, null=True, blank=True, related_name='logs')`
+- Campo `operador`: `models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)`
+- Campo `tipo_refeicao`: `models.CharField(max_length=20, db_index=True)`
+- Campo `acesso_liberado`: `models.BooleanField(db_index=True)`
+- Campo `codigo_decisao`: `models.CharField(max_length=60, choices=MotivoDecisaoAcesso.choices, db_index=True)`
+- Campo `mensagem_decisao`: `models.CharField(max_length=255)`
+- Campo `numero_entrada_no_turno`: `models.PositiveSmallIntegerField(default=0, help_text='0 se negado, 1 para refeição normal, 2 para refeição de troca.')`
+- Campo `foi_refeicao_troca`: `models.BooleanField(default=False, db_index=True)`
+- Campo `tipo_troca`: `models.CharField(max_length=40, choices=TipoTrocaRefeicao.choices, default=TipoTrocaRefeicao.NENHUMA)`
+- Campo `valor_debitado`: `models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'), validators=[MinValueValidator(Decimal('0.00'))])`
+- Campo `saldo_anterior_snapshot`: `models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)`
+- Campo `saldo_posterior_snapshot`: `models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)`
+- Campo `cardapio`: `models.ForeignKey(CardapioRefeicao, on_delete=models.SET_NULL, null=True, blank=True, related_name='logs_consumo')`
+- Campo `calorias_consumidas`: `models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'), help_text='0.00 se negado ou se não havia cardápio cadastrado.'`
+- Campo `cardapio_snapshot`: `models.JSONField(null=True, blank=True, help_text='Snapshot detalhado da refeição consumida SOMENTE quando acesso for liberado.')`
+- Método/Propriedade `__str__()`
 
-## 9. QUALIDADE, TESTES E ESTEIRA CI/CD
+### `TransacaoFinanceira` (ImmutableLedgerModel)
 
-- **Suíte Automatizada:** **180 testes automatizados** cobrindo portaria, créditos, importação em lote, cardápios, grade semanal, estoque FEFO, inventário, requisições, analytics, PDF, auditoria imutável e deploy.
-- **GitHub Actions (`.github/workflows/ci.yml`):** execução automática de `manage.py check`, `makemigrations --check --dry-run` e `manage.py test` a cada `push` ou `pull_request` na branch principal.
-- **Pronto para Produção:** `Dockerfile`, `docker-entrypoint.sh`, `whitenoise`, `gunicorn`, `dj-database-url` e endpoints `/healthz/` e `/readyz/`.
+- Campo `objects`: `_ImmutableLedgerManager()`
+- Campo `estudante`: `models.ForeignKey(Estudante, on_delete=models.PROTECT, related_name='transacoes')`
+- Campo `tipo`: `models.CharField(max_length=20, choices=TipoTransacao.choices)`
+- Campo `valor`: `models.DecimalField(max_digits=10, decimal_places=2)`
+- Campo `saldo_anterior`: `models.DecimalField(max_digits=10, decimal_places=2)`
+- Campo `saldo_posterior`: `models.DecimalField(max_digits=10, decimal_places=2)`
+- Campo `codigo_documento`: `models.CharField(max_length=120, db_index=True, blank=True, help_text='Código do comprovante/documento inserido na recarga.')`
+- Campo `operador`: `models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)`
+- Campo `log_acesso_origem`: `models.OneToOneField(LogAcessoBandejao, on_delete=models.SET_NULL, null=True, blank=True, related_name='transacao_financeira')`
+- Campo `transacao_origem`: `models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True, related_name='estornos')`
+- Campo `motivo`: `models.CharField(max_length=255, blank=True, default='')`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True, db_index=True)`
+- Método/Propriedade `__str__()`
 
+### `EstornoAcesso` (ImmutableLedgerModel)
 
----
+Registro compensatório imutável para desfazer uma liberação acidental na catraca
+sem alterar ou excluir o LogAcessoBandejao original.
 
-## 10. DETALHAMENTO PROFUNDO POR MÓDULO (PARA ROTEIRO DE SLIDES)
+- Campo `objects`: `_ImmutableLedgerManager()`
+- Campo `log_acesso`: `models.OneToOneField(LogAcessoBandejao, on_delete=models.PROTECT, related_name='estorno')`
+- Campo `transacao_estorno`: `models.OneToOneField(TransacaoFinanceira, on_delete=models.SET_NULL, null=True, blank=True, related_name='estorno_acesso')`
+- Campo `motivo`: `models.CharField(max_length=255)`
+- Campo `operador`: `models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='estornos_acesso_realizados')`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Método/Propriedade `__str__()`
 
-### 10.1. Módulo de Portaria & Catraca — Fluxo Completo Passo a Passo
-1. **Abertura de Turno e Controle de Estado (`ConfiguracaoOperacional`):**
-   - O sistema mantém um registro singleton de configuração operacional com os campos de turno ativo (`CAFE`, `ALMOCO`, `JANTAR` ou fechado), flag de pausa de entradas e flag de bloqueio de emergência.
-   - Quando um turno é iniciado no Painel Live, a Portaria sincroniza automaticamente via polling/API (`/api/v1/portaria/status/`), exibindo o turno vigente e bloqueando qualquer tentativa fora do horário/turno aberto.
-   - Caso o operador pause as entradas, a catraca exibe aviso visual imediato de **Entradas Pausadas** sem encerrar o turno.
-2. **Validação de Matrícula / QR Code (`/api/v1/portaria/validar/`):**
-   - Aceita digitação manual da matrícula ou leitura óptica de QR Code (que embute a matrícula do estudante).
-   - **Debounce de 3 segundos:** impede que duas leituras seguidas do mesmo crachá dentro de 3 segundos gerem cobrança duplicada ou erro falso.
-   - **Verificação de Elegibilidade:** apenas estudantes com `status_elegibilidade == ATIVO` são liberados; estudantes `TRANCADO`, `INATIVO` ou `SUSPENSO` recebem bloqueio imediato com código de decisão específico.
-   - **Regra Financeira por Categoria:**
-     - `BOLSISTA` / `ISENTO`: tarifa zero, liberação direta sem tocar no saldo.
-     - `PAGANTE` (`GERAL`): verifica `estudante.saldo >= tarifa_turno`; se insuficiente, bloqueia com mensagem clara de saldo insuficiente e valor faltante.
-   - **Regra de Unicidade e Troca (2ª Refeição):**
-     - Verifica se o estudante já possui `LogAcessoBandejao` liberado (e não estornado) no mesmo dia e turno.
-     - Se já entrou no turno, aplica a regra de bloqueio de duplicidade ou registra como **Refeição Troca** (2º almoço / 2º jantar) conforme configuração do dia.
-   - **Atomicidade (`transaction.atomic` + `select_for_update`):** o saldo do estudante é travado no banco durante o débito, garantindo que duas catracas simultâneas nunca deixem o saldo negativo.
-3. **Estorno de Acesso na Catraca (`/api/v1/portaria/estornar/`):**
-   - Se o operador liberar ou bipar um aluno por engano, pode acionar o estorno diretamente no histórico recente da portaria.
-   - Cria um registro imutável em `EstornoAcesso` vinculado ao `LogAcessoBandejao` original.
-   - Se houve débito financeiro, gera automaticamente uma `TransacaoFinanceira` do tipo `ESTORNO` devolvendo o valor exato ao saldo do estudante.
+### `AlmoxarifadoLocal` (models.Model)
 
----
+Local físico ou compartimento térmico de armazenamento de insumos (UAN).
+Exemplos: Despensa Seca, Câmara Fria de Carnes (-18°C), Câmara de Laticínios.
 
-### 10.2. Módulo Central de Créditos — Fluxo Completo Passo a Passo
-1. **Busca Progressiva de Estudantes (`/api/v1/central/busca/`):**
-   - Conforme o atendente digita dígitos da matrícula ou letras do nome, a API retorna os candidatos compatíveis em tempo real.
-   - Quando resta apenas 1 estudante ou o atendente seleciona um item, a interface exibe o cartão completo do aluno: foto/iniciais, matrícula, nome, categoria, elegibilidade, saldo atual, botões de **Cartão QR**, **Editar** e **Extrato**.
-2. **Recarga de Créditos (`/api/v1/central/recarga/`):**
-   - Valida valor positivo, trava o registro do `Estudante` com `select_for_update()`, soma ao `saldo`, gera `codigo_documento` único e grava `TransacaoFinanceira(tipo='RECARGA', saldo_anterior=..., saldo_posterior=...)`.
-   - Oferece impressão imediata de **Recibo Térmico** (`/central/recibo/<transacao_id>/`) formatado para bobina de 80mm.
-3. **Estorno Financeiro (`/api/v1/central/estorno/`):**
-   - Permite reverter uma recarga ou lançamento incorreto mediante justificativa obrigatória.
-   - Registra `transacao_origem` e cria uma nova transação imutável de estorno, mantendo trilha contábil 100% rastreável.
-4. **Fechamento de Caixa do Operador (`/central/fechamento/`):**
-   - Consolida todas as transações do operador no dia/turno: total recarregado, total estornado e saldo líquido em caixa.
-5. **Importação em Lote de Estudantes (`/central/importar/`):**
-   - **Etapa 1 (Upload & Preview):** lê arquivos `.csv` ou `.xlsx` (via `openpyxl`), valida colunas obrigatórias (`matricula`, `nome_completo`, `categoria`, `status_elegibilidade`), identifica quantos alunos serão criados e quantos serão atualizados, e lista eventuais linhas inválidas.
-   - **Etapa 2 (Confirmação Atômica):** executa `bulk_create` / `update` dentro de `transaction.atomic()`, exibindo resumo final da operação.
-6. **Ações em Lote (`/central/acoes-lote/`):**
-   - Permite selecionar múltiplos estudantes e aplicar alteração de elegibilidade (ex.: `ATIVO` -> `TRANCADO`) de uma só vez.
+- Campo `codigo`: `models.SlugField(max_length=30, unique=True, db_index=True)`
+- Campo `nome`: `models.CharField(max_length=100)`
+- Campo `tipo`: `models.CharField(max_length=30, choices=TipoLocalArmazenamento.choices)`
+- Campo `temperatura_monitorada`: `models.BooleanField(default=False)`
+- Campo `temperatura_alvo_celsius`: `models.DecimalField(max_digits=4, decimal_places=1, null=True, blank=True, help_text='Temperatura alvo em °C para câmaras frias.')`
+- Campo `capacidade_m3`: `models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'))`
+- Campo `ativo`: `models.BooleanField(default=True)`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Campo `atualizado_em`: `models.DateTimeField(auto_now=True)`
+- Método/Propriedade `__str__()`
 
----
+### `Fornecedor` (models.Model)
 
-### 10.3. Módulo de Cardápios & Nutrição — Fluxo Completo Passo a Passo
-1. **Estrutura de um Cardápio (`CardapioRefeicao`):**
-   - Chave única por `(data_refeicao, tipo_refeicao)` onde `tipo_refeicao` ∈ `{CAFE, ALMOCO, JANTAR}`.
-   - Campos relacionais: `proteina_principal`, `proteina_secundaria`, `opcao_vegana`, `guarnicao`, além de relações ManyToMany para `acompanhamentos`, `saladas`, `bebidas` e `sobremesas`.
-   - Propriedade calculada `calorias_totais`: soma automática das calorias (`valor_energetico_kcal`) de todos os componentes selecionados.
-2. **Grade Semanal (`/cardapios/?visao=grade`):**
-   - Exibe 7 colunas (Segunda a Domingo) com 3 cards por dia (Café, Almoço, Jantar).
-   - Cards vazios possuem link direto `+ Planejar` que já pré-preenche `?data=YYYY-MM-DD&turno=...` na tela de cadastro.
-   - Navegação rápida `← Semana Anterior` / `Próxima Semana →` e modal **Clonar Semana** (`POST /cardapios/duplicar-semana/`).
-3. **Catálogo e Editor de Ficha Técnica (`/cardapios/componentes/`):**
-   - Cada `ComponenteCardapio` possui `nome`, `tipo` (`PROTEINA`, `VEGANO`, `GUARNICAO`, `ACOMPANHAMENTO`, `SALADA`, `BEBIDA`, `SOBREMESA`), `valor_energetico_kcal`, `categoria_proteica`, `metodo_cocao` e `ativo`.
-   - O `ComponenteIngredienteFormSet` permite vincular N insumos do estoque (`Insumo`) com `quantidade_liquida_porcao` e `fator_correcao` (FC = Peso Bruto / Peso Líquido).
-4. **Otimizador Inteligente (MILP) (`/cardapios/otimizador-ia/`):**
-   - Utiliza programação linear inteira mista (**PuLP**) para montar cardápios de 7 ou 30 dias automaticamente.
-   - Respeita restrições nutricionais (faixa calórica), variedade (evita repetir a mesma proteína em dias consecutivos) e custo estimado.
-5. **Artes para Instagram (`/cardapios/instagram/`):**
-   - Renderiza imagens estilizadas com **Pillow** contendo os pratos do dia (Almoço/Jantar) prontas para publicação.
+Empresa licitada ou fornecedor credenciado para fornecimento de insumos alimentícios.
 
----
+- Campo `razao_social`: `models.CharField(max_length=200)`
+- Campo `nome_fantasia`: `models.CharField(max_length=150)`
+- Campo `cnpj`: `models.CharField(max_length=18, unique=True, db_index=True)`
+- Campo `inscricao_estadual`: `models.CharField(max_length=30, blank=True, default='')`
+- Campo `numero_contrato_licitacao`: `models.CharField(max_length=60, blank=True, default='')`
+- Campo `email_pedidos`: `models.EmailField(blank=True, default='')`
+- Campo `telefone_contato`: `models.CharField(max_length=30, blank=True, default='')`
+- Campo `lead_time_padrao_dias`: `models.PositiveSmallIntegerField(default=3, help_text='Prazo médio de entrega após confirmação do pedido.')`
+- Campo `prazo_pagamento`: `models.CharField(max_length=50, default='30 dias da NF')`
+- Campo `ativo`: `models.BooleanField(default=True)`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Campo `atualizado_em`: `models.DateTimeField(auto_now=True)`
+- Método/Propriedade `__str__()`
 
-### 10.4. Módulo de Estoque & Almoxarifado — Fluxo Completo Passo a Passo
-1. **Hierarquia de Armazenamento (`AlmoxarifadoLocal` -> `LoteInsumo` -> `MovimentacaoEstoque`):**
-   - Locais físicos cadastrados (ex.: Despensa Seca Central, Câmara Frigorífica de Congelados, Câmara de Resfriados e Laticínios, Área Climatizada de Hortifrúti, DML).
-   - Cada `LoteInsumo` pertence a um `Insumo`, um `AlmoxarifadoLocal` e um `Fornecedor`, possuindo `numero_lote`, `data_validade`, `quantidade_inicial`, `quantidade_atual`, `custo_unitario_aquisicao` e `status` (`ATIVO`, `QUARENTENA`, `VENCIDO`, `ESGOTADO`, `REJEITADO`).
-2. **Motor FEFO (`StockEngineService.debitar_insumo_fefo`):**
-   - Ao dar baixa de um insumo para produção ou perda, o motor ordena os lotes `ATIVO` com `quantidade_atual > 0` por `data_validade ASC` (o que vence primeiro sai primeiro).
-   - Consome sequencialmente os lotes até atingir a quantidade solicitada, atualizando `LoteInsumo.quantidade_atual`, `Insumo.estoque_atual` e gravando uma `MovimentacaoEstoque` para cada lote tocado.
-3. **Saneamento Sanitário (`obter_resumo_kpis_almoxarifado`):**
-   - Separa `capital_util_reais` (lotes `ATIVO` com `data_validade >= hoje`) de `capital_vencido_reais` (lotes expirados).
-   - Calcula `total_insumos_abaixo_minimo_util` e `total_insumos_sem_saldo_util` usando apenas saldo não vencido.
-4. **Entrada de Nota Fiscal (`/estoque/entradas/nova/`):**
-   - Registra múltiplos itens de uma NF-e em uma única transação atômica, criando os respectivos `LoteInsumo`, atualizando o `estoque_atual` e o custo médio ponderado (PMP) do `Insumo`.
-5. **Requisições da Cozinha (`/estoque/requisicoes/`):**
-   - A nutricionista ou almoxarife gera uma `RequisicaoProducao` a partir de um `CardapioRefeicao` e da projeção de comensais.
-   - O sistema explode as fichas técnicas (`ComponenteIngrediente`) multiplicando pelo número de comensais e pelo fator de correção.
-   - Na tela de detalhe, exibe o diagnóstico de cobertura por insumo e permite:
-     - **Dispensar (FEFO)**;
-     - **Imprimir Romaneio A4** (`/estoque/requisicoes/<pk>/romaneio/`);
-     - **Cancelar Requisição** (liberando o cardápio para nova geração).
-6. **Inventário Físico (`/estoque/inventario/`):**
-   - Impede abertura de dois inventários simultâneos no mesmo local.
-   - Carrega os lotes ativos do local para contagem física, calcula divergências (sobra ou quebra) e permite **Aprovar** (gerando ajustes no Livro-Razão) ou **Cancelar**.
-7. **Transferência, Quarentena e Livro-Razão CSV:**
-   - `LoteTransferirView`: move saldo parcial ou total de um lote entre locais físicos mantendo rastreabilidade.
-   - `LoteQuarentenaView`: alterna o lote entre `ATIVO` e `QUARENTENA`.
-   - `MovimentacoesGlobalListView`: exibe o Livro-Razão paginado com filtros por tipo/texto e exportação CSV protegida contra Formula Injection.
+### `LoteInsumo` (models.Model)
 
----
+Lote físico de insumo recebido no almoxarifado.
+Permite rastreabilidade sanitária e despacho por FEFO (First Expire, First Out).
 
-### 10.5. Módulo de Inteligência Artificial & Previsão de Demanda
-1. **Data Mart Analítico (`MetricaConsumoRefeicao` & `CalendarioAcademico`):**
-   - Consolida por `(data_refeicao, tipo_refeicao)` o total de pagantes, bolsistas, check-ins e `desperdicio_total_kg`.
-   - Cruza com o `CalendarioAcademico` (dia letivo, feriado, recesso, emenda, semana de provas) para capturar sazonalidade universitária.
-2. **Modelo LightGBM (`DemandForecastingService`):**
-   - Gera previsões **P50** (mediana esperada) e **P85** (margem de segurança para compras e produção).
-   - Antes de carregar o modelo em memória, valida a integridade criptográfica **SHA-256** dos arquivos em `core/ai_models/`.
-3. **Painel de Saúde da IA (`/administracao/ia-saude/`):**
-   - Exibe versão do modelo, total de amostras de treino e registros no Data Mart.
-   - Permite à equipe de nutrição/cozinha atualizar o **desperdício real em kg** dos últimos 14 turnos e solicitar retreinamento com proteção por lock no cache.
+- Campo `insumo`: `models.ForeignKey(Insumo, on_delete=models.PROTECT, related_name='lotes')`
+- Campo `numero_lote`: `models.CharField(max_length=60, db_index=True)`
+- Campo `fornecedor`: `models.ForeignKey(Fornecedor, on_delete=models.PROTECT, null=True, blank=True, related_name='lotes_fornecidos')`
+- Campo `local_armazenamento`: `models.ForeignKey(AlmoxarifadoLocal, on_delete=models.PROTECT, related_name='lotes_alocados')`
+- Campo `data_fabricacao`: `models.DateField(null=True, blank=True)`
+- Campo `data_validade`: `models.DateField(db_index=True)`
+- Campo `quantidade_inicial`: `models.DecimalField(max_digits=12, decimal_places=3)`
+- Campo `quantidade_atual`: `models.DecimalField(max_digits=12, decimal_places=3)`
+- Campo `custo_unitario_aquisicao`: `models.DecimalField(max_digits=10, decimal_places=4)`
+- Campo `status`: `models.CharField(max_length=20, choices=StatusLote.choices, default=StatusLote.ATIVO, db_index=True)`
+- Campo `numero_nota_fiscal`: `models.CharField(max_length=60, blank=True, default='')`
+- Campo `chave_acesso_nfe`: `models.CharField(max_length=44, blank=True, default='')`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Campo `atualizado_em`: `models.DateTimeField(auto_now=True)`
+- Método/Propriedade `__str__()`
+- Método/Propriedade `is_vencido()`
 
----
+### `RequisicaoProducao` (models.Model)
 
-## 11. SUGESTÃO DE ESTRUTURA DE SLIDES PARA APRESENTAÇÃO
+Ordem de requisição de insumos para a Cozinha Central gerada a partir
+do CardapioRefeicao e do cálculo de comensais (Forecast P85 / Projeção).
 
-- **Slide 1 — Capa:** Bandex: Plataforma Integrada de Gestão para Restaurantes Universitários.
-- **Slide 2 — O Problema:** Filas na catraca, controle manual de créditos, desperdício de alimentos, lotes vencidos no estoque e falta de previsibilidade.
-- **Slide 3 — A Solução (Visão Geral):** 6 módulos integrados em uma única aplicação web responsiva com tema claro/escuro e controle de acesso por perfil.
-- **Slide 4 — Portaria & Catraca:** Validação em tempo real (QR/Matrícula), debounce de 3s, regras de elegibilidade, troca de refeição e estorno imutável.
-- **Slide 5 — Central de Créditos:** Busca progressiva, recarga instantânea, recibo térmico, fechamento de caixa e importação em lote (CSV/XLSX).
-- **Slide 6 — Cardápios & Nutrição:** Grade semanal, clonagem de semanas, fichas técnicas com fator de correção, artes Instagram e otimizador MILP.
-- **Slide 7 — Estoque Sanitário (FEFO):** Controle por lote e validade, separação de capital útil vs. vencido, requisições da cozinha, romaneio A4 e Livro-Razão CSV.
-- **Slide 8 — Compras & Inteligência Artificial:** Previsão de demanda com LightGBM (P50/P85), calendário acadêmico, painel de saúde da IA e cálculo automático de compras.
-- **Slide 9 — Governança, Auditoria & Segurança:** Modelos imutáveis (`ImmutableLedgerModel`), `AuditEvent`, rate limiting no login, 180 testes automatizados e CI/CD no GitHub Actions.
-- **Slide 10 — Próximos Passos & Resultados:** Operação pronta para produção (Docker / PostgreSQL / Render) com rastreabilidade ponta a ponta.
+- Campo `codigo`: `models.CharField(max_length=40, unique=True, db_index=True)`
+- Campo `cardapio`: `models.ForeignKey(CardapioRefeicao, on_delete=models.PROTECT, related_name='requisicoes_estoque')`
+- Campo `data_refeicao`: `models.DateField(db_index=True)`
+- Campo `tipo_refeicao`: `models.CharField(max_length=20, choices=TipoRefeicao.choices)`
+- Campo `comensais_previstos`: `models.PositiveIntegerField(help_text='Projeção P85 do modelo de Machine Learning.')`
+- Campo `comensais_reais_atendidos`: `models.PositiveIntegerField(null=True, blank=True)`
+- Campo `status`: `models.CharField(max_length=20, choices=StatusRequisicaoProducao.choices, default=StatusRequisicaoProducao.RASCUNHO, db_index=True)`
+- Campo `nutricionista_responsavel`: `models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='requisicoes_solicitadas')`
+- Campo `almoxarife_atendente`: `models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='requisicoes_atendidas')`
+- Campo `observacoes`: `models.TextField(blank=True, default='')`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Campo `finalizado_em`: `models.DateTimeField(null=True, blank=True)`
+- Método/Propriedade `__str__()`
+
+### `ItemRequisicaoProducao` (models.Model)
+
+Item constituinte de uma Requisição de Produção com quantidades teóricas calculadas via FTP.
+
+- Campo `requisicao`: `models.ForeignKey(RequisicaoProducao, on_delete=models.CASCADE, related_name='itens')`
+- Campo `insumo`: `models.ForeignKey(Insumo, on_delete=models.PROTECT)`
+- Campo `lote_atendido`: `models.ForeignKey(LoteInsumo, on_delete=models.PROTECT, null=True, blank=True)`
+- Campo `quantidade_teorica_calculada`: `models.DecimalField(max_digits=12, decimal_places=3, help_text='Calculada por: Comensais x Peso Bruto por Porção (PBP).')`
+- Campo `quantidade_efetivamente_entregue`: `models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)`
+- Método/Propriedade `__str__()`
+
+### `MovimentacaoEstoque` (ImmutableLedgerModel)
+
+Ledger Contábil e Histórico Imutável de Movimentações de Estoque (Stock Ledger).
+Toda entrada, saída, avaria, descarte ou ajuste gera uma linha auditada aqui.
+
+- Campo `objects`: `_ImmutableLedgerManager()`
+- Campo `data_hora`: `models.DateTimeField(default=timezone.now, db_index=True)`
+- Campo `insumo`: `models.ForeignKey(Insumo, on_delete=models.PROTECT, related_name='movimentacoes')`
+- Campo `lote`: `models.ForeignKey(LoteInsumo, on_delete=models.SET_NULL, null=True, blank=True, related_name='movimentacoes')`
+- Campo `local_origem`: `models.ForeignKey(AlmoxarifadoLocal, on_delete=models.SET_NULL, null=True, blank=True, related_name='saidas')`
+- Campo `local_destino`: `models.ForeignKey(AlmoxarifadoLocal, on_delete=models.SET_NULL, null=True, blank=True, related_name='entradas')`
+- Campo `tipo`: `models.CharField(max_length=35, choices=TipoMovimentacaoEstoque.choices, db_index=True)`
+- Campo `quantidade`: `models.DecimalField(max_digits=12, decimal_places=3, help_text='Quantidade absoluta positiva.')`
+- Campo `saldo_anterior`: `models.DecimalField(max_digits=12, decimal_places=3)`
+- Campo `saldo_posterior`: `models.DecimalField(max_digits=12, decimal_places=3)`
+- Campo `custo_unitario_momento`: `models.DecimalField(max_digits=10, decimal_places=4)`
+- Campo `valor_total_movimento`: `models.DecimalField(max_digits=12, decimal_places=2)`
+- Campo `documento_fiscal`: `models.CharField(max_length=100, blank=True, default='')`
+- Campo `requisicao_origem`: `models.ForeignKey(RequisicaoProducao, on_delete=models.SET_NULL, null=True, blank=True, related_name='movimentacoes')`
+- Campo `operador`: `models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)`
+- Campo `observacao_motivo`: `models.TextField(blank=True, default='')`
+- Campo `criado_em`: `models.DateTimeField(auto_now_add=True)`
+- Método/Propriedade `__str__()`
+- Método/Propriedade `tipo_movimentacao()`
+- Método/Propriedade `numero_documento()`
+- Método/Propriedade `custo_unitario_aplicado()`
+- Método/Propriedade `saldo_lote_apos()`
+- Método/Propriedade `is_entrada()`
+- Método/Propriedade `is_saida()`
+- Método/Propriedade `sinal_contabil()`
+- Método/Propriedade `classe_cor_texto()`
+
+### `InventarioEstoque` (models.Model)
+
+Processo de Balanço / Auditoria de Estoque Físico com contagem cega e conciliação.
+
+- Campo `codigo`: `models.CharField(max_length=40, unique=True, db_index=True)`
+- Campo `local`: `models.ForeignKey(AlmoxarifadoLocal, on_delete=models.PROTECT, related_name='inventarios')`
+- Campo `data_abertura`: `models.DateTimeField(default=timezone.now)`
+- Campo `data_conclusao`: `models.DateTimeField(null=True, blank=True)`
+- Campo `status`: `models.CharField(max_length=20, choices=StatusInventario.choices, default=StatusInventario.ABERTO, db_index=True)`
+- Campo `modo_cego`: `models.BooleanField(default=True)`
+- Campo `responsavel_abertura`: `models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='inventarios_iniciados')`
+- Campo `responsavel_aprovacao`: `models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='inventarios_aprovados')`
+- Campo `valor_total_divergencia`: `models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'))`
+- Campo `observacoes`: `models.TextField(blank=True, default='')`
+- Método/Propriedade `__str__()`
+- Método/Propriedade `itens()`
+
+### `ItemInventario` (models.Model)
+
+Contagem individual de item dentro de um inventário de estoque.
+
+- Campo `inventario`: `models.ForeignKey(InventarioEstoque, on_delete=models.CASCADE, related_name='itens_contados')`
+- Campo `insumo`: `models.ForeignKey(Insumo, on_delete=models.PROTECT)`
+- Campo `lote`: `models.ForeignKey(LoteInsumo, on_delete=models.SET_NULL, null=True, blank=True)`
+- Campo `saldo_sistema_congelado`: `models.DecimalField(max_digits=12, decimal_places=3)`
+- Campo `saldo_fisico_contado`: `models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(Decimal('0.000'))])`
+- Campo `diferenca`: `models.DecimalField(max_digits=12, decimal_places=3, null=True, blank=True)`
+- Campo `custo_unitario_momento`: `models.DecimalField(max_digits=10, decimal_places=4)`
+- Método/Propriedade `__str__()`
+- Método/Propriedade `quantidade_sistema()`
+- Método/Propriedade `quantidade_sistema(val)`
+- Método/Propriedade `quantidade_contada()`
+- Método/Propriedade `quantidade_contada(val)`
+- Método/Propriedade `divergencia_quantidade()`
+- Método/Propriedade `valor_divergencia()`
+- Método/Propriedade `calcular_divergencia()`
+
+### `AuditEvent` (ImmutableLedgerModel)
+
+Trilha de Auditoria Administrativa Imutável (UPG-13).
+
+- Campo `operador`: `models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name='audit_events')`
+- Campo `acao`: `models.CharField(max_length=80, db_index=True)`
+- Campo `alvo_modelo`: `models.CharField(max_length=80, blank=True, default='')`
+- Campo `alvo_id`: `models.CharField(max_length=64, blank=True, default='')`
+- Campo `detalhes`: `models.JSONField(default=dict, blank=True)`
+- Campo `ip_origem`: `models.GenericIPAddressField(null=True, blank=True)`
+- Campo `criado_em`: `models.DateTimeField(default=timezone.now, db_index=True)`
+- Método/Propriedade `__str__()`
+
+## 2. CAMADA DE SERVIÇOS (`core/services/`)
+
+### `analytics_service.py`
+
+#### Classe `AnalyticsService`
+- `obter_metricas_tempo_real(data_alvo)`
+  - Calcula os indicadores em tempo real para o Dashboard Administrativo (Módulo 3.1).
+- `_obter_curva_horaria(logs_hoje)`
+- `_obter_tendencia_7_dias(hoje)`
+- `obter_dossie_aluno(estudante_id)`
+  - Gera métricas analíticas e histórico detalhado aluno a aluno (Módulo 3.3).
+- `gerar_csv_super_log(queryset)`
+  - Gera o dataset do Log de Auditoria em streaming CSV (chunk por chunk) sem estourar memória.
+
+### `audit_service.py`
+
+#### Classe `AuditService`
+- `registrar(operador, acao, alvo_modelo, alvo_id, detalhes, ip_origem)`
+
+### `consumo_analytics_service.py`
+
+#### Classe `ConsumoAnalyticsService`
+- `gerar_hash_cardapio(cardapio)`
+  - Gera um hash SHA-256 canônico e determinístico da composição do cardápio.
+- `consolidar_turno(data_refeicao, tipo_refeicao, desperdicio_kg)`
+  - Consolida o consumo de um turno específico na tabela analítica MetricaConsumoRefeicao.
+- `backfill_logs_existentes()`
+  - Executa a consolidação retroativa para todos os dias e turnos com logs em LogAcessoBandejao.
+- `gerar_dataset_historico_completo(data_inicio, data_fim)`
+  - Gera e consolida dados analíticos realistas no Data Mart para todo o período histórico
+
+### `credit_service.py`
+
+#### Classe `CreditService`
+- `sanitizar_imagem_bytes(dados_binarios, max_bytes)`
+  - Valida formato (JPEG/PNG/WEBP), dimensões máximas (anti-decompression bomb) e
+- `processar_foto_base64(foto_base64, matricula)`
+  - Converte uma string Base64 originada de HTML5 Canvas/Webcam
+- `gerar_qrcode_cartao_base64(matricula)`
+  - Gera o QR Code contendo a string exata da matrícula (sem alterar zeros à esquerda)
+- `adicionar_saldo(matricula, valor, codigo_documento, operador)`
+  - Adiciona saldo ao cartão do estudante a partir da sua matrícula.
+- `estornar_transacao(transacao_id, operador, motivo)`
+  - Estorna uma transação financeira (RECARGA ou DEBITO_REFEICAO) de forma 100% append-only,
+- `ajustar_saldo(matricula, valor, operacao, codigo_documento, motivo, operador)`
+  - Realiza ajuste manual auditado (CREDITO ou DEBITO) usando TipoTransacao.AJUSTE_ESTORNO.
+
+### `demand_forecasting_service.py`
+
+#### Classe `DemandForecastingService`
+- `extrair_features_turno(data_refeicao, tipo_refeicao, categoria_proteina)`
+  - Extrai o vetor completo de features temporais, acadêmicas e de lag histórico
+- `carregar_modelo()`
+  - Carrega os boosters LightGBM P50 e P85 a partir de formato texto nativo (sem pickle/joblib),
+- `prever_demanda(data_refeicao, tipo_refeicao, categoria_proteina, cardapio)`
+  - Executa a predição da quantidade de comensais para o turno informado.
+- `obter_status_modelo()`
+
+### `gate_service.py`
+
+#### Classe `GateAccessService`
+- `obter_preco_refeicao(tipo_refeicao)`
+- `processar_leitura_catraca(matricula_raw, ponto_identificador, operador, data_hora_customizada, autorizado_operador, respeitar_debounce)`
+  - Processa deterministicamente a leitura de QR Code em um ponto de entrada.
+- `_registrar_resultado(ponto, operador, agora, hoje, matricula_lida, estudante, tipo_refeicao, liberado, codigo, mensagem, numero_entrada_turno, foi_troca, tipo_troca, valor_debitado, saldo_antes, saldo_depois, cardapio, requer_confirmacao_operador, mensagem_visor)`
+  - Grava o log imutável e transação financeira (se houver débito),
+- `estornar_acesso(log_id, operador, motivo, janela_minutos)`
+  - Desfaz uma liberação acidental na catraca de forma 100% append-only:
+
+### `instagram_menu_service.py`
+
+#### Classe `InstagramMenuService`
+- `_obter_fonte(nomes_arquivo, tamanho)`
+- `_wrap_texto(texto, fonte, max_w, draw)`
+- `_extrair_dados_refeicao(cardapio)`
+- `gerar_imagem_cardapio_dia(data_refeicao)`
+  - Gera a imagem de 1080x1350 com Almoço e Jantar do dia especificado.
+- `gerar_bytes_imagem(data_refeicao)`
+- `gerar_zip_semana(data_inicio)`
+  - Gera um arquivo .zip contendo as 7 imagens do feed (Segunda a Domingo).
+- `gerar_cardapios_semana_falsos(data_inicio)`
+  - Gera e popula o banco de dados com cardápios ricos e realistas para os 7 dias
+
+### `kitchen_requisition_service.py`
+
+#### Classe `KitchenRequisitionService`
+- `gerar_requisicao_de_cardapio(cardapio_id, nutricionista, comensais_previstos, split_proteina_animal, observacoes)`
+  - Gera uma Requisição de Produção formal a partir de um CardapioRefeicao planejado.
+- `consultar_disponibilidade_requisicao(requisicao_id)`
+  - Confronta as quantidades teóricas requisitadas com os saldos dos lotes ativos não-vencidos.
+- `dispensar_requisicao_producao(requisicao_id, almoxarife, conferir_saldo_antes)`
+  - Realiza o atendimento e liberação física dos insumos da requisição para a cozinha.
+- `cancelar_requisicao_producao(requisicao_id, operador, motivo)`
+
+### `menu_optimization_service.py`
+
+#### Classe `MenuOptimizationSolver`
+- `__init__(data_inicio, data_fim, dias, turnos, apenas_dias_uteis, kcal_min, kcal_max, custo_max_per_capita, cooldown_proteina_dias, evitar_cocao_consecutiva, peso_aceitabilidade, peso_custo, peso_variedade)`
+- `_gerar_slots()`
+- `_carregar_componentes_e_metricas()`
+  - Carrega componentes culinários ativos, calcula custos per capita da FTP e
+- `_obter_proteinas_em_cooldown_recente(componentes)`
+  - Inspeciona os cardápios registrados recentemente no banco de dados
+- `otimizar()`
+  - Executa a formulação MILP e resolve o problema matemático com SciPy HiGHS.
+- `salvar_grade_aprovada(slots_aprovados, sobrescrever_existentes)`
+  - Persiste no banco de dados a grade de cardápios revisada e aprovada pelo nutricionista.
+
+### `menu_service.py`
+
+#### Classe `MenuService`
+- `calcular_calorias(proteina_kcal, vegano_kcal, guarnicao_kcal, acompanhamentos_kcal_list, saladas_kcal_list, bebida_kcal, fruta_kcal, proteina_secundaria_kcal, bebidas_kcal_list, sobremesas_kcal_list)`
+  - Calcula o valor calórico da refeição com a média entre proteínas disponíveis (principal + secundária opcional + opção vegana).
+- `salvar_ou_atualizar_cardapio(data_refeicao, tipo_refeicao, proteina_principal, opcao_vegana, guarnicao, acompanhamentos, saladas, proteina_secundaria, bebida, fruta, bebidas, sobremesas, cardapio_id)`
+  - Cria ou atualiza o cardápio da refeição com suporte a autocomplete inteligente e múltiplos itens.
+- `duplicar_semana(segunda_origem, segunda_destino, turnos, sobrescrever)`
+
+### `procurement_service.py`
+
+#### Classe `ProcurementService`
+- `calcular_ordem_compras(data_inicio, data_fim, margem_seguranca, split_proteina_animal, usar_p85, conferencia_estoque)`
+  - Calcula a explosão de Ficha Técnica (BOM) para todas as refeições no período informado.
+- `atualizar_estoque_fisico(insumo_id, novo_estoque, operador)`
+  - Atualiza o estoque atual de um insumo após conferência física.
+- `gerar_planilha_excel(dados_compras)`
+  - Gera uma planilha Excel (.xlsx) altamente profissional, formatada para envio
+- `gerar_documento_pdf(dados_compras)`
+  - Gera um documento PDF oficial em formato paisagem (Landscape A4)
+
+### `report_pdf_service.py`
+
+#### Classe `ReportPDFService`
+- `gerar_dossie_aluno_pdf(dossie)`
+
+### `stock_engine_service.py`
+
+#### Classe `EstoqueException`
+#### Classe `EstoqueInsuficienteError`
+#### Classe `LoteInvalidoError`
+#### Classe `RequisicaoJaDispensadaError`
+#### Classe `InventarioBloqueadoError`
+#### Classe `StockEngineService`
+- `registrar_entrada_nf(fornecedor_id, numero_nota_fiscal, chave_acesso_nfe, data_emissao, itens, operador, observacoes)`
+  - Registra a entrada de mercadorias no almoxarifado a partir de uma Nota Fiscal (NF-e).
+- `debitar_insumo_fefo(insumo_id, quantidade_necessaria, operador, requisicao, motivo, tipo_movimentacao, quantidade)`
+  - Executa a baixa automatizada de um insumo aplicando a regra sanitária FEFO (First Expire, First Out).
+- `registrar_perda_avaria(insumo_id, quantidade, operador, lote_id, motivo, tipo_movimentacao)`
+  - Registra descarte, avaria ou quebra de embalagem de um insumo,
+- `transferir_lote_local(lote_id, novo_local_id, operador, motivo)`
+  - Transfere a localização física de um lote entre almoxarifados/câmaras frias.
+- `obter_resumo_kpis_almoxarifado()`
+  - Retorna as métricas executivas consolidadas do estoque para exibição nos dashboards.
+- `cancelar_inventario(inventario_id, operador, motivo)`
+
+### `student_batch_service.py`
+
+#### Classe `StudentBatchService`
+- `_ler_linhas_csv(conteudo)`
+- `_ler_linhas_xlsx(arquivo_upload)`
+- `validar_planilha(arquivo_upload, max_bytes)`
+- `aplicar_importacao(linhas_validas, operador)`
+- `atualizar_elegibilidade_lote(estudante_ids, novo_status, motivo, operador)`
+
+## 3. ROTAS E ENDPOINTS (`core/urls.py`)
+
+- `path("login/", BandexLoginView.as_view(), name="login"),`
+- `path("logout/", auth_views.LogoutView.as_view(next_page="core:login"), name="logout"),`
+- `path("", views.HomePortalView.as_view(), name="portal"),`
+- `path("cardapio/", views.CardapioPublicoSemanaView.as_view(), name="cardapio_publico"),`
+- `path("api/v1/publico/cardapio-semana/", views.CardapioPublicoAPIView.as_view(), name="api_cardapio_publico"),`
+- `path("portaria/", views.SelecionarPontoEntradaView.as_view(), name="portaria_seletor"),`
+- `path("portaria/operador/<slug:codigo_ponto>/", views.OperadorCatracaView.as_view(), name="portaria_operador"),`
+- `path("portaria/visor/<slug:codigo_ponto>/", views.MonitorEstudanteView.as_view(), name="portaria_visor"),`
+- `path("api/v1/portaria/validar/", views.ValidarEntradaAPIView.as_view(), name="api_validar_entrada"),`
+- `path("api/v1/portaria/estado/<slug:codigo_ponto>/", views.EstadoPontoAPIView.as_view(), name="api_estado_ponto"),`
+- `path("api/v1/portaria/historico/<slug:codigo_ponto>/", views.HistoricoPontoAPIView.as_view(), name="api_historico_ponto"),`
+- `path("api/v1/portaria/estornar/<int:log_id>/", views.EstornarAcessoAPIView.as_view(), name="api_estornar_acesso"),`
+- `path("central/", views.CentralCreditosHubView.as_view(), name="central_hub"),`
+- `path("central/estudante/novo/", views.EstudanteCreateView.as_view(), name="estudante_create"),`
+- `path("central/estudante/<int:pk>/editar/", views.EstudanteUpdateView.as_view(), name="estudante_update"),`
+- `path("central/estudante/<int:pk>/cartao-qr/", views.CartaoQRCodeView.as_view(), name="cartao_qr"),`
+- `path("api/v1/central/recarga/", views.AdicionarSaldoAPIView.as_view(), name="api_recarga_saldo"),`
+- `path("api/v1/central/busca/", views.BuscarEstudantesAPIView.as_view(), name="api_buscar_estudantes"),`
+- `path("api/v1/central/consulta/<str:matricula>/", views.ConsultarEstudanteAPIView.as_view(), name="api_consultar_estudante"),`
+- `path("api/v1/central/estudante/<int:pk>/extrato/", views.ExtratoEstudanteAPIView.as_view(), name="api_extrato_estudante"),`
+- `path("api/v1/central/estorno/", views.EstornarTransacaoAPIView.as_view(), name="api_estornar_transacao"),`
+- `path("central/fechamento/", views.FechamentoCaixaView.as_view(), name="central_fechamento"),`
+- `path("central/fechamento/exportar-csv/", views.FechamentoCaixaCSVView.as_view(), name="central_fechamento_csv"),`
+- `path("central/estudantes/importar/", views.EstudanteImportarView.as_view(), name="central_estudantes_importar"),`
+- `path("central/estudantes/modelo-csv/", views.EstudanteModeloCSVView.as_view(), name="central_estudantes_modelo_csv"),`
+- `path("central/estudantes/exportar-csv/", views.EstudanteExportarCSVView.as_view(), name="central_estudantes_exportar_csv"),`
+- `path("cardapios/", views.CardapioListCreateView.as_view(), name="cardapios_hub"),`
+- `path("cardapios/novo/", views.CardapioCadastrarView.as_view(), name="cardapio_novo"),`
+- `path("cardapios/<int:pk>/editar/", views.CardapioCadastrarView.as_view(), name="cardapio_editar"),`
+- `path("cardapios/<int:pk>/excluir/", views.CardapioDeleteView.as_view(), name="cardapio_excluir"),`
+- `path("cardapios/duplicar-semana/", views.CardapioDuplicarSemanaView.as_view(), name="cardapio_duplicar_semana"),`
+- `path("cardapios/otimizador-ia/", views.MenuOptimizationView.as_view(), name="cardapios_ia"),`
+- `path("cardapios/instagram/", views.InstagramCardapioGeneratorView.as_view(), name="instagram_generator"),`
+- `path("cardapios/instagram/imagem/", views.InstagramCardapioImagemStreamView.as_view(), name="instagram_imagem"),`
+- `path("cardapios/instagram/zip/", views.InstagramCardapioZipStreamView.as_view(), name="instagram_zip"),`
+- `path("cardapios/componentes/", views.ComponenteListView.as_view(), name="componentes_list"),`
+- `path("cardapios/componentes/novo/", views.ComponenteCreateView.as_view(), name="componente_create"),`
+- `path("cardapios/componentes/<int:pk>/editar/", views.ComponenteUpdateView.as_view(), name="componente_update"),`
+- `path("cardapios/componentes/<int:pk>/toggle/", views.ComponenteToggleAtivoView.as_view(), name="componente_toggle"),`
+- `path("estoque/", views.EstoqueHubDashboardView.as_view(), name="estoque_hub"),`
+- `path("estoque/entradas/nova/", views.EntradaNotaFiscalView.as_view(), name="estoque_entrada_nf"),`
+- `path("estoque/avarias/nova/", views.RegistroAvariaView.as_view(), name="estoque_avaria_nova"),`
+- `path("estoque/requisicoes/", views.RequisicoesProducaoListView.as_view(), name="estoque_requisicoes"),`
+- `path("estoque/requisicoes/<int:pk>/", views.RequisicaoProducaoDetailView.as_view(), name="estoque_requisicao_detail"),`
+- `path("estoque/insumos/", views.InsumoCatalogoListView.as_view(), name="estoque_insumos_list"),`
+- `path("estoque/lotes/", views.LoteGlobalListView.as_view(), name="estoque_lotes_list"),`
+- `path("estoque/lotes/<int:pk>/transferir/", views.LoteTransferirView.as_view(), name="estoque_lote_transferir"),`
+- `path("estoque/lotes/<int:pk>/quarentena/", views.LoteQuarentenaView.as_view(), name="estoque_lote_quarentena"),`
+- `path("estoque/movimentacoes/", views.MovimentacoesGlobalListView.as_view(), name="estoque_movimentacoes"),`
+- `path("estoque/requisicoes/<int:pk>/romaneio/", views.RequisicaoRomaneioPrintView.as_view(), name="estoque_requisicao_romaneio"),`
+- `path("api/v1/estoque/insumos/busca/", views.EstoqueInsumosBuscaAPIView.as_view(), name="api_estoque_insumos_busca"),`
+- `path("api/v1/estoque/lotes/busca/", views.EstoqueLotesBuscaAPIView.as_view(), name="api_estoque_lotes_busca"),`
+- `path("estoque/insumos/<int:pk>/lotes/", views.InsumoLotesDetailView.as_view(), name="estoque_insumo_lotes"),`
+- `path("estoque/inventario/", views.InventarioEstoqueListView.as_view(), name="estoque_inventario"),`
+- `path("estoque/inventario/<int:pk>/", views.InventarioContagemView.as_view(), name="estoque_inventario_contagem"),`
+- `path("administracao/", views.AdminDashboardLiveView.as_view(), name="admin_dashboard"),`
+- `path("administracao/alunos/", views.AnaliseAlunosListView.as_view(), name="admin_alunos"),`
+- `path("administracao/alunos/acao-lote/", views.EstudanteAcaoLoteView.as_view(), name="admin_alunos_acao_lote"),`
+- `path("administracao/alunos/<int:pk>/", views.DossieAlunoDetailView.as_view(), name="dossie_aluno"),`
+- `path("administracao/super-log/", views.SuperLogAuditoriaView.as_view(), name="admin_super_log"),`
+- `path("administracao/super-log/exportar-csv/", views.ExportarSuperLogCSVView.as_view(), name="exportar_super_log_csv"),`
+- `path("administracao/compras/", views.ProcurementDashboardView.as_view(), name="admin_compras"),`
+- `path("administracao/compras/exportar-excel/", views.ProcurementExportExcelView.as_view(), name="admin_compras_exportar_excel"),`
+- `path("administracao/compras/exportar-pdf/", views.ProcurementExportPDFView.as_view(), name="admin_compras_exportar_pdf"),`
+- `path("administracao/cardapios/", views.CardapioListCreateView.as_view(), name="admin_cardapios"),`
+- `path("administracao/cardapios/novo/", views.CardapioCadastrarView.as_view(), name="admin_cardapio_novo"),`
+- `path("administracao/cardapios/<int:pk>/editar/", views.CardapioCadastrarView.as_view(), name="admin_cardapio_editar"),`
+- `path("administracao/cardapios/otimizador-ia/", views.MenuOptimizationView.as_view(), name="admin_cardapios_ia"),`
+- `path("administracao/cardapios/instagram/", views.InstagramCardapioGeneratorView.as_view(), name="admin_instagram_generator"),`
+- `path("administracao/cardapios/instagram/imagem/", views.InstagramCardapioImagemStreamView.as_view(), name="admin_instagram_imagem"),`
+- `path("administracao/cardapios/instagram/zip/", views.InstagramCardapioZipStreamView.as_view(), name="admin_instagram_zip"),`
+- `path("administracao/componentes/novo/", views.ComponenteCreateView.as_view(), name="admin_componente_create"),`
+- `path("api/v1/administracao/turno/", views.AlterarStatusTurnoAPIView.as_view(), name="api_alterar_turno"),`
+- `path("api/v1/administracao/live-metrics/", views.LiveMetricsAPIView.as_view(), name="api_live_metrics"),`
+- `path("api/v1/administracao/componentes/busca/", views.ComponenteBuscaAPIView.as_view(), name="api_componentes_busca"),`
+- `path("api/v1/administracao/componentes/rapido/", views.ComponenteRapidoAPIView.as_view(), name="api_componentes_rapido"),`
+- `path("api/v1/administracao/modelos-cardapio/", views.RefeicaoPreProgramadaListAPIView.as_view(), name="api_modelos_list"),`
+- `path("api/v1/administracao/modelos-cardapio/novo/", views.RefeicaoPreProgramadaSalvarAPIView.as_view(), name="api_modelo_salvar"),`
+- `path("api/v1/administracao/modelos-cardapio/<int:pk>/excluir/", views.RefeicaoPreProgramadaExcluirAPIView.as_view(), name="api_modelo_excluir"),`
+- `path("api/v1/administracao/cardapios/instagram/seed-semana/", views.InstagramCardapioSeedSemanaAPIView.as_view(), name="api_instagram_seed_semana"),`
+- `path("api/v1/administracao/cardapios/otimizar-ia/", views.MenuOptimizationGenerateAPIView.as_view(), name="api_cardapios_otimizar_ia"),`
+- `path("api/v1/administracao/cardapios/aprovar-ia/", views.MenuOptimizationApproveAPIView.as_view(), name="api_cardapios_aprovar_ia"),`
+- `path("api/v1/administracao/compras/calcular/", views.ProcurementCalculateAPIView.as_view(), name="api_compras_calcular"),`
+- `path("api/v1/administracao/compras/atualizar-estoque/", views.ProcurementUpdateStockAPIView.as_view(), name="api_compras_atualizar_estoque"),`
+- `path("administracao/funcionarios/", views.FuncionarioListView.as_view(), name="admin_funcionarios"),`
+- `path("administracao/funcionarios/novo/", views.FuncionarioCreateView.as_view(), name="admin_funcionario_create"),`
+- `path("administracao/funcionarios/<int:pk>/editar/", views.FuncionarioUpdateView.as_view(), name="admin_funcionario_update"),`
+- `path("administracao/pontos/", views.PontoDeEntradaAdminListView.as_view(), name="admin_pontos"),`
+- `path("administracao/pontos/novo/", views.PontoDeEntradaCreateView.as_view(), name="admin_ponto_create"),`
+- `path("administracao/pontos/<int:pk>/editar/", views.PontoDeEntradaUpdateView.as_view(), name="admin_ponto_update"),`
+- `path("administracao/pontos/<int:pk>/toggle/", views.PontoDeEntradaToggleStatusView.as_view(), name="admin_ponto_toggle"),`
+- `path("administracao/calendario/", views.CalendarioAcademicoView.as_view(), name="admin_calendario"),`
+- `path("administracao/calendario/aplicar-periodo/", views.CalendarioAplicarPeriodoView.as_view(), name="admin_calendario_aplicar"),`
+- `path("administracao/ia-saude/", views.IASaudeDashboardView.as_view(), name="admin_ia_saude"),`
+- `path("administracao/alunos/<int:pk>/pdf/", views.DossieAlunoPDFView.as_view(), name="admin_aluno_pdf"),`
+
+## 4. COMANDOS DE GERENCIAMENTO (`core/management/commands/`)
+
+- `manage.py bootstrap_admin`
+- `manage.py consolidar_data_mart`
+- `manage.py gerar_cardapio_instagram`
+- `manage.py lotear_database`
+- `manage.py popular_fase1_insumos_e_fichas`
+- `manage.py processar_lotes_vencidos`
+- `manage.py seed_bandex`
+- `manage.py seed_estoque_fase1`
+- `manage.py treinar_modelo_demanda`
+
+## 5. TEMPLATES HTML (`templates/`)
+
+- `templates/administracao/_admin_nav.html`
+- `templates/administracao/analise_alunos.html`
+- `templates/administracao/calendario_academico.html`
+- `templates/administracao/cardapio_cadastrar.html`
+- `templates/administracao/cardapios_list.html`
+- `templates/administracao/compras_suprimentos.html`
+- `templates/administracao/dashboard_live.html`
+- `templates/administracao/dossie_aluno.html`
+- `templates/administracao/funcionario_form.html`
+- `templates/administracao/funcionarios_list.html`
+- `templates/administracao/ia_saude.html`
+- `templates/administracao/instagram_generator.html`
+- `templates/administracao/otimizador_cardapio_ia.html`
+- `templates/administracao/ponto_form.html`
+- `templates/administracao/pontos_list.html`
+- `templates/administracao/super_log.html`
+- `templates/auth/login.html`
+- `templates/base.html`
+- `templates/cardapios/_cardapios_nav.html`
+- `templates/cardapios/componente_form.html`
+- `templates/cardapios/componentes_list.html`
+- `templates/central/cartao_qr.html`
+- `templates/central/fechamento_caixa.html`
+- `templates/central/form_estudante.html`
+- `templates/central/importar_estudantes.html`
+- `templates/central/index.html`
+- `templates/estoque/_estoque_nav.html`
+- `templates/estoque/avaria_form.html`
+- `templates/estoque/dashboard.html`
+- `templates/estoque/entrada_nf.html`
+- `templates/estoque/insumo_lotes.html`
+- `templates/estoque/insumos_list.html`
+- `templates/estoque/inventario_contagem.html`
+- `templates/estoque/inventario_list.html`
+- `templates/estoque/lotes_list.html`
+- `templates/estoque/movimentacoes_list.html`
+- `templates/estoque/requisicao_detail.html`
+- `templates/estoque/requisicao_romaneio_print.html`
+- `templates/estoque/requisicoes_list.html`
+- `templates/partials/_pagination.html`
+- `templates/partials/_ui_feedback.html`
+- `templates/portal.html`
+- `templates/portaria/monitor_estudante.html`
+- `templates/portaria/operador.html`
+- `templates/portaria/seletor_ponto.html`
+- `templates/publico/cardapio_semana.html`
+
+## 6. SUÍTES DE TESTES AUTOMATIZADOS (`core/tests/`)
+
+- `core/tests/test_analytics_avancado.py`
+- `core/tests/test_audit_event.py`
+- `core/tests/test_cardapio_refactor_fase2.py`
+- `core/tests/test_cardapios_avancado.py`
+- `core/tests/test_credits.py`
+- `core/tests/test_deploy_render.py`
+- `core/tests/test_estoque_fase1.py`
+- `core/tests/test_estoque_fase3.py`
+- `core/tests/test_estoque_fase4.py`
+- `core/tests/test_estoque_fase5_e2e.py`
+- `core/tests/test_fase6_suite.py`
+- `core/tests/test_gate_rules.py`
+- `core/tests/test_ia_fase1.py`
+- `core/tests/test_ia_fase2.py`
+- `core/tests/test_ia_fase3.py`
+- `core/tests/test_ia_fase4.py`
+- `core/tests/test_ia_fase5.py`
+- `core/tests/test_instagram_generator.py`
+- `core/tests/test_matricula.py`
+- `core/tests/test_menu_kcal.py`
+- `core/tests/test_public_menu.py`
+- `core/tests/test_security_audit.py`
+- `core/tests/test_student_batch.py`
+- `core/tests/test_ui_standards.py`
+- `core/tests/test_views.py`
