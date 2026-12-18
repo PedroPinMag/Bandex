@@ -103,3 +103,41 @@ class RenderDeployTestCase(TestCase):
             text=True,
         )
         self.assertNotEqual(res_curta.returncode, 0)
+
+    def test_email_settings_usados_no_lugar_de_mailers(self):
+        self.assertFalse(hasattr(settings, "MAILERS"))
+        self.assertTrue(hasattr(settings, "EMAIL_BACKEND"))
+        self.assertTrue(hasattr(settings, "DEFAULT_FROM_EMAIL"))
+
+    def test_readyz_retorna_200_e_503_em_falha_db(self):
+        resp_ok = self.client.get("/readyz/")
+        self.assertEqual(resp_ok.status_code, 200)
+        self.assertEqual(resp_ok.json(), {"status": "ok", "database": "ok"})
+
+        resp_q = self.client.get("/healthz/?db=1")
+        self.assertEqual(resp_q.status_code, 200)
+        self.assertEqual(resp_q.json(), {"status": "ok", "database": "ok"})
+
+        with patch("bandex.urls.connection.ensure_connection", side_effect=RuntimeError("db down")):
+            resp_err = self.client.get("/readyz/")
+            self.assertEqual(resp_err.status_code, 503)
+            self.assertEqual(resp_err.json(), {"status": "error", "database": "unavailable"})
+
+    def test_signal_bloqueio_emergencia_nao_sobrescreve_turnos_futuros(self):
+        from core.models import MetricaConsumoRefeicao
+        config, _ = ConfiguracaoOperacional.objects.get_or_create(pk=1)
+        config.cafe_aberto = False
+        config.almoco_aberto = False
+        config.jantar_aberto = False
+        config.bloqueio_emergencia = False
+        config.save()
+
+        MetricaConsumoRefeicao.objects.all().delete()
+        config.bloqueio_emergencia = True
+        config.save()
+        self.assertEqual(MetricaConsumoRefeicao.objects.count(), 0)
+
+    def test_instagram_obter_fonte_aceita_tupla_fallback_dejavu(self):
+        from core.services.instagram_menu_service import InstagramMenuService
+        fonte = InstagramMenuService._obter_fonte(("fonte_inexistente_xyz.ttf", "DejaVuSans.ttf"), 20)
+        self.assertIsNotNone(fonte)

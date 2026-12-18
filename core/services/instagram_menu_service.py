@@ -43,19 +43,25 @@ class InstagramMenuService:
     COL2_CENTER = 810
     COL_MAX_WIDTH = 430
 
+    FONTE_BOLD = ("segoeuib.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf")
+    FONTE_REGULAR = ("segoeui.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf")
+
     @classmethod
-    def _obter_fonte(cls, nome_arquivo: str, tamanho: int) -> ImageFont.FreeTypeFont:
-        caminhos = [
-            os.path.join(r"C:\Windows\Fonts", nome_arquivo),
-            os.path.join("/usr/share/fonts/truetype/dejavu", nome_arquivo),
-            nome_arquivo,
-        ]
-        for p in caminhos:
-            if os.path.exists(p):
-                try:
-                    return ImageFont.truetype(p, tamanho)
-                except Exception:
-                    pass
+    def _obter_fonte(cls, nomes_arquivo, tamanho: int) -> ImageFont.FreeTypeFont:
+        candidatos = (nomes_arquivo,) if isinstance(nomes_arquivo, str) else tuple(nomes_arquivo)
+        for nome_arquivo in candidatos:
+            caminhos = [
+                os.path.join(r"C:\Windows\Fonts", nome_arquivo),
+                os.path.join("/usr/share/fonts/truetype/dejavu", nome_arquivo),
+                os.path.join("/usr/share/fonts/truetype/liberation", nome_arquivo),
+                nome_arquivo,
+            ]
+            for p in caminhos:
+                if os.path.exists(p):
+                    try:
+                        return ImageFont.truetype(p, tamanho)
+                    except Exception:
+                        pass
         return ImageFont.load_default()
 
     @classmethod
@@ -138,13 +144,13 @@ class InstagramMenuService:
         draw = ImageDraw.Draw(img)
 
         # Carrega fontes com fallback
-        font_date = cls._obter_fonte("segoeuib.ttf", 30)
-        font_day = cls._obter_fonte("segoeuib.ttf", 56)
-        font_col_title = cls._obter_fonte("segoeuib.ttf", 40)
-        font_category = cls._obter_fonte("segoeuib.ttf", 24)
-        font_item = cls._obter_fonte("segoeui.ttf", 22)
-        font_footer = cls._obter_fonte("segoeui.ttf", 18)
-        font_kcal = cls._obter_fonte("segoeuib.ttf", 16)
+        font_date = cls._obter_fonte(cls.FONTE_BOLD, 30)
+        font_day = cls._obter_fonte(cls.FONTE_BOLD, 56)
+        font_col_title = cls._obter_fonte(cls.FONTE_BOLD, 40)
+        font_category = cls._obter_fonte(cls.FONTE_BOLD, 24)
+        font_item = cls._obter_fonte(cls.FONTE_REGULAR, 22)
+        font_footer = cls._obter_fonte(cls.FONTE_REGULAR, 18)
+        font_kcal = cls._obter_fonte(cls.FONTE_BOLD, 16)
 
         # 1. Data Superior Esquerda
         data_str = data_refeicao.strftime("%d/%m/%Y")

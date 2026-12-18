@@ -189,22 +189,15 @@ SERVE_MEDIA = os.environ.get('DJANGO_SERVE_MEDIA', 'False').lower() in ('true', 
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
 if not DEBUG and not TESTING:
-    MAILERS = {
-        'default': {
-            'BACKEND': os.environ.get('DJANGO_EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend'),
-            'HOST': os.environ.get('DJANGO_EMAIL_HOST', 'localhost'),
-            'PORT': int(os.environ.get('DJANGO_EMAIL_PORT', '587')),
-            'USE_TLS': os.environ.get('DJANGO_EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes'),
-            'USER': os.environ.get('DJANGO_EMAIL_HOST_USER', ''),
-            'PASSWORD': os.environ.get('DJANGO_EMAIL_HOST_PASSWORD', ''),
-        },
-    }
+    EMAIL_BACKEND = os.environ.get('DJANGO_EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+    EMAIL_HOST = os.environ.get('DJANGO_EMAIL_HOST', 'localhost')
+    EMAIL_PORT = int(os.environ.get('DJANGO_EMAIL_PORT', '587'))
+    EMAIL_USE_TLS = os.environ.get('DJANGO_EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes')
+    EMAIL_HOST_USER = os.environ.get('DJANGO_EMAIL_HOST_USER', '')
+    EMAIL_HOST_PASSWORD = os.environ.get('DJANGO_EMAIL_HOST_PASSWORD', '')
 else:
-    MAILERS = {
-        'default': {
-            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-        },
-    }
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_DEFAULT_FROM_EMAIL', 'bandex@localhost')
 
 # Auth redirects
 LOGIN_URL = 'core:login'
@@ -243,7 +236,7 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = os.environ.get('DJANGO_SESSION_COOKIE_SECURE', 'True').lower() in ('true', '1', 'yes')
     CSRF_COOKIE_SECURE = os.environ.get('DJANGO_CSRF_COOKIE_SECURE', 'True').lower() in ('true', '1', 'yes')
     SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', 'True').lower() in ('true', '1', 'yes')
-    SECURE_REDIRECT_EXEMPT = [r'^healthz/$']
+    SECURE_REDIRECT_EXEMPT = [r'^healthz/$', r'^readyz/$']
     SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_SECURE_HSTS_SECONDS', '31536000'))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True

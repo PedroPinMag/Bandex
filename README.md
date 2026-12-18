@@ -3,8 +3,8 @@
 ![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Django](https://img.shields.io/badge/Django-6.1%2B-092E20?style=flat-square&logo=django&logoColor=white)
 ![LightGBM](https://img.shields.io/badge/ML-LightGBM%20Quantile-2E8B57?style=flat-square)
-![PuLP](https://img.shields.io/badge/Otimiza%C3%A7%C3%A3o-MILP%20%2F%20HiGHS-4B0082?style=flat-square)
-![Tests](https://img.shields.io/badge/Testes-121%20passing-10B981?style=flat-square)
+![HiGHS](https://img.shields.io/badge/Otimiza%C3%A7%C3%A3o-MILP%20%2F%20HiGHS-4B0082?style=flat-square)
+![Tests](https://img.shields.io/badge/Testes-141%2B%20passing-10B981?style=flat-square)
 
 O **Bandex** é uma plataforma integrada de gestão operacional, nutricional, financeira e de suprimentos para Restaurantes Universitários (RUs). O sistema conecta **a catraca na portaria**, **a central de créditos dos estudantes**, **o planejamento de cardápios com Inteligência Artificial**, **o almoxarifado com controle FEFO** e **a auditoria administrativa em tempo real**.
 
@@ -26,7 +26,7 @@ O **Bandex** é uma plataforma integrada de gestão operacional, nutricional, fi
 ### 3. 🥗 Cardápios, Nutrição, IA & Instagram (`/cardapios/`)
 - Hub dedicado para montagem de cardápios com cálculo automático de calorias (kcal) e catálogo de componentes culinários com Fichas Técnicas de Preparo (FTP).
 - **Previsão de Demanda (Machine Learning)**: modelo `LightGBM Quantile Regressor` (`P50` operacional e `P85` teto de segurança) usando calendário acadêmico, histórico de consumo e categoria de proteína.
-- **Otimizador Prescritivo de Cardápios (MILP)**: geração semanal otimizada via `PuLP` / `HiGHS` equilibrando custo, variedade proteica, metas nutricionais e estoque (`/cardapios/otimizador-ia/`).
+- **Otimizador Prescritivo de Cardápios (MILP)**: geração semanal otimizada via `SciPy` / `HiGHS` equilibrando custo, variedade proteica, metas nutricionais e estoque (`/cardapios/otimizador-ia/`).
 - **Gerador de Artes para o Instagram**: exportação automática de imagens `1080x1350` (PNG individual ou `.zip` semanal) prontas para publicação (`/cardapios/instagram/`).
 
 ### 4. 📦 Estoque & Almoxarifado FEFO (`/estoque/`)
@@ -47,7 +47,7 @@ O **Bandex** é uma plataforma integrada de gestão operacional, nutricional, fi
 
 - **Backend**: Python 3.12+, Django 6.1+, SQLite (padrão local, compatível com PostgreSQL via ORM Django).
 - **Frontend**: Django Templates, Tailwind CSS, Alpine.js (Tema Claro Minimalista na operação e Dual-Theme Claro/Escuro na gestão).
-- **Ciência de Dados & Otimização**: `numpy`, `pandas`, `scikit-learn`, `lightgbm`, `joblib`, `scipy`, `pulp`.
+- **Ciência de Dados & Otimização**: `numpy`, `pandas`, `scikit-learn`, `lightgbm` (boosters nativos `.txt` com SHA-256), `scipy` (HiGHS).
 - **Relatórios & Mídia**: `Pillow`, `qrcode`, `openpyxl`, `reportlab`.
 
 ---
@@ -119,15 +119,15 @@ Acesse [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 
 ---
 
-## 🔐 Credenciais Padrão (Ambiente de Desenvolvimento)
+## 🔐 Credenciais e Bootstrap em Produção
 
-Criadas automaticamente pelo comando `python manage.py seed_bandex`:
+Não existem senhas padrão fixas no código-fonte. Em produção (ou para criar o superusuário inicial), configure `DJANGO_SUPERUSER_USERNAME` e `DJANGO_SUPERUSER_PASSWORD` e execute:
 
-| Perfil | Usuário | Senha | Acesso |
-| :--- | :--- | :--- | :--- |
-| Administrador Geral | `admin` | `admin123` | Acesso total (Portaria, Central, Cardápios, Estoque e Administração) |
-| Operador de Catraca | `operador` | `operador123` | Apenas Módulo de Portaria |
-| Operador de Caixa | `caixa` | `caixa123` | Apenas Central de Créditos |
+```bash
+python manage.py bootstrap_admin
+```
+
+Para desenvolvimento local, `python manage.py seed_bandex` lê variáveis `DJANGO_SEED_*` (ou cria os perfis sem senhas fracas em produção).
 
 ---
 
@@ -151,15 +151,19 @@ Para implantação fora do ambiente de desenvolvimento local, configure as vari�
 
 | Variável | Padrão Local | Descrição |
 | :--- | :--- | :--- |
-| `DJANGO_SECRET_KEY` | chave insegura de dev | Chave secreta criptográfica do Django (obrigatória em produção). |
+| `DJANGO_SECRET_KEY` | chave insegura de dev | Chave secreta criptográfica do Django (mínimo 32 caracteres aleatórios em produção). |
 | `DJANGO_DEBUG` | `True` | Ativa/desativa modo de depuração (`True`/`False`). |
-| `DJANGO_ALLOWED_HOSTS` | `*` | Lista de hosts permitidos separados por vírgula. |
+| `DJANGO_ALLOWED_HOSTS` | `127.0.0.1,localhost,testserver` | Lista explícita de hosts permitidos separados por vírgula (obrigatória em produção, sem `*`). |
+| `DATABASE_URL` | SQLite local | String de conexão PostgreSQL em produção (ex: Render Postgres). |
+
+### Deploy no Render
+O repositório já inclui `Dockerfile`, `docker-entrypoint.sh` e `render.yaml` com WhiteNoise, Gunicorn, PostgreSQL e healthcheck em `/healthz/` (`/readyz/` para probe de banco).
 
 ---
 
 ## 🧪 Testes Automatizados
 
-Execute toda a suíte de testes (121 testes cobrindo catraca, créditos, cardápios, IA, compras, Instagram e estoque FEFO):
+Execute toda a suíte de testes (141+ testes cobrindo catraca, créditos, cardápios, IA, compras, Instagram, segurança e estoque FEFO):
 
 ```bash
 python manage.py test
