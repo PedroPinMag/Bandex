@@ -27,45 +27,78 @@
             </div>
         </div>
 
-        <!-- Botões de Abertura / Fechamento de Turno -->
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-6 border-t border-slate-200 dark:border-slate-800">
-            <button
-                @click="alterarTurno(statusTurnos.cafe_aberto ? 'FECHAR_TODOS' : 'ABRIR_CAFE')"
-                :class="statusTurnos.cafe_aberto ? 'bg-rose-600 hover:bg-rose-500 text-white font-black shadow-md ring-2 ring-rose-400' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300'"
-                class="py-3 px-4 rounded-2xl text-xs font-bold transition-all text-center"
-                x-text="statusTurnos.cafe_aberto ? '🔒 Fechar Café' : '☕ Abrir Café (R$ 0,70)'"
+        <!-- Controle de Turno: Abertura ou Painel Dedicado do Turno Ativo -->
+        <div class="pt-6 border-t border-slate-200 dark:border-slate-800">
+            <!-- Nenhum turno aberto: botões para iniciar -->
+            <div
+                x-show="!statusTurnos.cafe_aberto && !statusTurnos.almoco_aberto && !statusTurnos.jantar_aberto"
+                class="grid grid-cols-1 sm:grid-cols-3 gap-3"
             >
-                ☕ Abrir Café (R$ 0,70)
-            </button>
-            <button
-                @click="alterarTurno(statusTurnos.almoco_aberto ? 'FECHAR_TODOS' : 'ABRIR_ALMOCO')"
-                :class="statusTurnos.almoco_aberto ? 'bg-rose-600 hover:bg-rose-500 text-white font-black shadow-md ring-2 ring-rose-400' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300'"
-                class="py-3 px-4 rounded-2xl text-xs font-bold transition-all text-center"
-                x-text="statusTurnos.almoco_aberto ? '🔒 Fechar Almoço' : '🍛 Abrir Almoço (R$ 1,45)'"
+                <button
+                    type="button"
+                    @click="alterarTurno('ABRIR_CAFE')"
+                    class="py-3.5 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white dark:hover:bg-emerald-600 text-slate-800 dark:text-slate-200 rounded-2xl text-xs font-bold transition-all text-center shadow-sm"
+                >
+                    ☕ Abrir Café (R$ 0,70)
+                </button>
+                <button
+                    type="button"
+                    @click="alterarTurno('ABRIR_ALMOCO')"
+                    class="py-3.5 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white dark:hover:bg-emerald-600 text-slate-800 dark:text-slate-200 rounded-2xl text-xs font-bold transition-all text-center shadow-sm"
+                >
+                    🍛 Abrir Almoço (R$ 1,45)
+                </button>
+                <button
+                    type="button"
+                    @click="alterarTurno('ABRIR_JANTAR')"
+                    class="py-3.5 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white dark:hover:bg-emerald-600 text-slate-800 dark:text-slate-200 rounded-2xl text-xs font-bold transition-all text-center shadow-sm"
+                >
+                    🍲 Abrir Jantar (R$ 1,45)
+                </button>
+            </div>
+
+            <!-- Turno aberto: painel dedicado com Pausar Entradas e Finalizar Turno -->
+            <div
+                x-show="statusTurnos.cafe_aberto || statusTurnos.almoco_aberto || statusTurnos.jantar_aberto"
+                x-cloak
+                class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border"
+                :class="statusTurnos.bloqueio_emergencia ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800' : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800'"
             >
-                🍛 Abrir Almoço (R$ 1,45)
-            </button>
-            <button
-                @click="alterarTurno(statusTurnos.jantar_aberto ? 'FECHAR_TODOS' : 'ABRIR_JANTAR')"
-                :class="statusTurnos.jantar_aberto ? 'bg-rose-600 hover:bg-rose-500 text-white font-black shadow-md ring-2 ring-rose-400' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300'"
-                class="py-3 px-4 rounded-2xl text-xs font-bold transition-all text-center"
-                x-text="statusTurnos.jantar_aberto ? '🔒 Fechar Jantar' : '🍲 Abrir Jantar (R$ 1,45)'"
-            >
-                🍲 Abrir Jantar (R$ 1,45)
-            </button>
-            <button
-                @click="alterarTurno('FECHAR_TODOS')"
-                class="py-3 px-4 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 rounded-2xl text-xs font-bold transition-all text-center"
-            >
-                🔒 Fechar Todas
-            </button>
-            <button
-                @click="alterarTurno('TOGGLE_EMERGENCIA')"
-                :class="statusTurnos.bloqueio_emergencia ? 'bg-red-600 text-white font-black animate-pulse ring-2 ring-red-400' : 'bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-900 text-red-700 dark:text-red-300 border border-red-300 dark:border-red-800'"
-                class="py-3 px-4 rounded-2xl text-xs font-bold transition-all text-center col-span-2 sm:col-span-1"
-            >
-                🚨 Bloqueio Total
-            </button>
+                <div class="flex items-center gap-3">
+                    <span
+                        class="w-3 h-3 rounded-full shrink-0"
+                        :class="statusTurnos.bloqueio_emergencia ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500 animate-pulse'"
+                    ></span>
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block">
+                            Turno em Andamento
+                        </span>
+                        <span class="text-sm font-black text-slate-900 dark:text-white">
+                            <span x-text="statusTurnos.cafe_aberto ? '☕ Café da Manhã' : (statusTurnos.almoco_aberto ? '🍛 Almoço' : '🍲 Jantar')"></span>
+                            <span x-show="statusTurnos.bloqueio_emergencia" class="ml-2 text-xs font-bold text-amber-700 dark:text-amber-300">(Entradas Pausadas)</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 sm:w-auto">
+                    <button
+                        type="button"
+                        @click="alterarTurno('TOGGLE_EMERGENCIA')"
+                        :class="statusTurnos.bloqueio_emergencia ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-amber-500 hover:bg-amber-400 text-white'"
+                        class="py-3 px-5 rounded-xl text-xs font-black transition-all text-center shadow-sm"
+                        x-text="statusTurnos.bloqueio_emergencia ? '▶ Retomar Entradas' : '⏸ Pausar Entradas'"
+                    >
+                        ⏸ Pausar Entradas
+                    </button>
+                    <button
+                        type="button"
+                        @click="alterarTurno('FECHAR_TODOS')"
+                        class="py-3 px-5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-black transition-all text-center shadow-sm"
+                    >
+                        🔒 Finalizar Turno
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 
