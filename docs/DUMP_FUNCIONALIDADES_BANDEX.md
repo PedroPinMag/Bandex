@@ -175,3 +175,126 @@ Para garantir integridade fiscal, financeira e sanitária, as tabelas críticas 
 - **Suíte Automatizada:** **180 testes automatizados** cobrindo portaria, créditos, importação em lote, cardápios, grade semanal, estoque FEFO, inventário, requisições, analytics, PDF, auditoria imutável e deploy.
 - **GitHub Actions (`.github/workflows/ci.yml`):** execução automática de `manage.py check`, `makemigrations --check --dry-run` e `manage.py test` a cada `push` ou `pull_request` na branch principal.
 - **Pronto para Produção:** `Dockerfile`, `docker-entrypoint.sh`, `whitenoise`, `gunicorn`, `dj-database-url` e endpoints `/healthz/` e `/readyz/`.
+
+
+---
+
+## 10. DETALHAMENTO PROFUNDO POR MÓDULO (PARA ROTEIRO DE SLIDES)
+
+### 10.1. Módulo de Portaria & Catraca — Fluxo Completo Passo a Passo
+1. **Abertura de Turno e Controle de Estado (`ConfiguracaoOperacional`):**
+   - O sistema mantém um registro singleton de configuração operacional com os campos de turno ativo (`CAFE`, `ALMOCO`, `JANTAR` ou fechado), flag de pausa de entradas e flag de bloqueio de emergência.
+   - Quando um turno é iniciado no Painel Live, a Portaria sincroniza automaticamente via polling/API (`/api/v1/portaria/status/`), exibindo o turno vigente e bloqueando qualquer tentativa fora do horário/turno aberto.
+   - Caso o operador pause as entradas, a catraca exibe aviso visual imediato de **Entradas Pausadas** sem encerrar o turno.
+2. **Validação de Matrícula / QR Code (`/api/v1/portaria/validar/`):**
+   - Aceita digitação manual da matrícula ou leitura óptica de QR Code (que embute a matrícula do estudante).
+   - **Debounce de 3 segundos:** impede que duas leituras seguidas do mesmo crachá dentro de 3 segundos gerem cobrança duplicada ou erro falso.
+   - **Verificação de Elegibilidade:** apenas estudantes com `status_elegibilidade == ATIVO` são liberados; estudantes `TRANCADO`, `INATIVO` ou `SUSPENSO` recebem bloqueio imediato com código de decisão específico.
+   - **Regra Financeira por Categoria:**
+     - `BOLSISTA` / `ISENTO`: tarifa zero, liberação direta sem tocar no saldo.
+     - `PAGANTE` (`GERAL`): verifica `estudante.saldo >= tarifa_turno`; se insuficiente, bloqueia com mensagem clara de saldo insuficiente e valor faltante.
+   - **Regra de Unicidade e Troca (2ª Refeição):**
+     - Verifica se o estudante já possui `LogAcessoBandejao` liberado (e não estornado) no mesmo dia e turno.
+     - Se já entrou no turno, aplica a regra de bloqueio de duplicidade ou registra como **Refeição Troca** (2º almoço / 2º jantar) conforme configuração do dia.
+   - **Atomicidade (`transaction.atomic` + `select_for_update`):** o saldo do estudante é travado no banco durante o débito, garantindo que duas catracas simultâneas nunca deixem o saldo negativo.
+3. **Estorno de Acesso na Catraca (`/api/v1/portaria/estornar/`):**
+   - Se o operador liberar ou bipar um aluno por engano, pode acionar o estorno diretamente no histórico recente da portaria.
+   - Cria um registro imutável em `EstornoAcesso` vinculado ao `LogAcessoBandejao` original.
+   - Se houve débito financeiro, gera automaticamente uma `TransacaoFinanceira` do tipo `ESTORNO` devolvendo o valor exato ao saldo do estudante.
+
+---
+
+### 10.2. Módulo Central de Créditos — Fluxo Completo Passo a Passo
+1. **Busca Progressiva de Estudantes (`/api/v1/central/busca/`):**
+   - Conforme o atendente digita dígitos da matrícula ou letras do nome, a API retorna os candidatos compatíveis em tempo real.
+   - Quando resta apenas 1 estudante ou o atendente seleciona um item, a interface exibe o cartão completo do aluno: foto/iniciais, matrícula, nome, categoria, elegibilidade, saldo atual, botões de **Cartão QR**, **Editar** e **Extrato**.
+2. **Recarga de Créditos (`/api/v1/central/recarga/`):**
+   - Valida valor positivo, trava o registro do `Estudante` com `select_for_update()`, soma ao `saldo`, gera `codigo_documento` único e grava `TransacaoFinanceira(tipo='RECARGA', saldo_anterior=..., saldo_posterior=...)`.
+   - Oferece impressão imediata de **Recibo Térmico** (`/central/recibo/<transacao_id>/`) formatado para bobina de 80mm.
+3. **Estorno Financeiro (`/api/v1/central/estorno/`):**
+   - Permite reverter uma recarga ou lançamento incorreto mediante justificativa obrigatória.
+   - Registra `transacao_origem` e cria uma nova transação imutável de estorno, mantendo trilha contábil 100% rastreável.
+4. **Fechamento de Caixa do Operador (`/central/fechamento/`):**
+   - Consolida todas as transações do operador no dia/turno: total recarregado, total estornado e saldo líquido em caixa.
+5. **Importação em Lote de Estudantes (`/central/importar/`):**
+   - **Etapa 1 (Upload & Preview):** lê arquivos `.csv` ou `.xlsx` (via `openpyxl`), valida colunas obrigatórias (`matricula`, `nome_completo`, `categoria`, `status_elegibilidade`), identifica quantos alunos serão criados e quantos serão atualizados, e lista eventuais linhas inválidas.
+   - **Etapa 2 (Confirmação Atômica):** executa `bulk_create` / `update` dentro de `transaction.atomic()`, exibindo resumo final da operação.
+6. **Ações em Lote (`/central/acoes-lote/`):**
+   - Permite selecionar múltiplos estudantes e aplicar alteração de elegibilidade (ex.: `ATIVO` -> `TRANCADO`) de uma só vez.
+
+---
+
+### 10.3. Módulo de Cardápios & Nutrição — Fluxo Completo Passo a Passo
+1. **Estrutura de um Cardápio (`CardapioRefeicao`):**
+   - Chave única por `(data_refeicao, tipo_refeicao)` onde `tipo_refeicao` ∈ `{CAFE, ALMOCO, JANTAR}`.
+   - Campos relacionais: `proteina_principal`, `proteina_secundaria`, `opcao_vegana`, `guarnicao`, além de relações ManyToMany para `acompanhamentos`, `saladas`, `bebidas` e `sobremesas`.
+   - Propriedade calculada `calorias_totais`: soma automática das calorias (`valor_energetico_kcal`) de todos os componentes selecionados.
+2. **Grade Semanal (`/cardapios/?visao=grade`):**
+   - Exibe 7 colunas (Segunda a Domingo) com 3 cards por dia (Café, Almoço, Jantar).
+   - Cards vazios possuem link direto `+ Planejar` que já pré-preenche `?data=YYYY-MM-DD&turno=...` na tela de cadastro.
+   - Navegação rápida `← Semana Anterior` / `Próxima Semana →` e modal **Clonar Semana** (`POST /cardapios/duplicar-semana/`).
+3. **Catálogo e Editor de Ficha Técnica (`/cardapios/componentes/`):**
+   - Cada `ComponenteCardapio` possui `nome`, `tipo` (`PROTEINA`, `VEGANO`, `GUARNICAO`, `ACOMPANHAMENTO`, `SALADA`, `BEBIDA`, `SOBREMESA`), `valor_energetico_kcal`, `categoria_proteica`, `metodo_cocao` e `ativo`.
+   - O `ComponenteIngredienteFormSet` permite vincular N insumos do estoque (`Insumo`) com `quantidade_liquida_porcao` e `fator_correcao` (FC = Peso Bruto / Peso Líquido).
+4. **Otimizador Inteligente (MILP) (`/cardapios/otimizador-ia/`):**
+   - Utiliza programação linear inteira mista (**PuLP**) para montar cardápios de 7 ou 30 dias automaticamente.
+   - Respeita restrições nutricionais (faixa calórica), variedade (evita repetir a mesma proteína em dias consecutivos) e custo estimado.
+5. **Artes para Instagram (`/cardapios/instagram/`):**
+   - Renderiza imagens estilizadas com **Pillow** contendo os pratos do dia (Almoço/Jantar) prontas para publicação.
+
+---
+
+### 10.4. Módulo de Estoque & Almoxarifado — Fluxo Completo Passo a Passo
+1. **Hierarquia de Armazenamento (`AlmoxarifadoLocal` -> `LoteInsumo` -> `MovimentacaoEstoque`):**
+   - Locais físicos cadastrados (ex.: Despensa Seca Central, Câmara Frigorífica de Congelados, Câmara de Resfriados e Laticínios, Área Climatizada de Hortifrúti, DML).
+   - Cada `LoteInsumo` pertence a um `Insumo`, um `AlmoxarifadoLocal` e um `Fornecedor`, possuindo `numero_lote`, `data_validade`, `quantidade_inicial`, `quantidade_atual`, `custo_unitario_aquisicao` e `status` (`ATIVO`, `QUARENTENA`, `VENCIDO`, `ESGOTADO`, `REJEITADO`).
+2. **Motor FEFO (`StockEngineService.debitar_insumo_fefo`):**
+   - Ao dar baixa de um insumo para produção ou perda, o motor ordena os lotes `ATIVO` com `quantidade_atual > 0` por `data_validade ASC` (o que vence primeiro sai primeiro).
+   - Consome sequencialmente os lotes até atingir a quantidade solicitada, atualizando `LoteInsumo.quantidade_atual`, `Insumo.estoque_atual` e gravando uma `MovimentacaoEstoque` para cada lote tocado.
+3. **Saneamento Sanitário (`obter_resumo_kpis_almoxarifado`):**
+   - Separa `capital_util_reais` (lotes `ATIVO` com `data_validade >= hoje`) de `capital_vencido_reais` (lotes expirados).
+   - Calcula `total_insumos_abaixo_minimo_util` e `total_insumos_sem_saldo_util` usando apenas saldo não vencido.
+4. **Entrada de Nota Fiscal (`/estoque/entradas/nova/`):**
+   - Registra múltiplos itens de uma NF-e em uma única transação atômica, criando os respectivos `LoteInsumo`, atualizando o `estoque_atual` e o custo médio ponderado (PMP) do `Insumo`.
+5. **Requisições da Cozinha (`/estoque/requisicoes/`):**
+   - A nutricionista ou almoxarife gera uma `RequisicaoProducao` a partir de um `CardapioRefeicao` e da projeção de comensais.
+   - O sistema explode as fichas técnicas (`ComponenteIngrediente`) multiplicando pelo número de comensais e pelo fator de correção.
+   - Na tela de detalhe, exibe o diagnóstico de cobertura por insumo e permite:
+     - **Dispensar (FEFO)**;
+     - **Imprimir Romaneio A4** (`/estoque/requisicoes/<pk>/romaneio/`);
+     - **Cancelar Requisição** (liberando o cardápio para nova geração).
+6. **Inventário Físico (`/estoque/inventario/`):**
+   - Impede abertura de dois inventários simultâneos no mesmo local.
+   - Carrega os lotes ativos do local para contagem física, calcula divergências (sobra ou quebra) e permite **Aprovar** (gerando ajustes no Livro-Razão) ou **Cancelar**.
+7. **Transferência, Quarentena e Livro-Razão CSV:**
+   - `LoteTransferirView`: move saldo parcial ou total de um lote entre locais físicos mantendo rastreabilidade.
+   - `LoteQuarentenaView`: alterna o lote entre `ATIVO` e `QUARENTENA`.
+   - `MovimentacoesGlobalListView`: exibe o Livro-Razão paginado com filtros por tipo/texto e exportação CSV protegida contra Formula Injection.
+
+---
+
+### 10.5. Módulo de Inteligência Artificial & Previsão de Demanda
+1. **Data Mart Analítico (`MetricaConsumoRefeicao` & `CalendarioAcademico`):**
+   - Consolida por `(data_refeicao, tipo_refeicao)` o total de pagantes, bolsistas, check-ins e `desperdicio_total_kg`.
+   - Cruza com o `CalendarioAcademico` (dia letivo, feriado, recesso, emenda, semana de provas) para capturar sazonalidade universitária.
+2. **Modelo LightGBM (`DemandForecastingService`):**
+   - Gera previsões **P50** (mediana esperada) e **P85** (margem de segurança para compras e produção).
+   - Antes de carregar o modelo em memória, valida a integridade criptográfica **SHA-256** dos arquivos em `core/ai_models/`.
+3. **Painel de Saúde da IA (`/administracao/ia-saude/`):**
+   - Exibe versão do modelo, total de amostras de treino e registros no Data Mart.
+   - Permite à equipe de nutrição/cozinha atualizar o **desperdício real em kg** dos últimos 14 turnos e solicitar retreinamento com proteção por lock no cache.
+
+---
+
+## 11. SUGESTÃO DE ESTRUTURA DE SLIDES PARA APRESENTAÇÃO
+
+- **Slide 1 — Capa:** Bandex: Plataforma Integrada de Gestão para Restaurantes Universitários.
+- **Slide 2 — O Problema:** Filas na catraca, controle manual de créditos, desperdício de alimentos, lotes vencidos no estoque e falta de previsibilidade.
+- **Slide 3 — A Solução (Visão Geral):** 6 módulos integrados em uma única aplicação web responsiva com tema claro/escuro e controle de acesso por perfil.
+- **Slide 4 — Portaria & Catraca:** Validação em tempo real (QR/Matrícula), debounce de 3s, regras de elegibilidade, troca de refeição e estorno imutável.
+- **Slide 5 — Central de Créditos:** Busca progressiva, recarga instantânea, recibo térmico, fechamento de caixa e importação em lote (CSV/XLSX).
+- **Slide 6 — Cardápios & Nutrição:** Grade semanal, clonagem de semanas, fichas técnicas com fator de correção, artes Instagram e otimizador MILP.
+- **Slide 7 — Estoque Sanitário (FEFO):** Controle por lote e validade, separação de capital útil vs. vencido, requisições da cozinha, romaneio A4 e Livro-Razão CSV.
+- **Slide 8 — Compras & Inteligência Artificial:** Previsão de demanda com LightGBM (P50/P85), calendário acadêmico, painel de saúde da IA e cálculo automático de compras.
+- **Slide 9 — Governança, Auditoria & Segurança:** Modelos imutáveis (`ImmutableLedgerModel`), `AuditEvent`, rate limiting no login, 180 testes automatizados e CI/CD no GitHub Actions.
+- **Slide 10 — Próximos Passos & Resultados:** Operação pronta para produção (Docker / PostgreSQL / Render) com rastreabilidade ponta a ponta.
