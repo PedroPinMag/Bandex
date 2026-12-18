@@ -73,6 +73,14 @@
                         class="w-full h-10 px-3.5 bg-white dark:bg-slate-950 border-2 border-zinc-300 dark:border-slate-700 rounded-xl text-zinc-950 dark:text-white font-mono font-bold text-sm placeholder-zinc-400 dark:placeholder-slate-500 focus:outline-none focus:border-zinc-900 dark:focus:border-emerald-500"
                     >
                 </div>
+                <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                    <button type="button" @click="recarga.valor = '5.00'" class="py-1 px-2 rounded-lg bg-zinc-100 dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-[11px] font-bold text-zinc-700 dark:text-slate-300">R$ 5</button>
+                    <button type="button" @click="recarga.valor = '10.00'" class="py-1 px-2 rounded-lg bg-zinc-100 dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-[11px] font-bold text-zinc-700 dark:text-slate-300">R$ 10</button>
+                    <button type="button" @click="recarga.valor = '20.00'" class="py-1 px-2 rounded-lg bg-zinc-100 dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-[11px] font-bold text-zinc-700 dark:text-slate-300">R$ 20</button>
+                    <button type="button" @click="recarga.valor = '50.00'" class="py-1 px-2 rounded-lg bg-zinc-100 dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-[11px] font-bold text-zinc-700 dark:text-slate-300">R$ 50</button>
+                    <button type="button" @click="recarga.valor = '7.25'" class="py-1 px-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">5x Alm.</button>
+                    <button type="button" @click="recarga.valor = '14.50'" class="py-1 px-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">10x Alm.</button>
+                </div>
                 <div class="grid grid-cols-2 gap-2">
                     <input
                         type="number"
@@ -101,8 +109,14 @@
                 </button>
             </form>
 
-            <div x-show="mensagemSucesso" class="mt-2.5 p-2.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-400 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 rounded-xl text-xs font-bold" x-text="mensagemSucesso"></div>
+            <div x-show="mensagemSucesso" class="mt-2.5 p-2.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-400 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 rounded-xl text-xs font-bold flex items-center justify-between gap-2">
+                <span x-text="mensagemSucesso"></span>
+                <button type="button" x-show="ultimoRecibo" @click="imprimirRecibo()" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black shrink-0">🖨️ Comprovante</button>
+            </div>
             <div x-show="mensagemErro" class="mt-2.5 p-2.5 bg-red-50 dark:bg-red-950/50 border border-red-400 dark:border-red-800 text-red-900 dark:text-red-200 rounded-xl text-xs font-bold" x-text="mensagemErro"></div>
+            <div class="mt-2 flex items-center justify-between text-[11px]">
+                <a href="{% url 'core:central_fechamento' %}" class="font-bold text-zinc-600 dark:text-slate-400 hover:underline">📊 Fechamento de Caixa &rarr;</a>
+            </div>
         </div>
     </div>
 
@@ -293,6 +307,9 @@
                                 <a href="{% url 'core:cartao_qr' pk=est.pk %}" class="h-9 px-3 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 border border-zinc-200 dark:border-slate-700 text-zinc-800 dark:text-slate-200 text-xs font-bold rounded-xl transition-colors inline-flex items-center justify-center whitespace-nowrap">
                                     Cartão QR
                                 </a>
+                                <button type="button" @click="abrirExtrato({{ est.pk }})" class="h-9 px-3 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-xs font-bold rounded-xl transition-colors inline-flex items-center justify-center whitespace-nowrap">
+                                    Extrato
+                                </button>
                                 <a href="{% url 'core:estudante_update' pk=est.pk %}" class="h-9 px-3 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition-colors inline-flex items-center justify-center whitespace-nowrap">
                                     Editar
                                 </a>
@@ -384,6 +401,61 @@
         </div>
         <div x-show="!buscaAtiva">
             {% include "partials/_pagination.html" %}
+        </div>
+    </div>
+
+    <!-- Modal de Extrato Financeiro -->
+    <div x-show="modalExtrato.aberto" x-cloak @keydown.escape.window="modalExtrato.aberto = false" role="dialog" aria-modal="true" aria-labelledby="extrato-modal-title" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-sm">
+        <div @click.outside="modalExtrato.aberto = false" class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-3xl max-w-3xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-zinc-200 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                    <h2 id="extrato-modal-title" class="text-lg font-black text-zinc-950 dark:text-white" x-text="modalExtrato.estudante ? `Extrato: ${modalExtrato.estudante.nome_completo}` : 'Extrato Financeiro'"></h2>
+                    <p class="text-xs font-mono text-zinc-500 dark:text-slate-400" x-text="modalExtrato.estudante ? `Matrícula ${modalExtrato.estudante.matricula} · Saldo R$ ${modalExtrato.estudante.saldo}` : ''"></p>
+                </div>
+                <button type="button" @click="modalExtrato.aberto = false" aria-label="Fechar extrato" class="p-2 rounded-xl hover:bg-zinc-100 dark:hover:bg-slate-800 text-zinc-500">✕</button>
+            </div>
+            <div class="p-6 overflow-y-auto space-y-4">
+                <div class="grid grid-cols-3 gap-3 text-xs">
+                    <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
+                        <span class="block text-zinc-500 dark:text-slate-400">Recarregado</span>
+                        <strong class="text-sm font-black text-emerald-700 dark:text-emerald-400">R$ <span x-text="modalExtrato.totais.total_recarregado"></span></strong>
+                    </div>
+                    <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800">
+                        <span class="block text-zinc-500 dark:text-slate-400">Debitado</span>
+                        <strong class="text-sm font-black text-rose-700 dark:text-rose-400">R$ <span x-text="modalExtrato.totais.total_debitado"></span></strong>
+                    </div>
+                    <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                        <span class="block text-zinc-500 dark:text-slate-400">Estornos/Ajustes</span>
+                        <strong class="text-sm font-black text-amber-700 dark:text-amber-400">R$ <span x-text="modalExtrato.totais.total_estornado"></span></strong>
+                    </div>
+                </div>
+                <table class="w-full text-left text-xs">
+                    <thead class="border-b border-zinc-200 dark:border-slate-800 text-zinc-500 dark:text-slate-400 font-black uppercase">
+                        <tr>
+                            <th class="py-2">Data</th>
+                            <th class="py-2">Tipo</th>
+                            <th class="py-2 text-right">Valor</th>
+                            <th class="py-2 text-right">Saldo Pós</th>
+                            <th class="py-2">Doc / Motivo</th>
+                            <th class="py-2 text-right">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-100 dark:divide-slate-800">
+                        <template x-for="t in modalExtrato.transacoes" :key="t.id">
+                            <tr>
+                                <td class="py-2 font-mono text-zinc-500 dark:text-slate-400" x-text="t.criado_em"></td>
+                                <td class="py-2 font-bold text-zinc-900 dark:text-white" x-text="t.tipo_display"></td>
+                                <td class="py-2 text-right font-mono font-bold" :class="t.direcao === 'CREDITO' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'" x-text="(t.direcao === 'CREDITO' ? '+' : '-') + ' R$ ' + t.valor"></td>
+                                <td class="py-2 text-right font-mono text-zinc-700 dark:text-slate-300" x-text="'R$ ' + t.saldo_posterior"></td>
+                                <td class="py-2 text-zinc-600 dark:text-slate-400" x-text="t.motivo || t.codigo_documento || '-'"></td>
+                                <td class="py-2 text-right">
+                                    <button type="button" x-show="t.pode_estornar" @click="estornarTransacao(t.id)" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-bold text-[10px]">Estornar</button>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
@@ -520,28 +592,58 @@ function centralCreditos() {
         preencherRecarga(matricula) {
             this.recarga.matricula = matricula;
         },
+        ultimoRecibo: null,
+        modalExtrato: { aberto: false, estudante: null, totais: {}, transacoes: [] },
+        async abrirExtrato(estudanteId) {
+            try {
+                const data = await BandexUtils.requestJson(`/api/v1/central/estudante/${encodeURIComponent(estudanteId)}/extrato/`);
+                this.modalExtrato = { aberto: true, estudante: data.estudante, totais: data.totais, transacoes: data.transacoes };
+            } catch (e) {
+                BandexUI.toast(e.message || 'Erro ao carregar extrato.', 'error');
+            }
+        },
+        async estornarTransacao(transacaoId) {
+            const ok = await BandexUI.confirm({
+                title: 'Confirmar Estorno Financeiro?',
+                message: 'Será gerado um lançamento compensatório imutável (AJUSTE_ESTORNO) revertendo o valor desta transação.',
+                confirmLabel: 'Estornar',
+                variant: 'danger',
+            });
+            if (!ok) return;
+            try {
+                const res = await BandexUtils.requestJson('/api/v1/central/estorno/', {
+                    method: 'POST',
+                    payload: { transacao_id: transacaoId, motivo: 'Estorno administrativo via Central de Créditos' },
+                });
+                BandexUI.toast(res.mensagem, 'success');
+                if (this.modalExtrato.estudante) {
+                    await this.abrirExtrato(this.modalExtrato.estudante.id);
+                }
+            } catch (e) {
+                BandexUI.toast(e.message || 'Erro ao estornar transação.', 'error');
+            }
+        },
+        imprimirRecibo() {
+            window.print();
+        },
         async submeterRecarga() {
             this.carregando = true;
             this.mensagemSucesso = '';
             this.mensagemErro = '';
 
             try {
-                const resp = await fetch('/api/v1/central/recarga/', {
+                const data = await BandexUtils.requestJson('/api/v1/central/recarga/', {
                     method: 'POST',
-                    headers: window.BandexUtils ? window.BandexUtils.jsonHeaders() : { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(this.recarga),
+                    payload: this.recarga,
                 });
-                const data = await resp.json();
-                if (resp.ok) {
-                    this.mensagemSucesso = `${data.mensagem} Saldo: R$ ${data.saldo_atual}`;
-                    this.recarga.valor = '';
-                    this.recarga.codigo_documento = '';
-                    setTimeout(() => window.location.reload(), 1500);
-                } else {
-                    this.mensagemErro = data.error || 'Erro ao efetuar recarga.';
-                }
+                this.mensagemSucesso = `${data.mensagem} Saldo: R$ ${data.saldo_atual}`;
+                this.ultimoRecibo = data;
+                this.resultadosBusca = this.resultadosBusca.map((e) => e.matricula === data.matricula ? { ...e, saldo: data.saldo_atual } : e);
+                this.recarga.valor = '';
+                this.recarga.codigo_documento = '';
+                BandexUI.toast('Recarga confirmada com sucesso!', 'success');
             } catch (e) {
-                this.mensagemErro = 'Falha de conexão ao tentar efetuar a recarga.';
+                this.mensagemErro = e.message || 'Erro ao efetuar recarga.';
             } finally {
                 this.carregando = false;
             }

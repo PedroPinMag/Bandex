@@ -17,6 +17,10 @@ from .central_views import (
     AdicionarSaldoAPIView,
     ConsultarEstudanteAPIView,
     BuscarEstudantesAPIView,
+    ExtratoEstudanteAPIView,
+    EstornarTransacaoAPIView,
+    FechamentoCaixaView,
+    FechamentoCaixaCSVView,
 )
 from .admin_views import (
     AdminDashboardLiveView,
@@ -84,6 +88,10 @@ __all__ = [
     "AdicionarSaldoAPIView",
     "ConsultarEstudanteAPIView",
     "BuscarEstudantesAPIView",
+    "ExtratoEstudanteAPIView",
+    "EstornarTransacaoAPIView",
+    "FechamentoCaixaView",
+    "FechamentoCaixaCSVView",
     "AdminDashboardLiveView",
     "AlterarStatusTurnoAPIView",
     "LiveMetricsAPIView",

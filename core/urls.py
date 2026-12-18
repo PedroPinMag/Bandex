@@ -31,6 +31,10 @@ urlpatterns = [
     path("api/v1/central/recarga/", views.AdicionarSaldoAPIView.as_view(), name="api_recarga_saldo"),
     path("api/v1/central/busca/", views.BuscarEstudantesAPIView.as_view(), name="api_buscar_estudantes"),
     path("api/v1/central/consulta/<str:matricula>/", views.ConsultarEstudanteAPIView.as_view(), name="api_consultar_estudante"),
+    path("api/v1/central/estudante/<int:pk>/extrato/", views.ExtratoEstudanteAPIView.as_view(), name="api_extrato_estudante"),
+    path("api/v1/central/estorno/", views.EstornarTransacaoAPIView.as_view(), name="api_estornar_transacao"),
+    path("central/fechamento/", views.FechamentoCaixaView.as_view(), name="central_fechamento"),
+    path("central/fechamento/exportar-csv/", views.FechamentoCaixaCSVView.as_view(), name="central_fechamento_csv"),
 
     # Módulo de Cardápios & Nutrição (Hub Dedicado - Fase 2)
     path("cardapios/", views.CardapioListCreateView.as_view(), name="cardapios_hub"),

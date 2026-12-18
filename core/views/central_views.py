@@ -1,19 +1,23 @@
+import csv
+import io
 import json
 import logging
+from datetime import datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db.models import Case, IntegerField, Q, Value, When
-from django.http import JsonResponse
-from django.shortcuts import redirect
+from django.db.models import Case, Count, IntegerField, Q, Sum, Value, When
+from django.http import HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views import View
 from django.views.generic import ListView, CreateView, UpdateView, DetailView
 
+from core.constants import TipoTransacao
 from core.forms import EstudanteForm
 from core.models import Estudante, TransacaoFinanceira
-from core.permissions import PermissaoCentralMixin
+from core.permissions import PermissaoAdminMixin, PermissaoCentralMixin, funcionario_pode_admin
 from core.services.credit_service import CreditService
 
 logger = logging.getLogger(__name__)
@@ -211,3 +215,155 @@ class BuscarEstudantesAPIView(PermissaoCentralMixin, View):
             "unico": total == 1,
             "estudantes": estudantes,
         })
+
+
+class ExtratoEstudanteAPIView(PermissaoCentralMixin, View):
+    def get(self, request, pk, *args, **kwargs):
+        estudante = get_object_or_404(Estudante, pk=pk)
+        qs = TransacaoFinanceira.objects.filter(estudante=estudante).select_related("operador").prefetch_related("estornos")
+        agg = qs.aggregate(
+            total_recarregado=Sum("valor", filter=Q(tipo=TipoTransacao.RECARGA)),
+            total_debitado=Sum("valor", filter=Q(tipo=TipoTransacao.DEBITO_REFEICAO)),
+            total_estornado=Sum("valor", filter=Q(tipo=TipoTransacao.AJUSTE_ESTORNO)),
+        )
+        pode_estornar = funcionario_pode_admin(request.user)
+        transacoes = []
+        for t in qs.order_by("-criado_em")[:30]:
+            transacoes.append({
+                "id": t.pk,
+                "tipo": t.tipo,
+                "tipo_display": t.get_tipo_display(),
+                "valor": f"{t.valor:.2f}",
+                "saldo_anterior": f"{t.saldo_anterior:.2f}",
+                "saldo_posterior": f"{t.saldo_posterior:.2f}",
+                "direcao": "CREDITO" if t.saldo_posterior >= t.saldo_anterior else "DEBITO",
+                "codigo_documento": t.codigo_documento,
+                "motivo": t.motivo,
+                "operador": t.operador.username if t.operador else "Sistema",
+                "criado_em": timezone.localtime(t.criado_em).strftime("%d/%m/%Y %H:%M"),
+                "ja_estornado": t.estornos.exists(),
+                "pode_estornar": pode_estornar and t.tipo != TipoTransacao.AJUSTE_ESTORNO and not t.estornos.exists(),
+            })
+
+        return JsonResponse({
+            "estudante": _serializar_estudante(estudante),
+            "totais": {
+                "total_recarregado": f"{(agg['total_recarregado'] or Decimal('0.00')):.2f}",
+                "total_debitado": f"{(agg['total_debitado'] or Decimal('0.00')):.2f}",
+                "total_estornado": f"{(agg['total_estornado'] or Decimal('0.00')):.2f}",
+            },
+            "transacoes": transacoes,
+        })
+
+
+class EstornarTransacaoAPIView(PermissaoAdminMixin, View):
+    def post(self, request, *args, **kwargs):
+        try:
+            data = json.loads(request.body.decode("utf-8")) if request.body else {}
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse({"error": "Payload JSON inválido."}, status=400)
+
+        transacao_id = data.get("transacao_id")
+        motivo = str(data.get("motivo", "")).strip()
+        if not transacao_id:
+            return JsonResponse({"error": "ID da transação é obrigatório."}, status=400)
+
+        try:
+            estudante, estorno = CreditService.estornar_transacao(
+                transacao_id=int(transacao_id),
+                operador=request.user,
+                motivo=motivo,
+            )
+            return JsonResponse({
+                "sucesso": True,
+                "mensagem": f"Estorno de R$ {estorno.valor:.2f} registrado com sucesso!",
+                "saldo_atual": f"{estudante.saldo:.2f}",
+                "estorno_id": estorno.pk,
+            })
+        except ValidationError as e:
+            return JsonResponse({"error": str(e.message if hasattr(e, "message") else e)}, status=400)
+        except (ValueError, TypeError):
+            return JsonResponse({"error": "Parâmetros inválidos para estorno."}, status=400)
+        except Exception:
+            logger.exception("Erro interno ao estornar transação financeira.")
+            return JsonResponse({"error": "Erro interno ao processar estorno."}, status=500)
+
+
+def _obter_dados_fechamento(data_str: str):
+    hoje = timezone.localtime(timezone.now()).date()
+    try:
+        data_alvo = datetime.strptime(data_str.strip(), "%Y-%m-%d").date() if data_str else hoje
+    except ValueError:
+        data_alvo = hoje
+
+    tz_atual = timezone.get_current_timezone()
+    inicio_dia = timezone.make_aware(datetime.combine(data_alvo, time.min), tz_atual)
+    fim_dia = inicio_dia + timedelta(days=1)
+
+    qs = (
+        TransacaoFinanceira.objects.filter(
+            criado_em__gte=inicio_dia,
+            criado_em__lt=fim_dia,
+            tipo__in=[TipoTransacao.RECARGA, TipoTransacao.AJUSTE_ESTORNO],
+        )
+        .select_related("estudante", "operador")
+        .order_by("-criado_em")
+    )
+    por_operador = list(
+        qs.values("operador__username")
+        .annotate(
+            qtd_recargas=Count("id", filter=Q(tipo=TipoTransacao.RECARGA)),
+            total_recargas=Sum("valor", filter=Q(tipo=TipoTransacao.RECARGA)),
+            qtd_estornos=Count("id", filter=Q(tipo=TipoTransacao.AJUSTE_ESTORNO)),
+            total_estornos=Sum("valor", filter=Q(tipo=TipoTransacao.AJUSTE_ESTORNO)),
+        )
+        .order_by("operador__username")
+    )
+    return data_alvo, qs, por_operador
+
+
+class FechamentoCaixaView(PermissaoCentralMixin, View):
+    def get(self, request, *args, **kwargs):
+        data_alvo, qs, por_operador = _obter_dados_fechamento(request.GET.get("data", ""))
+        total_recargas = sum((r["total_recargas"] or Decimal("0.00") for r in por_operador), Decimal("0.00"))
+        total_estornos = sum((r["total_estornos"] or Decimal("0.00") for r in por_operador), Decimal("0.00"))
+        return render(request, "central/fechamento_caixa.html", {
+            "data_alvo": data_alvo,
+            "data_str": data_alvo.isoformat(),
+            "por_operador": por_operador,
+            "transacoes": qs[:100],
+            "total_recargas": total_recargas,
+            "total_estornos": total_estornos,
+        })
+
+
+class FechamentoCaixaCSVView(PermissaoCentralMixin, View):
+    def get(self, request, *args, **kwargs):
+        data_alvo, qs, _ = _obter_dados_fechamento(request.GET.get("data", ""))
+
+        def _safe_csv(val) -> str:
+            text = "" if val is None else str(val)
+            stripped = text.lstrip(" \t\r\n")
+            if (stripped and stripped[0] in ("=", "+", "-", "@", "|")) or (text and text[0] in ("\t", "\r", "\n")):
+                return f"'{text}"
+            return text
+
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(["ID", "DATA_HORA", "OPERADOR", "TIPO", "MATRICULA", "ESTUDANTE", "VALOR_RS", "DOCUMENTO", "MOTIVO"])
+        for t in qs:
+            writer.writerow([
+                t.pk,
+                timezone.localtime(t.criado_em).strftime("%Y-%m-%d %H:%M:%S"),
+                _safe_csv(t.operador.username if t.operador else "Sistema"),
+                _safe_csv(t.tipo),
+                f"'{t.estudante.matricula}'",
+                _safe_csv(t.estudante.nome_completo),
+                f"{t.valor:.2f}",
+                _safe_csv(t.codigo_documento),
+                _safe_csv(t.motivo),
+            ])
+
+        resp = HttpResponse(buffer.getvalue(), content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = f'attachment; filename="fechamento_caixa_{data_alvo.isoformat()}.csv"'
+        return resp

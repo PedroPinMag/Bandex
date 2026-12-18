@@ -183,3 +183,132 @@ class CreditService:
             )
 
         return estudante, transacao
+
+    @classmethod
+    @transaction.atomic
+    def estornar_transacao(
+        cls,
+        transacao_id: int,
+        operador,
+        motivo: str,
+    ) -> Tuple[Estudante, TransacaoFinanceira]:
+        """
+        Estorna uma transação financeira (RECARGA ou DEBITO_REFEICAO) de forma 100% append-only,
+        gerando um novo lançamento AJUSTE_ESTORNO com valor > 0 e saldo_anterior/saldo_posterior auditados.
+        """
+        motivo_limpo = (motivo or "").strip()
+        if len(motivo_limpo) < 5:
+            raise ValidationError("Informe um motivo detalhado (mínimo 5 caracteres) para o estorno.")
+        if operador is None:
+            raise ValidationError("Operador obrigatório para realizar estorno financeiro.")
+
+        orig = TransacaoFinanceira.objects.select_for_update().filter(pk=transacao_id).first()
+        if not orig:
+            raise ValidationError("Transação financeira não encontrada.")
+        if orig.tipo == TipoTransacao.AJUSTE_ESTORNO:
+            raise ValidationError("Não é permitido estornar um lançamento de estorno.")
+        if orig.estornos.exists():
+            raise ValidationError("Esta transação já foi estornada anteriormente.")
+
+        estudante = Estudante.objects.select_for_update().get(pk=orig.estudante_id)
+        saldo_anterior = estudante.saldo
+        era_credito = orig.tipo == TipoTransacao.RECARGA or orig.saldo_posterior > orig.saldo_anterior
+
+        if era_credito:
+            if saldo_anterior < orig.valor:
+                raise ValidationError(
+                    f"Saldo atual do estudante (R$ {saldo_anterior:.2f}) é insuficiente para estornar esta recarga (R$ {orig.valor:.2f})."
+                )
+            saldo_posterior = saldo_anterior - orig.valor
+            Estudante.objects.filter(pk=estudante.pk).update(
+                saldo=F("saldo") - orig.valor,
+                atualizado_em=timezone.now(),
+            )
+        else:
+            saldo_posterior = saldo_anterior + orig.valor
+            if saldo_posterior > MAX_SALDO_ESTUDANTE:
+                raise ValidationError(
+                    f"Este estorno ultrapassaria o teto máximo permitido de saldo (R$ {MAX_SALDO_ESTUDANTE:.2f})."
+                )
+            Estudante.objects.filter(pk=estudante.pk).update(
+                saldo=F("saldo") + orig.valor,
+                atualizado_em=timezone.now(),
+            )
+
+        estudante.refresh_from_db(fields=["saldo", "atualizado_em"])
+        transacao_estorno = TransacaoFinanceira.objects.create(
+            estudante=estudante,
+            tipo=TipoTransacao.AJUSTE_ESTORNO,
+            valor=orig.valor,
+            saldo_anterior=saldo_anterior,
+            saldo_posterior=saldo_posterior,
+            codigo_documento=f"EST-{orig.pk}",
+            transacao_origem=orig,
+            motivo=motivo_limpo[:255],
+            operador=operador,
+        )
+        return estudante, transacao_estorno
+
+    @classmethod
+    @transaction.atomic
+    def ajustar_saldo(
+        cls,
+        matricula: str,
+        valor: Decimal,
+        operacao: str,
+        codigo_documento: str,
+        motivo: str,
+        operador,
+    ) -> Tuple[Estudante, TransacaoFinanceira]:
+        """
+        Realiza ajuste manual auditado (CREDITO ou DEBITO) usando TipoTransacao.AJUSTE_ESTORNO.
+        """
+        if operacao not in ("CREDITO", "DEBITO"):
+            raise ValidationError("Operação de ajuste inválida. Use CREDITO ou DEBITO.")
+        motivo_limpo = (motivo or "").strip()
+        if len(motivo_limpo) < 5:
+            raise ValidationError("Informe um motivo detalhado (mínimo 5 caracteres) para o ajuste.")
+
+        try:
+            valor_decimal = Decimal(str(valor)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        except (InvalidOperation, ValueError):
+            raise ValidationError("Valor do ajuste inválido.")
+
+        if not valor_decimal.is_finite() or valor_decimal <= Decimal("0.00"):
+            raise ValidationError("O valor do ajuste deve ser positivo.")
+
+        estudante = Estudante.objects.select_for_update().filter(matricula=matricula).first()
+        if not estudante:
+            raise ValidationError(f"Estudante com matrícula '{matricula}' não encontrado.")
+
+        saldo_anterior = estudante.saldo
+        if operacao == "DEBITO":
+            if saldo_anterior < valor_decimal:
+                raise ValidationError("Saldo insuficiente para realizar o ajuste de débito.")
+            saldo_posterior = saldo_anterior - valor_decimal
+            Estudante.objects.filter(pk=estudante.pk).update(
+                saldo=F("saldo") - valor_decimal,
+                atualizado_em=timezone.now(),
+            )
+        else:
+            saldo_posterior = saldo_anterior + valor_decimal
+            if saldo_posterior > MAX_SALDO_ESTUDANTE:
+                raise ValidationError("O ajuste ultrapassaria o teto máximo de saldo permitido.")
+            Estudante.objects.filter(pk=estudante.pk).update(
+                saldo=F("saldo") + valor_decimal,
+                atualizado_em=timezone.now(),
+            )
+
+        estudante.refresh_from_db(fields=["saldo", "atualizado_em"])
+        doc_limpo = re.sub(r"\s+", " ", (codigo_documento or "AJUSTE-ADMIN").strip()).upper()
+        transacao = TransacaoFinanceira.objects.create(
+            estudante=estudante,
+            tipo=TipoTransacao.AJUSTE_ESTORNO,
+            valor=valor_decimal,
+            saldo_anterior=saldo_anterior,
+            saldo_posterior=saldo_posterior,
+            codigo_documento=doc_limpo[:120],
+            motivo=motivo_limpo[:255],
+            operador=operador,
+        )
+        return estudante, transacao

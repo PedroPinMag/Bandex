@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Fechamento de Caixa - Bandex{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight">Fechamento de Caixa Diário</h1>
+            <p class="text-sm text-zinc-600 dark:text-slate-400 mt-1">Conferência de recargas e estornos por operador.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{% url 'core:central_hub' %}" class="px-4 py-2 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-800 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors">
+                &larr; Voltar à Central
+            </a>
+            <a href="{% url 'core:central_fechamento_csv' %}?data={{ data_str }}" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors shadow-sm">
+                <span aria-hidden="true">📥</span> Exportar CSV
+            </a>
+        </div>
+    </div>
+
+    <form method="GET" class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-end gap-3 shadow-sm">
+        <div>
+            <label for="id_data_fechamento" class="block text-xs font-bold uppercase text-zinc-500 dark:text-slate-400 mb-1">Data de Referência</label>
+            <input id="id_data_fechamento" type="date" name="data" value="{{ data_str }}" class="px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 text-sm font-semibold text-zinc-900 dark:text-white">
+        </div>
+        <button type="submit" class="px-5 py-2.5 bg-zinc-900 dark:bg-emerald-600 text-white font-bold rounded-xl text-xs">Filtrar</button>
+    </form>
+
+    <!-- Resumo por Operador -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <span class="text-xs font-bold uppercase text-zinc-500 dark:text-slate-400">Total Recarregado ({{ data_alvo|date:"d/m/Y" }})</span>
+            <p class="text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1">R$ {{ total_recargas|floatformat:2 }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <span class="text-xs font-bold uppercase text-zinc-500 dark:text-slate-400">Total Estornos / Ajustes</span>
+            <p class="text-3xl font-black text-rose-600 dark:text-rose-400 mt-1">R$ {{ total_estornos|floatformat:2 }}</p>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-3xl overflow-hidden shadow-sm">
+        <div class="px-6 py-4 border-b border-zinc-200 dark:border-slate-800 bg-zinc-50 dark:bg-slate-950/50">
+            <h2 class="text-sm font-black text-zinc-900 dark:text-white uppercase tracking-wider">Resumo por Operador</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-zinc-50 dark:bg-slate-800/50 text-zinc-500 dark:text-slate-400 font-black uppercase border-b border-zinc-200 dark:border-slate-800">
+                    <tr>
+                        <th class="py-3 px-4">Operador</th>
+                        <th class="py-3 px-4 text-right">Qtd Recargas</th>
+                        <th class="py-3 px-4 text-right">Total Recargas (R$)</th>
+                        <th class="py-3 px-4 text-right">Qtd Estornos</th>
+                        <th class="py-3 px-4 text-right">Total Estornos (R$)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-100 dark:divide-slate-800">
+                    {% for op in por_operador %}
+                    <tr>
+                        <td class="py-3 px-4 font-bold text-zinc-900 dark:text-white">{{ op.operador__username|default:"Sistema" }}</td>
+                        <td class="py-3 px-4 text-right font-mono">{{ op.qtd_recargas }}</td>
+                        <td class="py-3 px-4 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">R$ {{ op.total_recargas|default:"0.00"|floatformat:2 }}</td>
+                        <td class="py-3 px-4 text-right font-mono">{{ op.qtd_estornos }}</td>
+                        <td class="py-3 px-4 text-right font-mono font-bold text-rose-700 dark:text-rose-400">R$ {{ op.total_estornos|default:"0.00"|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="py-10 text-center text-zinc-500 dark:text-slate-400">Nenhuma movimentação financeira registrada nesta data.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

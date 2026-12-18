@@ -999,6 +999,14 @@ class TransacaoFinanceira(ImmutableLedgerModel):
         blank=True,
         related_name="transacao_financeira",
     )
+    transacao_origem = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="estornos",
+    )
+    motivo = models.CharField(max_length=255, blank=True, default="")
     criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
