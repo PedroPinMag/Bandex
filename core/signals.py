@@ -1,8 +1,10 @@
-from django.db.models.signals import pre_save, post_save
+from datetime import timedelta
+from django.core.cache import cache
+from django.db.models.signals import pre_save, post_save, post_delete
 from django.dispatch import receiver
 from django.utils import timezone
 
-from core.models import ConfiguracaoOperacional
+from core.models import CardapioRefeicao, ConfiguracaoOperacional
 from core.constants import TipoRefeicao
 from core.services.consumo_analytics_service import ConsumoAnalyticsService
 
@@ -53,3 +55,11 @@ def consolidar_turnos_ao_fechar_operacao(sender, instance, **kwargs):
 
     for turno in turnos_fechados_agora:
         ConsumoAnalyticsService.consolidar_turno(hoje, turno)
+
+
+@receiver(post_save, sender=CardapioRefeicao)
+@receiver(post_delete, sender=CardapioRefeicao)
+def invalidar_cache_cardapio_publico(sender, instance, **kwargs):
+    if instance and instance.data_refeicao:
+        segunda = instance.data_refeicao - timedelta(days=instance.data_refeicao.weekday())
+        cache.delete(f"bandex:publico:cardapio:{segunda.isoformat()}")

@@ -71,6 +71,12 @@
                 ENTRAR NO SISTEMA &rarr;
             </button>
         </form>
+
+        <div class="mt-6 pt-5 border-t border-zinc-200 dark:border-slate-800 text-center">
+            <a href="{% url 'core:cardapio_publico' %}" class="inline-flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:underline">
+                <span aria-hidden="true">🍽️</span> Ver Cardápio da Semana (Acesso Público) &rarr;
+            </a>
+        </div>
     </div>
 </div>
 {% endblock %}

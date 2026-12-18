@@ -113,6 +113,9 @@
                     </button>
                 </div>
                 {% else %}
+                <a href="{% url 'core:cardapio_publico' %}" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-zinc-700 dark:text-slate-300 hover:bg-zinc-100 dark:hover:bg-slate-800 transition-colors">
+                    <span aria-hidden="true">🍽️</span> Cardápio da Semana
+                </a>
                 <button type="button" data-theme-toggle aria-label="Alternar tema claro/escuro" aria-pressed="true" class="px-2.5 py-2 rounded-xl text-xs font-bold bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-700 dark:text-slate-200 border border-zinc-200 dark:border-slate-700 transition-colors flex items-center gap-1.5">
                     <span data-theme-icon aria-hidden="true">☀️</span>
                 </button>

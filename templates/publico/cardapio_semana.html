@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+
+{% block title %}Cardápio da Semana - Bandex RU{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-6">
+    <!-- Banner ao vivo do RU -->
+    <div class="rounded-3xl p-6 border shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 {% if status_ru.aberto %}bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800{% elif status_ru.bloqueio_temporario %}bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800{% else %}bg-white dark:bg-slate-900 border-zinc-200 dark:border-slate-800{% endif %}">
+        <div>
+            <div class="flex items-center gap-2.5 mb-1">
+                <span class="w-3 h-3 rounded-full {% if status_ru.aberto %}bg-emerald-500 animate-pulse{% elif status_ru.bloqueio_temporario %}bg-amber-500{% else %}bg-zinc-400{% endif %}"></span>
+                <span class="text-xs font-black uppercase tracking-wider {% if status_ru.aberto %}text-emerald-700 dark:text-emerald-300{% elif status_ru.bloqueio_temporario %}text-amber-700 dark:text-amber-300{% else %}text-zinc-500 dark:text-slate-400{% endif %}">
+                    {% if status_ru.aberto %}
+                        RU Aberto Agora — {{ status_ru.turno_ativo_display }}
+                    {% elif status_ru.bloqueio_temporario %}
+                        Atendimento Temporariamente Pausado
+                    {% else %}
+                        Restaurante Fechado no Momento
+                    {% endif %}
+                </span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight">Cardápio Semanal do RU</h1>
+            <p class="text-xs sm:text-sm text-zinc-600 dark:text-slate-400 mt-1">
+                Tarifas: Café <strong>R$ {{ status_ru.tarifas.CAFE }}</strong> · Almoço <strong>R$ {{ status_ru.tarifas.ALMOCO }}</strong> · Jantar <strong>R$ {{ status_ru.tarifas.JANTAR }}</strong>
+            </p>
+        </div>
+
+        <!-- Seletor de Semana -->
+        <div class="flex flex-wrap items-center gap-2">
+            {% if semana_anterior_iso %}
+            <a href="?semana={{ semana_anterior_iso }}" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 text-xs font-bold text-zinc-700 dark:text-slate-200 hover:bg-zinc-100 dark:hover:bg-slate-700 transition-colors">
+                &larr; Semana Anterior
+            </a>
+            {% endif %}
+            <a href="{% url 'core:cardapio_publico' %}" class="px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-emerald-600 text-white text-xs font-black">
+                {{ periodo_label }}
+            </a>
+            {% if semana_proxima_iso %}
+            <a href="?semana={{ semana_proxima_iso }}" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 text-xs font-bold text-zinc-700 dark:text-slate-200 hover:bg-zinc-100 dark:hover:bg-slate-700 transition-colors">
+                Próxima Semana &rarr;
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if data_ajustada %}
+    <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs font-semibold text-amber-800 dark:text-amber-200">
+        A consulta pública exibe cardápios dentro da janela de ±30 dias a partir de hoje.
+    </div>
+    {% endif %}
+
+    <!-- Grade dos 7 dias -->
+    <div class="space-y-6">
+        {% for dia in dias_semana %}
+        <section class="bg-white dark:bg-slate-900 border {% if dia.data == hoje_iso %}border-emerald-500 ring-2 ring-emerald-500/20{% else %}border-zinc-200 dark:border-slate-800{% endif %} rounded-3xl p-5 sm:p-6 shadow-sm">
+            <div class="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-zinc-100 dark:border-slate-800">
+                <div class="flex items-center gap-2.5">
+                    <h2 class="text-lg font-black text-zinc-950 dark:text-white">{{ dia.dia_semana }}</h2>
+                    <span class="text-xs font-mono font-bold text-zinc-500 dark:text-slate-400">{{ dia.data_formatada }}</span>
+                </div>
+                {% if dia.data == hoje_iso %}
+                <span class="px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-xs font-black uppercase">Hoje</span>
+                {% endif %}
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {% for turno_codigo, refeicao in dia.refeicoes.items %}
+                <div class="rounded-2xl p-4 bg-zinc-50 dark:bg-slate-950/60 border border-zinc-200 dark:border-slate-800 flex flex-col justify-between">
+                    {% if refeicao %}
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-black uppercase tracking-wider text-zinc-700 dark:text-slate-200">
+                                {% if turno_codigo == 'CAFE' %}☕{% elif turno_codigo == 'ALMOCO' %}🍛{% else %}🍲{% endif %}
+                                {{ refeicao.tipo_refeicao_display }}
+                            </span>
+                            <span class="px-2 py-0.5 rounded-lg bg-zinc-200 dark:bg-slate-800 text-[11px] font-mono font-bold text-zinc-800 dark:text-slate-200">
+                                {{ refeicao.calorias_totais|floatformat:0 }} kcal
+                            </span>
+                        </div>
+
+                        <div class="text-xs space-y-1.5 text-zinc-700 dark:text-slate-300">
+                            <p>
+                                <strong class="text-zinc-950 dark:text-white">Principal:</strong>
+                                {{ refeicao.proteina_principal }}{% if refeicao.proteina_secundaria %} ou {{ refeicao.proteina_secundaria }}{% endif %}
+                            </p>
+                            <p class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 font-semibold">
+                                <span aria-hidden="true">🌱</span> Vegano: {{ refeicao.opcao_vegana }}
+                            </p>
+                            <p><strong class="text-zinc-950 dark:text-white">Guarnição:</strong> {{ refeicao.guarnicao }}</p>
+                            {% if refeicao.acompanhamentos %}
+                            <p><strong class="text-zinc-950 dark:text-white">Acompanhamentos:</strong> {{ refeicao.acompanhamentos|join:", " }}</p>
+                            {% endif %}
+                            {% if refeicao.saladas %}
+                            <p><strong class="text-zinc-950 dark:text-white">Saladas:</strong> {{ refeicao.saladas|join:", " }}</p>
+                            {% endif %}
+                            {% if refeicao.bebidas %}
+                            <p><strong class="text-zinc-950 dark:text-white">Bebida:</strong> {{ refeicao.bebidas|join:", " }}</p>
+                            {% endif %}
+                            {% if refeicao.sobremesas %}
+                            <p><strong class="text-zinc-950 dark:text-white">Sobremesa:</strong> {{ refeicao.sobremesas|join:", " }}</p>
+                            {% endif %}
+                        </div>
+
+                        {% if refeicao.ingredientes_detalhe %}
+                        <details class="pt-2 border-t border-zinc-200 dark:border-slate-800 text-[11px] text-zinc-600 dark:text-slate-400">
+                            <summary class="cursor-pointer font-bold hover:text-zinc-900 dark:hover:text-white">Ver ingredientes</summary>
+                            <ul class="mt-2 space-y-1">
+                                {% for item in refeicao.ingredientes_detalhe %}
+                                <li><strong>{{ item.nome }}:</strong> {{ item.ingredientes }}</li>
+                                {% endfor %}
+                            </ul>
+                        </details>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <div class="py-6 text-center text-xs text-zinc-400 dark:text-slate-500 font-medium">
+                        {% if turno_codigo == 'CAFE' %}Café da Manhã{% elif turno_codigo == 'ALMOCO' %}Almoço{% else %}Jantar{% endif %} — Sem cardápio publicado
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

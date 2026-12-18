@@ -9,8 +9,10 @@ urlpatterns = [
     path("login/", auth_views.LoginView.as_view(template_name="auth/login.html"), name="login"),
     path("logout/", auth_views.LogoutView.as_view(next_page="core:login"), name="logout"),
 
-    # Geral / Portal Inicial
+    # Geral / Portal Inicial & Cardápio Público
     path("", views.HomePortalView.as_view(), name="portal"),
+    path("cardapio/", views.CardapioPublicoSemanaView.as_view(), name="cardapio_publico"),
+    path("api/v1/publico/cardapio-semana/", views.CardapioPublicoAPIView.as_view(), name="api_cardapio_publico"),
 
     # Módulo 1 - Ponto de Entrada (Catraca Dual-Screen)
     path("portaria/", views.SelecionarPontoEntradaView.as_view(), name="portaria_seletor"),

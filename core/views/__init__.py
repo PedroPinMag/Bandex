@@ -1,4 +1,5 @@
 from .portal_views import HomePortalView
+from .public_views import CardapioPublicoSemanaView, CardapioPublicoAPIView
 from .gate_views import (
     SelecionarPontoEntradaView,
     OperadorCatracaView,
@@ -65,6 +66,8 @@ from .estoque_views import (
 
 __all__ = [
     "HomePortalView",
+    "CardapioPublicoSemanaView",
+    "CardapioPublicoAPIView",
     "SelecionarPontoEntradaView",
     "OperadorCatracaView",
     "MonitorEstudanteView",
