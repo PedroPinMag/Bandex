@@ -1411,7 +1411,7 @@ class MenuOptimizationApproveAPIView(PermissaoCardapiosMixin, View):
             return JsonResponse({"sucesso": False, "mensagem": "Erro interno ao salvar grade oficial."}, status=500)
 
 
-class ProcurementDashboardView(PermissaoAdminMixin, TemplateView):
+class ProcurementDashboardView(PermissaoEstoqueMixin, TemplateView):
     """
     Tela administrativa para Gestão de Suprimentos & Cálculo de Compras (Fase 5).
     Exibe a lista de insumos com explosão de FTP, conferência de estoque físico e exportações.
@@ -1444,7 +1444,7 @@ class ProcurementDashboardView(PermissaoAdminMixin, TemplateView):
         return context
 
 
-class ProcurementCalculateAPIView(PermissaoAdminMixin, View):
+class ProcurementCalculateAPIView(PermissaoEstoqueMixin, View):
     """
     API assíncrona para recalcular a ordem de compras com filtros e conferência de estoque físico.
     """
@@ -1487,7 +1487,7 @@ class ProcurementCalculateAPIView(PermissaoAdminMixin, View):
             return JsonResponse({"sucesso": False, "mensagem": "Erro interno no cálculo de compras."}, status=500)
 
 
-class ProcurementUpdateStockAPIView(PermissaoAdminMixin, View):
+class ProcurementUpdateStockAPIView(PermissaoEstoqueMixin, View):
     """
     API para atualizar imediatamente o estoque atual de um insumo no banco de dados.
     """
@@ -1520,7 +1520,7 @@ class ProcurementUpdateStockAPIView(PermissaoAdminMixin, View):
             return JsonResponse({"sucesso": False, "mensagem": "Erro interno ao atualizar estoque."}, status=500)
 
 
-class ProcurementExportExcelView(PermissaoAdminMixin, View):
+class ProcurementExportExcelView(PermissaoEstoqueMixin, View):
     """
     Endpoint para download da planilha Excel formatada (.xlsx).
     """
@@ -1560,7 +1560,7 @@ class ProcurementExportExcelView(PermissaoAdminMixin, View):
             return HttpResponse("Erro interno ao exportar planilha Excel.", status=500)
 
 
-class ProcurementExportPDFView(PermissaoAdminMixin, View):
+class ProcurementExportPDFView(PermissaoEstoqueMixin, View):
     """
     Endpoint para download do relatório executivo em PDF (.pdf).
     """

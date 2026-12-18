@@ -697,3 +697,51 @@ class InventarioContagemView(PermissaoEstoqueMixin, View):
                 messages.success(request, "Contagens salvas com sucesso.")
 
         return redirect("core:estoque_inventario_contagem", pk=pk)
+
+
+class InsumoCatalogoListView(PermissaoEstoqueMixin, View):
+    def get(self, request: HttpRequest) -> HttpResponse:
+        from django.core.paginator import Paginator
+        q = request.GET.get("q", "").strip()
+        categoria = request.GET.get("categoria", "").strip()
+        qs = Insumo.objects.filter(ativo=True).order_by("nome")
+        if q:
+            qs = qs.filter(Q(nome__icontains=q) | Q(codigo_sku__icontains=q))
+        if categoria:
+            qs = qs.filter(categoria=categoria)
+        paginator = Paginator(qs, 20)
+        page_obj = paginator.get_page(request.GET.get("page"))
+        return render(request, "estoque/insumos_list.html", {
+            "active_menu": "insumos",
+            "insumos": page_obj,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "is_paginated": page_obj.has_other_pages(),
+            "q": q,
+            "categoria_filtro": categoria,
+            "categorias": CategoriaInsumo.choices,
+        })
+
+
+class LoteGlobalListView(PermissaoEstoqueMixin, View):
+    def get(self, request: HttpRequest) -> HttpResponse:
+        from django.core.paginator import Paginator
+        q = request.GET.get("q", "").strip()
+        status_f = request.GET.get("status", "").strip()
+        qs = LoteInsumo.objects.select_related("insumo", "local_armazenamento", "fornecedor").order_by("data_validade")
+        if q:
+            qs = qs.filter(Q(numero_lote__icontains=q) | Q(insumo__nome__icontains=q))
+        if status_f:
+            qs = qs.filter(status=status_f)
+        paginator = Paginator(qs, 25)
+        page_obj = paginator.get_page(request.GET.get("page"))
+        return render(request, "estoque/lotes_list.html", {
+            "active_menu": "lotes",
+            "lotes": page_obj,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "is_paginated": page_obj.has_other_pages(),
+            "q": q,
+            "status_filtro": status_f,
+            "status_choices": StatusLote.choices,
+        })

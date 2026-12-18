@@ -76,6 +76,8 @@ from .estoque_views import (
     RequisicoesProducaoListView,
     RequisicaoProducaoDetailView,
     InsumoLotesDetailView,
+    InsumoCatalogoListView,
+    LoteGlobalListView,
     InventarioEstoqueListView,
     InventarioContagemView,
 )

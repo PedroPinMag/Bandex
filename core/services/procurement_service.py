@@ -210,7 +210,23 @@ class ProcurementService:
         economia_estoque_atual = 0.0
 
         # Carrega também os insumos ativos que não tiveram demanda para permitir conferência completa de estoque se desejado
-        todos_insumos = {i.pk: i for i in Insumo.objects.filter(ativo=True)}
+        from django.db.models import DecimalField, Q, Sum
+        from django.db.models.functions import Coalesce
+        from core.constants import StatusLote
+        hoje_ref = timezone.localdate()
+        todos_insumos = {
+            i.pk: i
+            for i in Insumo.objects.filter(ativo=True).annotate(
+                saldo_util=Coalesce(
+                    Sum(
+                        "lotes__quantidade_atual",
+                        filter=Q(lotes__status=StatusLote.ATIVO, lotes__data_validade__gte=hoje_ref),
+                    ),
+                    Decimal("0.000"),
+                    output_field=DecimalField(max_digits=14, decimal_places=3),
+                )
+            )
+        }
         insumos_alvo = set(demanda_bruta_por_insumo.keys()) | set(conferencia_estoque.keys())
 
         for insumo_id in sorted(insumos_alvo):

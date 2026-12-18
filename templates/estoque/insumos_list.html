@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Catálogo de Insumos - Bandex{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-slate-800">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
+                <span>🧂</span>
+                <span>Catálogo de Insumos</span>
+            </h1>
+            <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
+                Listagem paginada de insumos ativos, saldos e estoques mínimos.
+            </p>
+        </div>
+    </div>
+
+    {% include "estoque/_estoque_nav.html" with active_menu="insumos" %}
+
+    <form method="GET" class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap gap-3 items-end">
+        <div class="flex-1 min-w-[200px]">
+            <label class="block text-xs font-bold uppercase text-zinc-500 mb-1">Buscar</label>
+            <input type="text" name="q" value="{{ q }}" placeholder="Nome ou SKU..." class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-bold uppercase text-zinc-500 mb-1">Categoria</label>
+            <select name="categoria" class="bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+                <option value="">Todas</option>
+                {% for val, label in categorias %}
+                <option value="{{ val }}" {% if categoria_filtro == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="px-4 py-2 bg-zinc-900 dark:bg-slate-700 text-white font-bold rounded-xl text-sm">Filtrar</button>
+    </form>
+
+    <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm border-collapse">
+                <thead>
+                    <tr class="bg-zinc-50 dark:bg-slate-800/60 border-b border-zinc-200 dark:border-slate-800 text-xs uppercase text-zinc-500 font-black">
+                        <th class="py-3 px-4">SKU</th>
+                        <th class="py-3 px-4">Insumo</th>
+                        <th class="py-3 px-4">Categoria</th>
+                        <th class="py-3 px-4 text-right">Saldo Atual</th>
+                        <th class="py-3 px-4 text-right">Mínimo</th>
+                        <th class="py-3 px-4 text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-100 dark:divide-slate-800">
+                    {% for ins in insumos %}
+                    <tr class="hover:bg-zinc-50/70 dark:hover:bg-slate-800/40">
+                        <td class="py-3 px-4 font-mono text-xs text-zinc-500">{{ ins.codigo_sku }}</td>
+                        <td class="py-3 px-4 font-bold text-zinc-900 dark:text-white">{{ ins.nome }}</td>
+                        <td class="py-3 px-4 text-zinc-600 dark:text-slate-300">{{ ins.get_categoria_display }}</td>
+                        <td class="py-3 px-4 text-right font-mono font-bold">{{ ins.estoque_atual|floatformat:3 }} {{ ins.unidade_base }}</td>
+                        <td class="py-3 px-4 text-right font-mono text-zinc-500">{{ ins.estoque_minimo|floatformat:3 }}</td>
+                        <td class="py-3 px-4 text-right">
+                            <a href="{% url 'core:estoque_insumo_lotes' ins.pk %}" class="text-xs font-bold text-amber-600 hover:underline">Ver Lotes</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="py-8 text-center text-zinc-500">Nenhum insumo encontrado.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% include "partials/_pagination.html" %}
+</div>
+{% endblock %}
