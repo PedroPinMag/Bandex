@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from django.db import transaction
-from django.db.models import F
+from django.db.models import Avg, F
 from django.utils import timezone
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import csc_matrix
@@ -165,11 +165,16 @@ class MenuOptimizationSolver:
         scores_base = np.zeros(n_comp, dtype=float)
 
         # Média histórica por categoria proteica
-        metricas_cat = dict(
-            MetricaConsumoRefeicao.objects.exclude(categoria_proteina_principal="")
-            .values_list("categoria_proteina_principal")
-            .annotate(avg_checkins=F("total_checkins"))
-            .order_by()[:100]
+        metricas_cat = {
+            row["categoria_proteina_principal"]: float(row["avg_checkins"] or 0.0)
+            for row in MetricaConsumoRefeicao.objects.exclude(categoria_proteina_principal="")
+            .values("categoria_proteina_principal")
+            .annotate(avg_checkins=Avg("total_checkins"))
+        }
+        media_global_cat = (
+            sum(metricas_cat.values()) / len(metricas_cat)
+            if metricas_cat
+            else 0.0
         )
 
         hoje = timezone.localtime(timezone.now()).date()
@@ -204,8 +209,9 @@ class MenuOptimizationSolver:
 
             # Score de aceitabilidade histórica (escala 0-100)
             score_aceit = 75.0
-            if comp.categoria_proteica and comp.categoria_proteica in metricas_cat:
-                score_aceit = 85.0
+            if comp.categoria_proteica and comp.categoria_proteica in metricas_cat and media_global_cat > 0:
+                fator_cat = metricas_cat[comp.categoria_proteica] / media_global_cat
+                score_aceit = max(60.0, min(95.0, 80.0 * fator_cat))
             elif comp.vezes_utilizado > 5:
                 score_aceit = min(95.0, 70.0 + (comp.vezes_utilizado * 1.5))
 
@@ -553,14 +559,15 @@ class MenuOptimizationSolver:
                 fruta_kcal=fruta_obj.valor_energetico_kcal if fruta_obj else Decimal("0.00"),
             ))
 
+            comp_to_idx = {c.pk: i for i, c in enumerate(componentes)}
             # Custo per capita estimado da refeição
-            custo_prot = float(custos[componentes.index(prot_obj)]) if prot_obj else 0.0
-            custo_veg = float(custos[componentes.index(veg_obj)]) if veg_obj else 0.0
-            custo_guarn = float(custos[componentes.index(guarn_obj)]) if guarn_obj else 0.0
-            custo_acomp = sum(float(custos[componentes.index(a)]) for a in acomp_objs)
-            custo_sal = sum(float(custos[componentes.index(s)]) for s in salada_objs)
-            custo_beb = float(custos[componentes.index(bebida_obj)]) if bebida_obj else 0.0
-            custo_fruta = float(custos[componentes.index(fruta_obj)]) if fruta_obj else 0.0
+            custo_prot = float(custos[comp_to_idx[prot_obj.pk]]) if prot_obj else 0.0
+            custo_veg = float(custos[comp_to_idx[veg_obj.pk]]) if veg_obj else 0.0
+            custo_guarn = float(custos[comp_to_idx[guarn_obj.pk]]) if guarn_obj else 0.0
+            custo_acomp = sum(float(custos[comp_to_idx[a.pk]]) for a in acomp_objs)
+            custo_sal = sum(float(custos[comp_to_idx[s.pk]]) for s in salada_objs)
+            custo_beb = float(custos[comp_to_idx[bebida_obj.pk]]) if bebida_obj else 0.0
+            custo_fruta = float(custos[comp_to_idx[fruta_obj.pk]]) if fruta_obj else 0.0
 
             custo_porcao_total = round((0.5 * custo_prot) + (0.5 * custo_veg) + custo_guarn + custo_acomp + custo_sal + custo_beb + custo_fruta, 2)
 
@@ -591,7 +598,7 @@ class MenuOptimizationSolver:
             def serializar_comp(c_inst: Optional[ComponenteCardapio]):
                 if not c_inst:
                     return None
-                c_idx = componentes.index(c_inst)
+                c_idx = comp_to_idx[c_inst.pk]
                 return {
                     "id": c_inst.pk,
                     "nome": c_inst.nome,

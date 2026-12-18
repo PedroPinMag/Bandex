@@ -231,13 +231,13 @@
                     </div>
                 </div>
                 <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <a href="{% url 'core:admin_cardapio_editar' pk=almoco_ativo.pk %}" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">
+                    <a href="{% url 'core:cardapio_editar' pk=almoco_ativo.pk %}" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">
                         ✏️ Editar este Almoço &rarr;
                     </a>
                 </div>
                 {% else %}
                 <p class="text-xs text-slate-400 py-3">Nenhum cardápio de almoço registrado para esta data.</p>
-                <a href="{% url 'core:admin_cardapio_novo' %}" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">
+                <a href="{% url 'core:cardapio_novo' %}" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">
                     ➕ Cadastrar Almoço Agora &rarr;
                 </a>
                 {% endif %}
@@ -292,13 +292,13 @@
                     </div>
                 </div>
                 <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
-                    <a href="{% url 'core:admin_cardapio_editar' pk=jantar_ativo.pk %}" class="text-xs font-bold text-sky-600 hover:text-sky-700">
+                    <a href="{% url 'core:cardapio_editar' pk=jantar_ativo.pk %}" class="text-xs font-bold text-sky-600 hover:text-sky-700">
                         ✏️ Editar este Jantar &rarr;
                     </a>
                 </div>
                 {% else %}
                 <p class="text-xs text-slate-400 py-3">Nenhum cardápio de jantar registrado para esta data.</p>
-                <a href="{% url 'core:admin_cardapio_novo' %}" class="text-xs font-bold text-sky-600 hover:text-sky-700">
+                <a href="{% url 'core:cardapio_novo' %}" class="text-xs font-bold text-sky-600 hover:text-sky-700">
                     ➕ Cadastrar Jantar Agora &rarr;
                 </a>
                 {% endif %}

@@ -32,6 +32,7 @@ urlpatterns = [
     path("cardapios/", views.CardapioListCreateView.as_view(), name="cardapios_hub"),
     path("cardapios/novo/", views.CardapioCadastrarView.as_view(), name="cardapio_novo"),
     path("cardapios/<int:pk>/editar/", views.CardapioCadastrarView.as_view(), name="cardapio_editar"),
+    path("cardapios/<int:pk>/excluir/", views.CardapioDeleteView.as_view(), name="cardapio_excluir"),
     path("cardapios/otimizador-ia/", views.MenuOptimizationView.as_view(), name="cardapios_ia"),
     path("cardapios/instagram/", views.InstagramCardapioGeneratorView.as_view(), name="instagram_generator"),
     path("cardapios/instagram/imagem/", views.InstagramCardapioImagemStreamView.as_view(), name="instagram_imagem"),

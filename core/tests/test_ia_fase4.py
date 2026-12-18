@@ -271,3 +271,26 @@ class Fase4MenuOptimizationTests(TestCase):
         data = response.json()
         self.assertTrue(data["sucesso"])
         self.assertGreaterEqual(data["salvos"], 2)
+
+    def test_otimizador_agregacao_avg_aceitabilidade(self):
+        from core.models import MetricaConsumoRefeicao
+        MetricaConsumoRefeicao.objects.create(
+            data_refeicao=date(2026, 12, 1),
+            tipo_refeicao=TipoRefeicao.ALMOCO,
+            categoria_proteina_principal="Bovina",
+            total_checkins=2000,
+        )
+        MetricaConsumoRefeicao.objects.create(
+            data_refeicao=date(2026, 12, 2),
+            tipo_refeicao=TipoRefeicao.ALMOCO,
+            categoria_proteina_principal="Bovina",
+            total_checkins=1800,
+        )
+        solver = MenuOptimizationSolver(
+            data_inicio=date(2026, 12, 20),
+            dias=1,
+            turnos=[TipoRefeicao.ALMOCO],
+        )
+        grade = solver.otimizar()
+        self.assertIn("slots", grade)
+        self.assertEqual(len(grade["slots"]), 1)

@@ -16,7 +16,6 @@ from django.utils import timezone
 
 from core.constants import TipoRefeicao, TipoComponenteCardapio, CategoriaInsumo
 from core.forms import (
-    CardapioRefeicaoForm,
     ComponenteCardapioForm,
     FuncionarioCreateForm,
     FuncionarioUpdateForm,
@@ -197,7 +196,6 @@ class CardapioListCreateView(PermissaoCardapiosMixin, View):
         total_cardapios = CardapioRefeicao.objects.count()
         total_componentes = ComponenteCardapio.objects.filter(ativo=True).count()
         total_modelos = RefeicaoPreProgramada.objects.filter(ativo=True).count()
-        modelos_preprogramados = RefeicaoPreProgramada.objects.filter(ativo=True).order_by("nome")
 
         return render(request, self.template_name, {
             "cardapios": page_obj,
@@ -208,11 +206,25 @@ class CardapioListCreateView(PermissaoCardapiosMixin, View):
             "total_cardapios": total_cardapios,
             "total_componentes": total_componentes,
             "total_modelos": total_modelos,
-            "modelos_preprogramados": modelos_preprogramados,
             "data_inicio": data_inicio,
             "data_fim": data_fim,
             "tipo_refeicao": tipo_refeicao,
         })
+
+
+class CardapioDeleteView(PermissaoCardapiosMixin, View):
+    def post(self, request, pk, *args, **kwargs):
+        from core.models import RequisicaoProducao
+        cardapio = get_object_or_404(CardapioRefeicao, pk=pk)
+        if LogAcessoBandejao.objects.filter(cardapio=cardapio).exists() or RequisicaoProducao.objects.filter(cardapio=cardapio).exists():
+            messages.error(
+                request,
+                "Não é possível excluir este cardápio porque já existem acessos na catraca ou requisições de cozinha vinculados a ele.",
+            )
+            return redirect("core:cardapios_hub")
+        cardapio.delete()
+        messages.success(request, "Cardápio excluído com sucesso.")
+        return redirect("core:cardapios_hub")
 
 
 class CardapioCadastrarView(PermissaoCardapiosMixin, View):
@@ -359,6 +371,7 @@ class CardapioCadastrarView(PermissaoCardapiosMixin, View):
                 proteina_secundaria=prot_sec,
                 bebidas=bebidas,
                 sobremesas=sobremesas,
+                cardapio_id=pk,
             )
 
             messages.success(request, f"Refeição ({cardapio.get_tipo_refeicao_display()} de {cardapio.data_refeicao.strftime('%d/%m/%Y')}) cadastrada com sucesso! Total: {cardapio.calorias_totais} kcal.")

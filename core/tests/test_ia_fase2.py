@@ -112,6 +112,8 @@ class Fase2DataMartTests(TestCase):
 
     def test_sinal_automatico_ao_alterar_config(self):
         config, _ = ConfiguracaoOperacional.objects.get_or_create(pk=1)
+        config.almoco_aberto = True
+        config.save()
         config.almoco_aberto = False
         config.save()
 

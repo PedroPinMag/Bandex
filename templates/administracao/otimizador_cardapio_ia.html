@@ -22,7 +22,7 @@
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
-            <a href="{% url 'core:admin_cardapios' %}" class="h-10 px-4 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors inline-flex items-center gap-2 whitespace-nowrap">
+            <a href="{% url 'core:cardapios_hub' %}" class="h-10 px-4 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300 font-bold rounded-xl text-xs transition-colors inline-flex items-center gap-2 whitespace-nowrap">
                 <span>&larr;</span> Voltar aos Cardápios
             </a>
         </div>
@@ -697,13 +697,28 @@
         const resumo = grade.resumo || (grade.resumo = {});
 
         let somaCalorias = 0;
+        let somaCustosPorcao = 0;
+        let custoTotalP85 = 0;
         const distProteinas = {};
         for (const s of grade.slots) {
             somaCalorias += Number(s.calorias_totais || 0);
+            const custoProt = Number((s.proteina_principal && s.proteina_principal.custo_porcao) || 0);
+            const custoVeg = Number((s.opcao_vegana && s.opcao_vegana.custo_porcao) || 0);
+            const custoGuarn = Number((s.guarnicao && s.guarnicao.custo_porcao) || 0);
+            const custoAcomp = Array.isArray(s.acompanhamentos) ? s.acompanhamentos.reduce((acc, a) => acc + Number(a.custo_porcao || 0), 0) : 0;
+            const custoSal = Array.isArray(s.saladas) ? s.saladas.reduce((acc, x) => acc + Number(x.custo_porcao || 0), 0) : 0;
+            const custoBeb = Number((s.bebida && s.bebida.custo_porcao) || 0);
+            const custoFruta = Number((s.fruta && s.fruta.custo_porcao) || 0);
+            const custoPorcao = Math.round(((0.5 * custoProt) + (0.5 * custoVeg) + custoGuarn + custoAcomp + custoSal + custoBeb + custoFruta) * 100) / 100;
+            s.custo_porcao = custoPorcao;
+            somaCustosPorcao += custoPorcao;
+            custoTotalP85 += custoPorcao * Number(s.comensais_p85 || 0);
             const cat = (s.proteina_principal && s.proteina_principal.categoria_proteica) || "Bovina";
             distProteinas[cat] = (distProteinas[cat] || 0) + 1;
         }
         resumo.media_calorias = Math.round((somaCalorias / grade.slots.length) * 10) / 10;
+        resumo.media_custo_porcao = Math.round((somaCustosPorcao / grade.slots.length) * 100) / 100;
+        resumo.custo_total_estimado_p85 = Math.round(custoTotalP85 * 100) / 100;
         resumo.distribuicao_proteinas = distProteinas;
     }
 
@@ -771,7 +786,7 @@
             if (data.sucesso) {
                 BandexUI.toast(`Sucesso! ${data.salvos} novos cardápios cadastrados e ${data.atualizados} atualizados no banco de dados!`, "success");
                 setTimeout(() => {
-                    window.location.href = "{% url 'core:admin_cardapios' %}";
+                    window.location.href = "{% url 'core:cardapios_hub' %}";
                 }, 800);
             } else {
                 BandexUI.toast(data.mensagem || "Erro ao salvar a grade.", "error");

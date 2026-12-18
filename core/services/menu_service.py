@@ -63,6 +63,7 @@ class MenuService:
         fruta: Optional[ComponenteCardapio] = None,
         bebidas: Optional[List[ComponenteCardapio]] = None,
         sobremesas: Optional[List[ComponenteCardapio]] = None,
+        cardapio_id: Optional[int] = None,
     ) -> CardapioRefeicao:
         """
         Cria ou atualiza o cardápio da refeição com suporte a autocomplete inteligente e múltiplos itens.
@@ -99,17 +100,42 @@ class MenuService:
         bebida_primaria = bebidas_finais[0] if bebidas_finais else bebida
         fruta_primaria = sobremesas_finais[0] if sobremesas_finais else fruta
 
-        cardapio, _ = CardapioRefeicao.objects.get_or_create(
-            data_refeicao=data_refeicao,
-            tipo_refeicao=tipo_refeicao,
-            defaults={
-                "proteina_principal": proteina_principal,
-                "opcao_vegana": opcao_vegana,
-                "guarnicao": guarnicao,
-                "bebida": bebida_primaria,
-                "fruta": fruta_primaria,
-            },
-        )
+        ids_anteriores = set()
+        if cardapio_id is not None:
+            cardapio = CardapioRefeicao.objects.select_for_update().get(pk=cardapio_id)
+            if CardapioRefeicao.objects.filter(
+                data_refeicao=data_refeicao,
+                tipo_refeicao=tipo_refeicao,
+            ).exclude(pk=cardapio_id).exists():
+                raise ValidationError("Já existe um cardápio cadastrado para esta data e turno.")
+            for comp_attr in (
+                cardapio.proteina_principal_id,
+                cardapio.proteina_secundaria_id,
+                cardapio.opcao_vegana_id,
+                cardapio.guarnicao_id,
+                cardapio.bebida_id,
+                cardapio.fruta_id,
+            ):
+                if comp_attr:
+                    ids_anteriores.add(comp_attr)
+            ids_anteriores.update(cardapio.acompanhamentos.values_list("pk", flat=True))
+            ids_anteriores.update(cardapio.saladas.values_list("pk", flat=True))
+            ids_anteriores.update(cardapio.bebidas.values_list("pk", flat=True))
+            ids_anteriores.update(cardapio.sobremesas.values_list("pk", flat=True))
+            cardapio.data_refeicao = data_refeicao
+            cardapio.tipo_refeicao = tipo_refeicao
+        else:
+            cardapio, _ = CardapioRefeicao.objects.get_or_create(
+                data_refeicao=data_refeicao,
+                tipo_refeicao=tipo_refeicao,
+                defaults={
+                    "proteina_principal": proteina_principal,
+                    "opcao_vegana": opcao_vegana,
+                    "guarnicao": guarnicao,
+                    "bebida": bebida_primaria,
+                    "fruta": fruta_primaria,
+                },
+            )
 
         cardapio.proteina_principal = proteina_principal
         cardapio.proteina_secundaria = proteina_secundaria
@@ -143,10 +169,10 @@ class MenuService:
         if proteina_secundaria:
             todos_componentes.append(proteina_secundaria)
 
-        ids = list({c.pk for c in todos_componentes if c is not None})
-        if ids:
+        ids_novos = {c.pk for c in todos_componentes if c is not None} - ids_anteriores
+        if ids_novos:
             from django.db.models import F
-            ComponenteCardapio.objects.filter(pk__in=ids).update(
+            ComponenteCardapio.objects.filter(pk__in=list(ids_novos)).update(
                 vezes_utilizado=F("vezes_utilizado") + 1,
                 ultima_utilizacao=data_refeicao,
             )

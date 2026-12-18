@@ -236,3 +236,112 @@ class CardapioRefactorFase2TestCase(TestCase):
         self.assertEqual(resp_catraca.status_code, 200)
         self.assertContains(resp_catraca, reverse("core:portaria_seletor"))
         self.assertNotContains(resp_catraca, reverse("core:cardapios_hub"))
+
+    def test_editar_cardapio_muda_data_sem_duplicar_nem_inflar_vezes_utilizado(self):
+        from datetime import date
+        import json
+        from core.constants import TipoComponenteCardapio, TipoRefeicao
+        from core.models import CardapioRefeicao, ComponenteCardapio
+
+        prot = ComponenteCardapio.objects.create(nome="Frango UPG04", tipo=TipoComponenteCardapio.PROTEINA, valor_energetico_kcal=250)
+        veg = ComponenteCardapio.objects.create(nome="Tofu UPG04", tipo=TipoComponenteCardapio.VEGANO, valor_energetico_kcal=200)
+        guarn = ComponenteCardapio.objects.create(nome="Purê UPG04", tipo=TipoComponenteCardapio.GUARNICAO, valor_energetico_kcal=150)
+
+        total_antes = CardapioRefeicao.objects.count()
+        self.client.force_login(self.user_nutricionista)
+        resp_create = self.client.post(
+            reverse("core:cardapio_novo"),
+            data=json.dumps({
+                "data_refeicao": "2026-12-20",
+                "tipo_refeicao": TipoRefeicao.ALMOCO,
+                "proteina_principal_id": prot.pk,
+                "opcao_vegana_id": veg.pk,
+                "guarnicao_id": guarn.pk,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_create.status_code, 200)
+        cardapio_id = resp_create.json()["cardapio_id"]
+        prot.refresh_from_db()
+        self.assertEqual(prot.vezes_utilizado, 1)
+
+        resp_edit = self.client.post(
+            reverse("core:cardapio_editar", kwargs={"pk": cardapio_id}),
+            data=json.dumps({
+                "data_refeicao": "2026-12-21",
+                "tipo_refeicao": TipoRefeicao.JANTAR,
+                "proteina_principal_id": prot.pk,
+                "opcao_vegana_id": veg.pk,
+                "guarnicao_id": guarn.pk,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_edit.status_code, 200)
+        self.assertEqual(CardapioRefeicao.objects.count(), total_antes + 1)
+        cardapio = CardapioRefeicao.objects.get(pk=cardapio_id)
+        self.assertEqual(cardapio.data_refeicao, date(2026, 12, 21))
+        self.assertEqual(cardapio.tipo_refeicao, TipoRefeicao.JANTAR)
+        prot.refresh_from_db()
+        self.assertEqual(prot.vezes_utilizado, 1)
+
+    def test_editar_cardapio_bloqueia_colisao_com_outro_cardapio(self):
+        import json
+        from core.constants import TipoComponenteCardapio, TipoRefeicao
+        from core.models import ComponenteCardapio
+        from core.services.menu_service import MenuService
+
+        prot = ComponenteCardapio.objects.create(nome="Carne Colisão", tipo=TipoComponenteCardapio.PROTEINA, valor_energetico_kcal=250)
+        veg = ComponenteCardapio.objects.create(nome="Grão Colisão", tipo=TipoComponenteCardapio.VEGANO, valor_energetico_kcal=200)
+        guarn = ComponenteCardapio.objects.create(nome="Batata Colisão", tipo=TipoComponenteCardapio.GUARNICAO, valor_energetico_kcal=150)
+
+        from datetime import date
+        c1 = MenuService.salvar_ou_atualizar_cardapio(date(2026, 12, 22), TipoRefeicao.ALMOCO, prot, veg, guarn, [], [])
+        c2 = MenuService.salvar_ou_atualizar_cardapio(date(2026, 12, 23), TipoRefeicao.ALMOCO, prot, veg, guarn, [], [])
+
+        total_antes = CardapioRefeicao.objects.count()
+        self.client.force_login(self.user_nutricionista)
+        resp = self.client.post(
+            reverse("core:cardapio_editar", kwargs={"pk": c2.pk}),
+            data=json.dumps({
+                "data_refeicao": "2026-12-22",
+                "tipo_refeicao": TipoRefeicao.ALMOCO,
+                "proteina_principal_id": prot.pk,
+                "opcao_vegana_id": veg.pk,
+                "guarnicao_id": guarn.pk,
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("Já existe um cardápio", resp.json()["error"])
+
+    def test_excluir_cardapio_livre_e_bloqueio_quando_vinculado_a_requisicao_ou_log(self):
+        from datetime import date
+        from core.constants import MotivoDecisaoAcesso, TipoComponenteCardapio, TipoRefeicao
+        from core.models import CardapioRefeicao, ComponenteCardapio, LogAcessoBandejao
+        from core.services.menu_service import MenuService
+
+        prot = ComponenteCardapio.objects.create(nome="Peixe Del", tipo=TipoComponenteCardapio.PROTEINA, valor_energetico_kcal=220)
+        veg = ComponenteCardapio.objects.create(nome="Soja Del", tipo=TipoComponenteCardapio.VEGANO, valor_energetico_kcal=190)
+        guarn = ComponenteCardapio.objects.create(nome="Farofa Del", tipo=TipoComponenteCardapio.GUARNICAO, valor_energetico_kcal=140)
+
+        c_livre = MenuService.salvar_ou_atualizar_cardapio(date(2026, 12, 24), TipoRefeicao.ALMOCO, prot, veg, guarn, [], [])
+        c_preso = MenuService.salvar_ou_atualizar_cardapio(date(2026, 12, 25), TipoRefeicao.ALMOCO, prot, veg, guarn, [], [])
+        LogAcessoBandejao.objects.create(
+            data_referencia=date(2026, 12, 25),
+            matricula_lida="12345",
+            tipo_refeicao=TipoRefeicao.ALMOCO,
+            acesso_liberado=True,
+            codigo_decisao=MotivoDecisaoAcesso.LIBERADO_REGULAR,
+            mensagem_decisao="OK",
+            cardapio=c_preso,
+        )
+
+        total_antes = CardapioRefeicao.objects.count()
+        self.client.force_login(self.user_nutricionista)
+        resp_ok = self.client.post(reverse("core:cardapio_excluir", kwargs={"pk": c_livre.pk}))
+        self.assertEqual(resp_ok.status_code, 302)
+        self.assertFalse(CardapioRefeicao.objects.filter(pk=c_livre.pk).exists())
+
+        resp_blk = self.client.post(reverse("core:cardapio_excluir", kwargs={"pk": c_preso.pk}))
+        self.assertEqual(resp_blk.status_code, 302)
+        self.assertTrue(CardapioRefeicao.objects.filter(pk=c_preso.pk).exists())
