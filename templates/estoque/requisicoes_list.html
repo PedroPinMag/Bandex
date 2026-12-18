@@ -128,7 +128,7 @@
                             {{ req.nutricionista_responsavel.username }}
                         </td>
                         <td class="py-3 px-3 align-middle text-right whitespace-nowrap font-mono text-sm text-zinc-600 dark:text-slate-400">
-                            {{ req.itens.count }} insumos
+                            {{ req.total_itens|default:req.itens.count }} insumos
                         </td>
                         <td class="py-3 px-4 align-middle text-center">
                             <div class="flex items-center justify-center flex-nowrap">

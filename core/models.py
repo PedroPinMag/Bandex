@@ -1324,6 +1324,40 @@ class MovimentacaoEstoque(ImmutableLedgerModel):
     def saldo_lote_apos(self):
         return self.lote.quantidade_atual if self.lote else self.saldo_posterior
 
+    @property
+    def is_entrada(self) -> bool:
+        return self.tipo in (
+            TipoMovimentacaoEstoque.ENTRADA_NF,
+            TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_SOBRA,
+            TipoMovimentacaoEstoque.ESTORNO_SAIDA,
+        )
+
+    @property
+    def is_saida(self) -> bool:
+        return self.tipo in (
+            TipoMovimentacaoEstoque.SAIDA_PRODUCAO,
+            TipoMovimentacaoEstoque.PERDA_AVARIA,
+            TipoMovimentacaoEstoque.SAIDA_VALIDADE,
+            TipoMovimentacaoEstoque.SAIDA_DESCARTE_CONTAMINACAO,
+            TipoMovimentacaoEstoque.AJUSTE_INVENTARIO_QUEBRA,
+        )
+
+    @property
+    def sinal_contabil(self) -> str:
+        if self.is_entrada:
+            return "+"
+        if self.is_saida:
+            return "-"
+        return "⇄"
+
+    @property
+    def classe_cor_texto(self) -> str:
+        if self.is_entrada:
+            return "text-emerald-600 dark:text-emerald-400"
+        if self.is_saida:
+            return "text-rose-600 dark:text-rose-400"
+        return "text-sky-600 dark:text-sky-400"
+
 
 class InventarioEstoque(models.Model):
     """

@@ -402,3 +402,28 @@ class KitchenRequisitionService:
             "total_movimentacoes_geradas": len(movimentacoes_totais),
             "itens": itens_atendidos,
         }
+
+    @classmethod
+    def cancelar_requisicao_producao(
+        cls,
+        requisicao_id: int,
+        operador,
+        motivo: str = "",
+    ) -> RequisicaoProducao:
+        if operador is None:
+            raise EstoqueException("Operador obrigatório para cancelar requisição.")
+        with transaction.atomic():
+            requisicao = RequisicaoProducao.objects.select_for_update().filter(pk=requisicao_id).first()
+            if not requisicao:
+                raise EstoqueException(f"Requisição ID {requisicao_id} não encontrada.")
+            if requisicao.status == StatusRequisicaoProducao.DISPENSADA:
+                raise RequisicaoJaDispensadaError(
+                    f"Requisição {requisicao.codigo} já foi dispensada e não pode ser cancelada."
+                )
+            if requisicao.status == StatusRequisicaoProducao.CANCELADA:
+                raise EstoqueException(f"Requisição {requisicao.codigo} já está cancelada.")
+            requisicao.status = StatusRequisicaoProducao.CANCELADA
+            obs_extra = f"[Cancelada por {operador.username}: {motivo.strip() or 'Sem motivo informado'}]"
+            requisicao.observacoes = f"{requisicao.observacoes}\n{obs_extra}".strip() if requisicao.observacoes else obs_extra
+            requisicao.save(update_fields=["status", "observacoes", "atualizado_em"])
+            return requisicao

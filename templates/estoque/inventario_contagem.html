@@ -93,7 +93,7 @@
                             </td>
 
                             <td class="py-3 px-4 align-middle text-right whitespace-nowrap">
-                                {% if inventario.status == 'APROVADO' %}
+                                {% if inventario.status != 'ABERTO' %}
                                 <span class="font-mono font-bold text-zinc-900 dark:text-white text-sm sm:text-base">
                                     {{ item.quantidade_contada|floatformat:3 }} {{ item.insumo.unidade_base }}
                                 </span>
@@ -132,7 +132,7 @@
             </div>
         </div>
 
-        {% if inventario.status != 'APROVADO' %}
+        {% if inventario.status == 'ABERTO' %}
         <div x-data="{ acao: 'salvar' }" class="flex items-center justify-end gap-3 pt-2">
             <input type="hidden" name="acao" :value="acao">
             <button type="submit" @click="acao = 'salvar'" class="px-5 py-2.5 rounded-xl border border-zinc-300 dark:border-slate-700 text-zinc-700 dark:text-slate-300 font-bold text-sm hover:bg-zinc-100 dark:hover:bg-slate-800 transition-colors">

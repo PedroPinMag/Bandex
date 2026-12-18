@@ -5,7 +5,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from django.db import transaction
-from django.db.models import DecimalField, ExpressionWrapper, F, Sum
+from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from core.constants import StatusInventario, StatusLote, TipoMovimentacaoEstoque
@@ -427,6 +428,7 @@ class StockEngineService:
         operador = None,
         lote_id: Optional[int] = None,
         motivo: str = "",
+        tipo_movimentacao: str = TipoMovimentacaoEstoque.PERDA_AVARIA,
     ) -> Union[MovimentacaoEstoque, List[MovimentacaoEstoque]]:
         """
         Registra descarte, avaria ou quebra de embalagem de um insumo,
@@ -434,6 +436,16 @@ class StockEngineService:
         """
         if operador is None:
             raise EstoqueException("Operador obrigatório para registrar perda/avaria.")
+
+        tipos_permitidos = {
+            TipoMovimentacaoEstoque.PERDA_AVARIA,
+            TipoMovimentacaoEstoque.SAIDA_VALIDADE,
+            TipoMovimentacaoEstoque.SAIDA_DESCARTE_CONTAMINACAO,
+        }
+        if tipo_movimentacao == "SAIDA_AVARIA":
+            tipo_movimentacao = TipoMovimentacaoEstoque.PERDA_AVARIA
+        if tipo_movimentacao not in tipos_permitidos:
+            raise EstoqueException(f"Tipo de movimentação de perda inválido: {tipo_movimentacao}.")
 
         quantidade = _validar_decimal_estoque(
             quantidade,
@@ -484,7 +496,7 @@ class StockEngineService:
                     insumo=insumo,
                     lote=lote,
                     local_origem=lote.local_armazenamento,
-                    tipo=TipoMovimentacaoEstoque.PERDA_AVARIA,
+                    tipo=tipo_movimentacao,
                     quantidade=quantidade,
                     saldo_anterior=saldo_anterior_insumo,
                     saldo_posterior=insumo.estoque_atual,
@@ -501,7 +513,7 @@ class StockEngineService:
                 quantidade_necessaria=quantidade,
                 operador=operador,
                 motivo=motivo or "Perda/Avaria por baixa FEFO.",
-                tipo_movimentacao=TipoMovimentacaoEstoque.PERDA_AVARIA,
+                tipo_movimentacao=tipo_movimentacao,
             )
 
     @classmethod
@@ -575,19 +587,23 @@ class StockEngineService:
         hoje = agora_local.date()
         em_7_dias = hoje + timedelta(days=7)
 
-        # 1. Valor Financeiro Total Imobilizado em Estoque (agregado em SQL)
-        lotes_ativos = LoteInsumo.objects.filter(status=StatusLote.ATIVO, quantidade_atual__gt=Decimal("0.000"))
-        valor_total_imobilizado = (
-            lotes_ativos.aggregate(
-                total=Sum(
-                    ExpressionWrapper(
-                        F("quantidade_atual") * F("custo_unitario_aquisicao"),
-                        output_field=DecimalField(max_digits=16, decimal_places=4),
-                    )
-                )
-            )["total"]
-            or Decimal("0.00")
+        # 1. Valor Financeiro Total Imobilizado em Estoque (separando Útil vs Vencido)
+        lotes_com_saldo = LoteInsumo.objects.filter(
+            status__in=[StatusLote.ATIVO, StatusLote.VENCIDO],
+            quantidade_atual__gt=Decimal("0.000"),
         )
+        lotes_uteis = lotes_com_saldo.filter(status=StatusLote.ATIVO, data_validade__gte=hoje)
+        lotes_vencidos = lotes_com_saldo.filter(
+            Q(status=StatusLote.VENCIDO) | Q(data_validade__lt=hoje)
+        )
+        expr_valor = ExpressionWrapper(
+            F("quantidade_atual") * F("custo_unitario_aquisicao"),
+            output_field=DecimalField(max_digits=16, decimal_places=4),
+        )
+        capital_util_reais = lotes_uteis.aggregate(total=Sum(expr_valor))["total"] or Decimal("0.00")
+        capital_vencido_reais = lotes_vencidos.aggregate(total=Sum(expr_valor))["total"] or Decimal("0.00")
+        total_lotes_vencidos = lotes_vencidos.count()
+        valor_total_imobilizado = capital_util_reais + capital_vencido_reais
 
         # 2. Itens abaixo do Estoque Mínimo (filtrado em SQL)
         abaixo_minimo_qs = Insumo.objects.filter(
@@ -611,9 +627,33 @@ class StockEngineService:
         inicio_hoje = agora_local.replace(hour=0, minute=0, second=0, microsecond=0)
         total_movimentacoes_hoje = MovimentacaoEstoque.objects.filter(data_hora__gte=inicio_hoje).count()
 
+        # 5. Métricas Sanitárias de Saldo Útil e Requisições Pendentes
+        from core.models import RequisicaoProducao, StatusRequisicaoProducao
+        insumos_saldo_util = Insumo.objects.filter(ativo=True).annotate(
+            saldo_util=Coalesce(
+                Sum(
+                    "lotes__quantidade_atual",
+                    filter=Q(lotes__status=StatusLote.ATIVO, lotes__data_validade__gte=hoje),
+                ),
+                Decimal("0.000"),
+                output_field=DecimalField(max_digits=14, decimal_places=3),
+            )
+        )
+        total_insumos_abaixo_minimo_util = insumos_saldo_util.filter(saldo_util__lte=F("estoque_minimo")).count()
+        total_insumos_sem_saldo_util = insumos_saldo_util.filter(saldo_util__lte=Decimal("0.000")).count()
+        total_requisicoes_pendentes = RequisicaoProducao.objects.filter(
+            status=StatusRequisicaoProducao.APROVADA
+        ).count()
+
         return {
             "valor_total_imobilizado": float(valor_total_imobilizado),
             "capital_imobilizado_reais": float(valor_total_imobilizado),
+            "capital_util_reais": float(capital_util_reais),
+            "capital_vencido_reais": float(capital_vencido_reais),
+            "total_lotes_vencidos": total_lotes_vencidos,
+            "total_insumos_abaixo_minimo_util": total_insumos_abaixo_minimo_util,
+            "total_insumos_sem_saldo_util": total_insumos_sem_saldo_util,
+            "total_requisicoes_pendentes": total_requisicoes_pendentes,
             "total_abaixo_minimo": total_abaixo_minimo,
             "itens_abaixo_minimo": [
                 {
@@ -643,3 +683,27 @@ class StockEngineService:
             ],
             "total_movimentacoes_hoje": total_movimentacoes_hoje,
         }
+
+    @classmethod
+    def cancelar_inventario(
+        cls,
+        inventario_id: int,
+        operador,
+        motivo: str = "",
+    ):
+        from core.models import InventarioEstoque, StatusInventario
+        if operador is None:
+            raise EstoqueException("Operador obrigatório para cancelar inventário.")
+        with transaction.atomic():
+            inv = InventarioEstoque.objects.select_for_update().filter(pk=inventario_id).first()
+            if not inv:
+                raise EstoqueException(f"Inventário #{inventario_id} não encontrado.")
+            if inv.status == StatusInventario.APROVADO:
+                raise EstoqueException("Inventário já aprovado não pode ser cancelado.")
+            if inv.status == StatusInventario.CANCELADO:
+                raise EstoqueException("Inventário já está cancelado.")
+            inv.status = StatusInventario.CANCELADO
+            obs_extra = f"[Cancelado por {operador.username}: {motivo.strip() or 'Sem motivo informado'}]"
+            inv.observacoes = f"{inv.observacoes}\n{obs_extra}".strip() if inv.observacoes else obs_extra
+            inv.save(update_fields=["status", "observacoes"])
+            return inv

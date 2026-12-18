@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Count, F, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -258,12 +258,15 @@ class RegistroAvariaView(PermissaoEstoqueMixin, View):
 
             motivo = f"[{tipo_perda}] {justificativa}".strip()
 
+            tipo_movimentacao = request.POST.get("tipo_movimentacao", TipoMovimentacaoEstoque.PERDA_AVARIA).strip()
+
             mov = StockEngineService.registrar_perda_avaria(
                 insumo_id=insumo_id,
                 lote_id=lote_id,
                 quantidade=quantidade,
                 operador=request.user,
                 motivo=motivo,
+                tipo_movimentacao=tipo_movimentacao,
             )
 
             messages.success(
@@ -295,7 +298,9 @@ class RequisicoesProducaoListView(PermissaoEstoqueMixin, View):
 
         requisicoes_qs = RequisicaoProducao.objects.select_related(
             "cardapio", "nutricionista_responsavel", "almoxarife_atendente"
-        ).prefetch_related("itens__insumo").order_by("-data_refeicao", "-criado_em")
+        ).prefetch_related("itens__insumo").annotate(
+            total_itens=Count("itens")
+        ).order_by("-data_refeicao", "-criado_em")
 
         if filtro_status:
             requisicoes_qs = requisicoes_qs.filter(status=filtro_status)
@@ -307,12 +312,15 @@ class RequisicoesProducaoListView(PermissaoEstoqueMixin, View):
             except ValueError:
                 pass
 
-        # Cardápios futuros ou de hoje sem requisição
+        # Cardápios futuros ou de hoje sem requisição ativa (exclui apenas APROVADA/DISPENSADA; CANCELADA pode gerar nova)
         hoje = timezone.localtime(timezone.now()).date()
         cardapios_sem_req = (
-            CardapioRefeicao.objects.filter(
-                data_refeicao__gte=hoje,
-                requisicoes_estoque__isnull=True,
+            CardapioRefeicao.objects.filter(data_refeicao__gte=hoje)
+            .exclude(
+                requisicoes_estoque__status__in=[
+                    StatusRequisicaoProducao.APROVADA,
+                    StatusRequisicaoProducao.DISPENSADA,
+                ]
             )
             .select_related("proteina_principal", "opcao_vegana", "guarnicao")
             .order_by("data_refeicao", "tipo_refeicao")[:5]
@@ -376,8 +384,19 @@ class RequisicaoProducaoDetailView(PermissaoEstoqueMixin, View):
         return render(request, "estoque/requisicao_detail.html", context)
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
-        """Efetua a liberação física e débito sanitário FEFO."""
+        """Efetua a liberação física e débito sanitário FEFO, ou cancela a requisição."""
+        acao = request.POST.get("acao", "dispensar").strip()
         try:
+            if acao == "cancelar":
+                motivo = request.POST.get("motivo", "").strip()
+                req = KitchenRequisitionService.cancelar_requisicao_producao(
+                    requisicao_id=pk,
+                    operador=request.user,
+                    motivo=motivo,
+                )
+                messages.success(request, f"Requisição {req.codigo} cancelada com sucesso.")
+                return redirect("core:estoque_requisicao_detail", pk=pk)
+
             resultado = KitchenRequisitionService.dispensar_requisicao_producao(
                 requisicao_id=pk,
                 almoxarife=request.user,
@@ -465,6 +484,18 @@ class InventarioEstoqueListView(PermissaoEstoqueMixin, View):
 
         local = get_object_or_404(AlmoxarifadoLocal, pk=local_id, ativo=True)
 
+        inv_existente = InventarioEstoque.objects.filter(
+            local=local,
+            status__in=[StatusInventario.ABERTO, StatusInventario.CONCILIADO],
+        ).first()
+        if inv_existente:
+            messages.error(
+                request,
+                f"Já existe um inventário aberto para '{local.nome}' ({inv_existente.codigo}). "
+                f"Conclua ou cancele o inventário atual antes de abrir outro.",
+            )
+            return redirect("core:estoque_inventario_contagem", pk=inv_existente.pk)
+
         # Gera código único de inventário com precisão de segundos + sufixo aleatório
         agora_local = timezone.localtime(timezone.now())
         hoje = agora_local.date()
@@ -533,6 +564,19 @@ class InventarioContagemView(PermissaoEstoqueMixin, View):
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
         acao = request.POST.get("acao", "salvar")
+
+        if acao == "cancelar":
+            try:
+                motivo = request.POST.get("motivo", "").strip()
+                inv = StockEngineService.cancelar_inventario(
+                    inventario_id=pk,
+                    operador=request.user,
+                    motivo=motivo,
+                )
+                messages.success(request, f"Inventário {inv.codigo} cancelado com sucesso.")
+            except EstoqueException as e:
+                messages.error(request, str(e))
+            return redirect("core:estoque_inventario_contagem", pk=pk)
 
         with transaction.atomic():
             inventario = get_object_or_404(
