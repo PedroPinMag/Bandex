@@ -30,23 +30,26 @@
         <!-- Botões de Abertura / Fechamento de Turno -->
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-6 border-t border-slate-200 dark:border-slate-800">
             <button
-                @click="alterarTurno('ABRIR_CAFE')"
-                :class="statusTurnos.cafe_aberto ? 'bg-emerald-600 text-white font-black shadow-md ring-2 ring-emerald-500' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300'"
+                @click="alterarTurno(statusTurnos.cafe_aberto ? 'FECHAR_TODOS' : 'ABRIR_CAFE')"
+                :class="statusTurnos.cafe_aberto ? 'bg-rose-600 hover:bg-rose-500 text-white font-black shadow-md ring-2 ring-rose-400' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300'"
                 class="py-3 px-4 rounded-2xl text-xs font-bold transition-all text-center"
+                x-text="statusTurnos.cafe_aberto ? '🔒 Fechar Café' : '☕ Abrir Café (R$ 0,70)'"
             >
                 ☕ Abrir Café (R$ 0,70)
             </button>
             <button
-                @click="alterarTurno('ABRIR_ALMOCO')"
-                :class="statusTurnos.almoco_aberto ? 'bg-emerald-600 text-white font-black shadow-md ring-2 ring-emerald-500' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300'"
+                @click="alterarTurno(statusTurnos.almoco_aberto ? 'FECHAR_TODOS' : 'ABRIR_ALMOCO')"
+                :class="statusTurnos.almoco_aberto ? 'bg-rose-600 hover:bg-rose-500 text-white font-black shadow-md ring-2 ring-rose-400' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300'"
                 class="py-3 px-4 rounded-2xl text-xs font-bold transition-all text-center"
+                x-text="statusTurnos.almoco_aberto ? '🔒 Fechar Almoço' : '🍛 Abrir Almoço (R$ 1,45)'"
             >
                 🍛 Abrir Almoço (R$ 1,45)
             </button>
             <button
-                @click="alterarTurno('ABRIR_JANTAR')"
-                :class="statusTurnos.jantar_aberto ? 'bg-emerald-600 text-white font-black shadow-md ring-2 ring-emerald-500' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300'"
+                @click="alterarTurno(statusTurnos.jantar_aberto ? 'FECHAR_TODOS' : 'ABRIR_JANTAR')"
+                :class="statusTurnos.jantar_aberto ? 'bg-rose-600 hover:bg-rose-500 text-white font-black shadow-md ring-2 ring-rose-400' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-300'"
                 class="py-3 px-4 rounded-2xl text-xs font-bold transition-all text-center"
+                x-text="statusTurnos.jantar_aberto ? '🔒 Fechar Jantar' : '🍲 Abrir Jantar (R$ 1,45)'"
             >
                 🍲 Abrir Jantar (R$ 1,45)
             </button>
