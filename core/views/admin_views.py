@@ -654,6 +654,27 @@ class AnaliseAlunosListView(PermissaoAdminMixin, ListView):
         return context
 
 
+class EstudanteAcaoLoteView(PermissaoAdminMixin, View):
+    def post(self, request, *args, **kwargs):
+        from core.services.student_batch_service import StudentBatchService
+
+        ids_raw = request.POST.getlist("estudante_ids[]")
+        novo_status = request.POST.get("novo_status", "").strip()
+        motivo = request.POST.get("motivo", "").strip()
+        try:
+            estudante_ids = [int(i) for i in ids_raw if str(i).isdigit()]
+            qtd = StudentBatchService.atualizar_elegibilidade_lote(
+                estudante_ids=estudante_ids,
+                novo_status=novo_status,
+                motivo=motivo,
+                operador=request.user,
+            )
+            messages.success(request, f"Elegibilidade atualizada em lote para {qtd} estudante(s).")
+        except ValidationError as e:
+            messages.error(request, str(e.message if hasattr(e, "message") else e))
+        return redirect("core:admin_alunos")
+
+
 class DossieAlunoDetailView(PermissaoAdminMixin, DetailView):
     model = Estudante
     template_name = "administracao/dossie_aluno.html"

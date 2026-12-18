@@ -114,8 +114,12 @@
                 <button type="button" x-show="ultimoRecibo" @click="imprimirRecibo()" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black shrink-0">🖨️ Comprovante</button>
             </div>
             <div x-show="mensagemErro" class="mt-2.5 p-2.5 bg-red-50 dark:bg-red-950/50 border border-red-400 dark:border-red-800 text-red-900 dark:text-red-200 rounded-xl text-xs font-bold" x-text="mensagemErro"></div>
-            <div class="mt-2 flex items-center justify-between text-[11px]">
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                 <a href="{% url 'core:central_fechamento' %}" class="font-bold text-zinc-600 dark:text-slate-400 hover:underline">📊 Fechamento de Caixa &rarr;</a>
+                <div class="flex items-center gap-3">
+                    <a href="{% url 'core:central_estudantes_importar' %}" class="font-bold text-emerald-700 dark:text-emerald-400 hover:underline">📥 Importar Lote</a>
+                    <a href="{% url 'core:central_estudantes_exportar_csv' %}" class="font-bold text-zinc-600 dark:text-slate-400 hover:underline">📄 Exportar CSV</a>
+                </div>
             </div>
         </div>
     </div>

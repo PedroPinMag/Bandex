@@ -21,6 +21,9 @@ from .central_views import (
     EstornarTransacaoAPIView,
     FechamentoCaixaView,
     FechamentoCaixaCSVView,
+    EstudanteImportarView,
+    EstudanteModeloCSVView,
+    EstudanteExportarCSVView,
 )
 from .admin_views import (
     AdminDashboardLiveView,
@@ -40,6 +43,7 @@ from .admin_views import (
     InstagramCardapioSeedSemanaAPIView,
     ComponenteCreateView,
     AnaliseAlunosListView,
+    EstudanteAcaoLoteView,
     DossieAlunoDetailView,
     SuperLogAuditoriaView,
     ExportarSuperLogCSVView,
@@ -92,6 +96,10 @@ __all__ = [
     "EstornarTransacaoAPIView",
     "FechamentoCaixaView",
     "FechamentoCaixaCSVView",
+    "EstudanteImportarView",
+    "EstudanteModeloCSVView",
+    "EstudanteExportarCSVView",
+    "EstudanteAcaoLoteView",
     "AdminDashboardLiveView",
     "AlterarStatusTurnoAPIView",
     "LiveMetricsAPIView",

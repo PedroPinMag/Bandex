@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Importação em Lote de Estudantes - Bandex{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight">Importação em Lote de Estudantes</h1>
+            <p class="text-sm text-zinc-600 dark:text-slate-400 mt-1">Envie um arquivo CSV ou XLSX para pré-validação antes de gravar no banco.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{% url 'core:central_estudantes_modelo_csv' %}" class="px-4 py-2 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-800 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors">
+                📄 Baixar Modelo CSV
+            </a>
+            <a href="{% url 'core:central_hub' %}" class="px-4 py-2 bg-zinc-900 dark:bg-emerald-600 text-white font-bold rounded-xl text-xs">
+                &larr; Voltar à Central
+            </a>
+        </div>
+    </div>
+
+    {% if not preview %}
+    <form method="POST" enctype="multipart/form-data" class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+        {% csrf_token %}
+        <div>
+            <label for="id_arquivo_planilha" class="block text-xs font-black uppercase text-zinc-600 dark:text-slate-400 mb-2">Arquivo (.csv ou .xlsx até 5 MB)</label>
+            <input id="id_arquivo_planilha" type="file" name="arquivo" accept=".csv,.xlsx" required class="block w-full text-sm text-zinc-700 dark:text-slate-300 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-emerald-600 file:text-white hover:file:bg-emerald-500">
+        </div>
+        <button type="submit" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs shadow-sm">
+            Validar Planilha (Etapa 1/2) &rarr;
+        </button>
+    </form>
+    {% else %}
+    <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-zinc-50 dark:bg-slate-800">
+                <span class="block text-zinc-500 dark:text-slate-400">Total Lidas</span>
+                <strong class="text-lg font-black text-zinc-900 dark:text-white">{{ preview.total_lidas }}</strong>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30">
+                <span class="block text-emerald-700 dark:text-emerald-300">Novos Cadastros</span>
+                <strong class="text-lg font-black text-emerald-700 dark:text-emerald-400">{{ preview.novos|length }}</strong>
+            </div>
+            <div class="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30">
+                <span class="block text-sky-700 dark:text-sky-300">Atualizações</span>
+                <strong class="text-lg font-black text-sky-700 dark:text-sky-400">{{ preview.atualizacoes|length }}</strong>
+            </div>
+            <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30">
+                <span class="block text-rose-700 dark:text-rose-300">Erros</span>
+                <strong class="text-lg font-black text-rose-700 dark:text-rose-400">{{ preview.erros_por_linha|length }}</strong>
+            </div>
+        </div>
+
+        {% if preview.erros_por_linha %}
+        <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-900 dark:text-rose-200 space-y-1">
+            <p class="font-black">Corrija os erros abaixo antes de importar:</p>
+            <ul class="list-disc list-inside space-y-0.5">
+                {% for err in preview.erros_por_linha|slice:":20" %}
+                <li>Linha {{ err.linha }} ({{ err.matricula|default:"sem matrícula" }}): {{ err.erros|join:"; " }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        {% if preview.total_validas > 0 and not preview.erros_por_linha %}
+        <form method="POST" class="flex items-center justify-end gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="confirmar_token" value="{{ token }}">
+            <a href="{% url 'core:central_estudantes_importar' %}" class="px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-slate-700 text-xs font-bold text-zinc-700 dark:text-slate-300">Cancelar</a>
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-sm">
+                ✓ Confirmar Importação (Etapa 2/2)
+            </button>
+        </form>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

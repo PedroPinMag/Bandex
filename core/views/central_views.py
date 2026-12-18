@@ -2,9 +2,11 @@ import csv
 import io
 import json
 import logging
+import uuid
 from datetime import datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from django.contrib import messages
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db.models import Case, Count, IntegerField, Q, Sum, Value, When
 from django.http import HttpResponse, JsonResponse
@@ -366,4 +368,86 @@ class FechamentoCaixaCSVView(PermissaoCentralMixin, View):
 
         resp = HttpResponse(buffer.getvalue(), content_type="text/csv; charset=utf-8")
         resp["Content-Disposition"] = f'attachment; filename="fechamento_caixa_{data_alvo.isoformat()}.csv"'
+        return resp
+
+
+class EstudanteImportarView(PermissaoCentralMixin, View):
+    template_name = "central/importar_estudantes.html"
+
+    def get(self, request, *args, **kwargs):
+        return render(request, self.template_name, {"preview": None})
+
+    def post(self, request, *args, **kwargs):
+        from core.services.student_batch_service import StudentBatchService
+
+        token = request.POST.get("confirmar_token", "").strip()
+        if token:
+            chave = f"bandex:import:{request.user.pk}:{token}"
+            linhas = cache.get(chave)
+            if not linhas:
+                messages.error(request, "Sessão de importação expirada. Envie a planilha novamente.")
+                return redirect("core:central_estudantes_importar")
+            try:
+                res = StudentBatchService.aplicar_importacao(linhas, operador=request.user)
+                cache.delete(chave)
+                messages.success(
+                    request,
+                    f"Importação concluída: {res['criados']} novos estudantes e {res['atualizacoes']} atualizados.",
+                )
+                return redirect("core:central_hub")
+            except ValidationError as e:
+                messages.error(request, str(e.message if hasattr(e, "message") else e))
+                return redirect("core:central_estudantes_importar")
+
+        arquivo = request.FILES.get("arquivo")
+        try:
+            preview = StudentBatchService.validar_planilha(arquivo)
+            token_novo = uuid.uuid4().hex
+            if preview["linhas_validas"] and not preview["erros_por_linha"]:
+                cache.set(f"bandex:import:{request.user.pk}:{token_novo}", preview["linhas_validas"], 900)
+            return render(request, self.template_name, {"preview": preview, "token": token_novo})
+        except ValidationError as e:
+            messages.error(request, str(e.message if hasattr(e, "message") else e))
+            return redirect("core:central_estudantes_importar")
+
+
+class EstudanteModeloCSVView(PermissaoCentralMixin, View):
+    def get(self, request, *args, **kwargs):
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, delimiter=";")
+        writer.writerow(["matricula", "nome_completo", "categoria", "status_elegibilidade", "pronome", "motivo_inelegibilidade"])
+        writer.writerow(["00000000123", "Maria Silva", "GERAL", "ATIVO", "Ela/Dela", ""])
+        writer.writerow(["2026000456", "João Santos", "BOLSISTA", "ATIVO", "Ele/Dele", ""])
+        resp = HttpResponse(buffer.getvalue(), content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = 'attachment; filename="modelo_importacao_estudantes.csv"'
+        return resp
+
+
+class EstudanteExportarCSVView(PermissaoCentralMixin, View):
+    def get(self, request, *args, **kwargs):
+        query = request.GET.get("q", "").strip()
+        qs = Estudante.objects.all().order_by("nome_completo")
+        if query:
+            qs = qs.filter(Q(matricula__icontains=query) | Q(nome_completo__icontains=query))
+
+        def _safe_csv(val) -> str:
+            text = "" if val is None else str(val)
+            stripped = text.lstrip(" \t\r\n")
+            if (stripped and stripped[0] in ("=", "+", "-", "@", "|")) or (text and text[0] in ("\t", "\r", "\n")):
+                return f"'{text}"
+            return text
+
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(["MATRICULA", "NOME_COMPLETO", "CATEGORIA", "STATUS_ELEGIBILIDADE", "SALDO_RS"])
+        for est in qs.iterator(chunk_size=1000):
+            writer.writerow([
+                f"'{est.matricula}'",
+                _safe_csv(est.nome_completo),
+                _safe_csv(est.categoria),
+                _safe_csv(est.status_elegibilidade),
+                f"{est.saldo:.2f}",
+            ])
+        resp = HttpResponse(buffer.getvalue(), content_type="text/csv; charset=utf-8")
+        resp["Content-Disposition"] = 'attachment; filename="estudantes_bandex.csv"'
         return resp

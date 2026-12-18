@@ -35,6 +35,9 @@ urlpatterns = [
     path("api/v1/central/estorno/", views.EstornarTransacaoAPIView.as_view(), name="api_estornar_transacao"),
     path("central/fechamento/", views.FechamentoCaixaView.as_view(), name="central_fechamento"),
     path("central/fechamento/exportar-csv/", views.FechamentoCaixaCSVView.as_view(), name="central_fechamento_csv"),
+    path("central/estudantes/importar/", views.EstudanteImportarView.as_view(), name="central_estudantes_importar"),
+    path("central/estudantes/modelo-csv/", views.EstudanteModeloCSVView.as_view(), name="central_estudantes_modelo_csv"),
+    path("central/estudantes/exportar-csv/", views.EstudanteExportarCSVView.as_view(), name="central_estudantes_exportar_csv"),
 
     # Módulo de Cardápios & Nutrição (Hub Dedicado - Fase 2)
     path("cardapios/", views.CardapioListCreateView.as_view(), name="cardapios_hub"),
@@ -60,6 +63,7 @@ urlpatterns = [
     # Módulo 3 - Administração e Governança Operacional
     path("administracao/", views.AdminDashboardLiveView.as_view(), name="admin_dashboard"),
     path("administracao/alunos/", views.AnaliseAlunosListView.as_view(), name="admin_alunos"),
+    path("administracao/alunos/acao-lote/", views.EstudanteAcaoLoteView.as_view(), name="admin_alunos_acao_lote"),
     path("administracao/alunos/<int:pk>/", views.DossieAlunoDetailView.as_view(), name="dossie_aluno"),
     path("administracao/super-log/", views.SuperLogAuditoriaView.as_view(), name="admin_super_log"),
     path("administracao/super-log/exportar-csv/", views.ExportarSuperLogCSVView.as_view(), name="exportar_super_log_csv"),
