@@ -166,7 +166,7 @@ class CardapioListCreateView(PermissaoCardapiosMixin, View):
 
     def get(self, request, *args, **kwargs):
         hoje = timezone.localtime(timezone.now()).date()
-        cardapios = CardapioRefeicao.objects.all().select_related(
+        qs = CardapioRefeicao.objects.all().select_related(
             "proteina_principal",
             "proteina_secundaria",
             "opcao_vegana",
@@ -178,7 +178,21 @@ class CardapioListCreateView(PermissaoCardapiosMixin, View):
             "saladas",
             "bebidas",
             "sobremesas",
-        ).order_by("-data_refeicao", "tipo_refeicao")[:40]
+        )
+
+        data_inicio = request.GET.get("data_inicio", "").strip()
+        data_fim = request.GET.get("data_fim", "").strip()
+        tipo_refeicao = request.GET.get("tipo_refeicao", "").strip()
+        if data_inicio:
+            qs = qs.filter(data_refeicao__gte=data_inicio)
+        if data_fim:
+            qs = qs.filter(data_refeicao__lte=data_fim)
+        if tipo_refeicao:
+            qs = qs.filter(tipo_refeicao=tipo_refeicao)
+
+        from django.core.paginator import Paginator
+        paginator = Paginator(qs.order_by("-data_refeicao", "tipo_refeicao"), 18)
+        page_obj = paginator.get_page(request.GET.get("page"))
 
         total_cardapios = CardapioRefeicao.objects.count()
         total_componentes = ComponenteCardapio.objects.filter(ativo=True).count()
@@ -186,12 +200,18 @@ class CardapioListCreateView(PermissaoCardapiosMixin, View):
         modelos_preprogramados = RefeicaoPreProgramada.objects.filter(ativo=True).order_by("nome")
 
         return render(request, self.template_name, {
-            "cardapios": cardapios,
+            "cardapios": page_obj,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "is_paginated": page_obj.has_other_pages(),
             "hoje": hoje,
             "total_cardapios": total_cardapios,
             "total_componentes": total_componentes,
             "total_modelos": total_modelos,
             "modelos_preprogramados": modelos_preprogramados,
+            "data_inicio": data_inicio,
+            "data_fim": data_fim,
+            "tipo_refeicao": tipo_refeicao,
         })
 
 
@@ -725,9 +745,14 @@ class FuncionarioListView(PermissaoAdminMixin, ListView):
     model = PerfilFuncionario
     template_name = "administracao/funcionarios_list.html"
     context_object_name = "funcionarios"
+    paginate_by = 25
 
     def get_queryset(self):
-        return PerfilFuncionario.objects.select_related("user").order_by("nome_completo")
+        qs = PerfilFuncionario.objects.select_related("user").order_by("nome_completo")
+        q = self.request.GET.get("q", "").strip()
+        if q:
+            qs = qs.filter(Q(nome_completo__icontains=q) | Q(user__username__icontains=q))
+        return qs
 
 
 class FuncionarioCreateView(PermissaoAdminMixin, CreateView):

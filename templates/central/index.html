@@ -382,6 +382,9 @@
                 </tbody>
             </table>
         </div>
+        <div x-show="!buscaAtiva">
+            {% include "partials/_pagination.html" %}
+        </div>
     </div>
 </div>
 {% endblock %}

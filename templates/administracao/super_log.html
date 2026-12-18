@@ -12,14 +12,6 @@
             <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Registro detalhado de acessos, decisões de catraca, trocas de refeição e débitos financeiros.</p>
         </div>
         <div class="flex items-center gap-3">
-            <button
-                type="button"
-                onclick="alternarTemaAdmin()"
-                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
-            >
-                <span class="dark:hidden">🌙 Modo Escuro</span>
-                <span class="hidden dark:inline">☀️ Modo Claro</span>
-            </button>
             <a href="{% url 'core:exportar_super_log_csv' %}?{{ request.GET.urlencode }}" class="h-10 px-5 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs flex items-center gap-2 shadow transition-all">
                 <span>📥</span> Exportar CSV
             </a>
@@ -144,23 +136,7 @@
         </div>
 
         <!-- Paginação -->
-        {% if is_paginated %}
-        <div class="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs">
-            {% if page_obj.has_previous %}
-            <a href="?page={{ page_obj.previous_page_number }}&{{ filtros.urlencode }}" class="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 font-bold">&larr; Anterior</a>
-            {% else %}
-            <span class="text-slate-400">&larr; Anterior</span>
-            {% endif %}
-
-            <span class="text-slate-500 dark:text-slate-400 font-medium">Página {{ page_obj.number }} de {{ paginator.num_pages }}</span>
-
-            {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}&{{ filtros.urlencode }}" class="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 font-bold">Próxima &rarr;</a>
-            {% else %}
-            <span class="text-slate-400">Próxima &rarr;</span>
-            {% endif %}
-        </div>
-        {% endif %}
+        {% include "partials/_pagination.html" %}
     </div>
 </div>
 {% endblock %}

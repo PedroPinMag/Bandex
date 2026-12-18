@@ -1,0 +1,35 @@
+{% if page_obj and paginator.num_pages > 1 %}
+<nav aria-label="Paginação" class="px-6 py-4 border-t border-zinc-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs">
+    <span class="text-zinc-500 dark:text-slate-400 font-medium">
+        Exibindo {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ paginator.count }} registros
+    </span>
+
+    <div class="flex items-center gap-1.5 flex-wrap justify-center">
+        {% if page_obj.has_previous %}
+        <a href="{% querystring page=page_obj.previous_page_number %}" class="px-3 py-1.5 bg-zinc-100 dark:bg-slate-800 text-zinc-900 dark:text-white rounded-lg hover:bg-zinc-200 dark:hover:bg-slate-700 font-bold transition-colors">&larr; Anterior</a>
+        {% else %}
+        <span class="px-3 py-1.5 text-zinc-400 dark:text-slate-600 font-bold cursor-not-allowed">&larr; Anterior</span>
+        {% endif %}
+
+        {% for num in paginator.page_range %}
+            {% if num == page_obj.number %}
+            <span aria-current="page" class="px-3 py-1.5 bg-zinc-900 dark:bg-emerald-600 text-white rounded-lg font-black">{{ num }}</span>
+            {% elif num == 1 or num == paginator.num_pages or num >= page_obj.number|add:"-2" and num <= page_obj.number|add:"2" %}
+            <a href="{% querystring page=num %}" class="px-3 py-1.5 bg-zinc-100 dark:bg-slate-800 text-zinc-700 dark:text-slate-300 rounded-lg hover:bg-zinc-200 dark:hover:bg-slate-700 font-semibold transition-colors">{{ num }}</a>
+            {% elif num == page_obj.number|add:"-3" or num == page_obj.number|add:"3" %}
+            <span class="px-1.5 text-zinc-400 dark:text-slate-500">…</span>
+            {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+        <a href="{% querystring page=page_obj.next_page_number %}" class="px-3 py-1.5 bg-zinc-100 dark:bg-slate-800 text-zinc-900 dark:text-white rounded-lg hover:bg-zinc-200 dark:hover:bg-slate-700 font-bold transition-colors">Próxima &rarr;</a>
+        {% else %}
+        <span class="px-3 py-1.5 text-zinc-400 dark:text-slate-600 font-bold cursor-not-allowed">Próxima &rarr;</span>
+        {% endif %}
+    </div>
+</nav>
+{% elif page_obj and paginator.count > 0 %}
+<div class="px-6 py-3 border-t border-zinc-200 dark:border-slate-800 text-xs text-zinc-500 dark:text-slate-400 font-medium">
+    Exibindo {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ paginator.count }} registros
+</div>
+{% endif %}

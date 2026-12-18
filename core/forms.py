@@ -230,34 +230,34 @@ class EstudanteForm(forms.ModelForm):
         ]
         widgets = {
             "matricula": forms.TextInput(attrs={
-                "class": "w-full h-16 px-5 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 font-mono text-xl font-bold focus:border-zinc-900 focus:outline-none focus:ring-4 focus:ring-emerald-500/20",
+                "class": "w-full h-16 px-5 bg-white dark:bg-slate-900 border-2 border-zinc-300 dark:border-slate-700 rounded-2xl text-zinc-950 dark:text-white font-mono text-xl font-bold focus:border-zinc-900 dark:focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-500/20",
                 "maxlength": "11",
                 "pattern": "^[0-9]{1,11}$",
                 "placeholder": "Ex: 1 ou 00000000001",
             }),
             "nome_completo": forms.TextInput(attrs={
-                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base font-bold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                "class": "w-full h-14 px-4 bg-white dark:bg-slate-900 border-2 border-zinc-300 dark:border-slate-700 rounded-2xl text-zinc-950 dark:text-white text-base font-bold focus:border-zinc-900 dark:focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500",
                 "placeholder": "Nome completo do estudante",
             }),
             "pronome": forms.TextInput(attrs={
-                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base font-bold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                "class": "w-full h-14 px-4 bg-white dark:bg-slate-900 border-2 border-zinc-300 dark:border-slate-700 rounded-2xl text-zinc-950 dark:text-white text-base font-bold focus:border-zinc-900 dark:focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500",
                 "placeholder": "Ex: Ele/Dele, Ela/Dela",
             }),
             "categoria": forms.Select(attrs={
-                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base font-bold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                "class": "w-full h-14 px-4 bg-white dark:bg-slate-900 border-2 border-zinc-300 dark:border-slate-700 rounded-2xl text-zinc-950 dark:text-white text-base font-bold focus:border-zinc-900 dark:focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500",
             }),
             "status_elegibilidade": forms.Select(attrs={
-                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base font-bold focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                "class": "w-full h-14 px-4 bg-white dark:bg-slate-900 border-2 border-zinc-300 dark:border-slate-700 rounded-2xl text-zinc-950 dark:text-white text-base font-bold focus:border-zinc-900 dark:focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500",
             }),
             "motivo_inelegibilidade": forms.TextInput(attrs={
-                "class": "w-full h-14 px-4 bg-white border-2 border-zinc-300 rounded-2xl text-zinc-950 text-base focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-emerald-500",
+                "class": "w-full h-14 px-4 bg-white dark:bg-slate-900 border-2 border-zinc-300 dark:border-slate-700 rounded-2xl text-zinc-950 dark:text-white text-base focus:border-zinc-900 dark:focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500",
                 "placeholder": "Opcional: motivo do trancamento, etc.",
             }),
             "permite_dois_almocos_por_janta": forms.CheckboxInput(attrs={
-                "class": "w-7 h-7 text-emerald-600 bg-white border-2 border-zinc-400 rounded-xl",
+                "class": "w-7 h-7 text-emerald-600 bg-white dark:bg-slate-900 border-2 border-zinc-400 dark:border-slate-600 rounded-xl",
             }),
             "permite_duas_jantas_por_almoco": forms.CheckboxInput(attrs={
-                "class": "w-7 h-7 text-emerald-600 bg-white border-2 border-zinc-400 rounded-xl",
+                "class": "w-7 h-7 text-emerald-600 bg-white dark:bg-slate-900 border-2 border-zinc-400 dark:border-slate-600 rounded-xl",
             }),
         }
 

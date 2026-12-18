@@ -12,14 +12,6 @@
             <p class="text-slate-500 dark:text-slate-400 text-sm mt-1">Cadastre novos operadores e configure permissões de acesso por módulo.</p>
         </div>
         <div class="flex items-center gap-3">
-            <button
-                type="button"
-                onclick="alternarTemaAdmin()"
-                class="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold text-xs flex items-center gap-2 shadow-sm"
-            >
-                <span class="dark:hidden">🌙 Modo Escuro</span>
-                <span class="hidden dark:inline">☀️ Modo Claro</span>
-            </button>
             <a href="{% url 'core:admin_funcionario_create' %}" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-xl text-xs transition-colors shadow-sm flex items-center gap-1.5">
                 <span>+</span> Novo Funcionário
             </a>
@@ -114,6 +106,7 @@
                 </tbody>
             </table>
         </div>
+        {% include "partials/_pagination.html" %}
     </div>
 </div>
 {% endblock %}
