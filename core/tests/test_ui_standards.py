@@ -84,3 +84,33 @@ class UIStandardsTestCase(TestCase):
         self.assertEqual(resp_alunos.status_code, 200)
         self.assertContains(resp_alunos, 'aria-label="Paginação"')
         self.assertContains(resp_alunos, "page=2")
+
+    def test_zero_alert_confirm_prompt_nativos(self):
+        import re
+        pastas = [Path(settings.BASE_DIR) / "templates", Path(settings.BASE_DIR) / "static" / "js"]
+        padrao_alert = re.compile(r"\b(?:window\.)?(?:alert|prompt)\s*\(")
+        padrao_confirm = re.compile(r"(?<!BandexUI\.)(?<!\.ui\.)\bconfirm\s*\(")
+
+        for pasta in pastas:
+            for arq in pasta.rglob("*"):
+                if arq.suffix not in (".html", ".js") or arq.name == "bandex_ui.js":
+                    continue
+                conteudo = arq.read_text(encoding="utf-8")
+                self.assertIsNone(
+                    padrao_alert.search(conteudo),
+                    f"Diálogo nativo alert/prompt encontrado em {arq}",
+                )
+                self.assertIsNone(
+                    padrao_confirm.search(conteudo),
+                    f"Diálogo nativo confirm() encontrado em {arq}",
+                )
+
+    def test_zero_esc_map_duplicado_nos_templates_e_js(self):
+        pastas = [Path(settings.BASE_DIR) / "templates", Path(settings.BASE_DIR) / "static" / "js"]
+        for pasta in pastas:
+            for arq in pasta.rglob("*"):
+                if arq.suffix not in (".html", ".js") or arq.name == "bandex_utils.js":
+                    continue
+                conteudo = arq.read_text(encoding="utf-8")
+                self.assertNotIn("_LOCAL_ESCAPE_MAP", conteudo, f"_LOCAL_ESCAPE_MAP duplicado em {arq}")
+                self.assertNotIn("_escMap", conteudo, f"_escMap duplicado em {arq}")

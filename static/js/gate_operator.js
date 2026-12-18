@@ -139,15 +139,8 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    const _LOCAL_ESCAPE_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" };
-    const _fallbackEsc = (v) => (v === null || v === undefined ? "" : String(v).replace(/[&<>"'`]/g, (c) => _LOCAL_ESCAPE_MAP[c]));
-    const _fallbackSafeUrl = (v) => {
-        const s = String(v || "").trim();
-        if ((s.startsWith("/") && !s.startsWith("//") && !s.startsWith("/\\")) || /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) {
-            return _fallbackEsc(s);
-        }
-        return "";
-    };
+    const _fallbackEsc = (v) => (window.BandexUtils ? window.BandexUtils.escapeHtml(v) : String(v || ""));
+    const _fallbackSafeUrl = (v) => (window.BandexUtils ? window.BandexUtils.safeUrl(v) : "");
 
     function renderizarResultadoOperador(data) {
         if (!resultContainer) return;

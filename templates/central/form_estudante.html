@@ -194,12 +194,12 @@ function carregarFotoArquivo(input) {
     const maxBytes = 5 * 1024 * 1024;
 
     if (!tiposPermitidos.includes(file.type)) {
-        alert('Formato inválido. Envie apenas imagens JPEG, PNG ou WEBP.');
+        BandexUI.toast('Formato inválido. Envie apenas imagens JPEG, PNG ou WEBP.', 'error');
         input.value = '';
         return;
     }
     if (file.size > maxBytes) {
-        alert('A imagem selecionada excede o limite máximo de 5 MB.');
+        BandexUI.toast('A imagem selecionada excede o limite máximo de 5 MB.', 'error');
         input.value = '';
         return;
     }
@@ -231,7 +231,7 @@ function carregarFotoArquivo(input) {
             input.value = '';
         };
         img.onerror = function() {
-            alert('Não foi possível processar a imagem selecionada.');
+            BandexUI.toast('Não foi possível processar a imagem selecionada.', 'error');
             input.value = '';
         };
         img.src = e.target.result;

@@ -70,9 +70,13 @@
                 <a href="{% url 'core:admin_ponto_update' ponto.pk %}" class="flex-1 text-center py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs transition-colors">
                     Editar Dados
                 </a>
-                <form action="{% url 'core:admin_ponto_toggle' ponto.pk %}" method="POST" class="inline">
+                <form action="{% url 'core:admin_ponto_toggle' ponto.pk %}" method="POST" class="inline" x-data>
                     {% csrf_token %}
-                    <button type="submit" class="px-3 py-2 rounded-xl text-xs font-bold transition-colors {% if ponto.ativo %}bg-rose-100 hover:bg-rose-200 dark:bg-rose-950 text-rose-700 dark:text-rose-300{% else %}bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300{% endif %}">
+                    <button
+                        type="submit"
+                        {% if ponto.ativo %}@click.prevent="async () => { if (await BandexUI.confirm({ title: 'Desativar Catraca?', message: 'O terminal {{ ponto.nome|escapejs }} deixará de aceitar leituras.', confirmLabel: 'Desativar', variant: 'danger' })) { $el.closest('form').submit(); } }"{% endif %}
+                        class="px-3 py-2 rounded-xl text-xs font-bold transition-colors {% if ponto.ativo %}bg-rose-100 hover:bg-rose-200 dark:bg-rose-950 text-rose-700 dark:text-rose-300{% else %}bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300{% endif %}"
+                    >
                         {% if ponto.ativo %}Desativar{% else %}Ativar{% endif %}
                     </button>
                 </form>

@@ -234,7 +234,7 @@ function entradaNFForm() {
         },
         validarFormulario(event) {
             if (this.itens.length === 0) {
-                alert('Adicione pelo menos um item à nota fiscal.');
+                BandexUI.toast('Adicione pelo menos um item à nota fiscal.', 'warning');
                 event.preventDefault();
             }
         }

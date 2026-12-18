@@ -1,0 +1,72 @@
+<!-- Região Global de Toasts -->
+<div
+    x-data
+    aria-live="polite"
+    class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2.5 max-w-sm w-[calc(100%-2rem)] pointer-events-none"
+>
+    <template x-for="t in $store.ui.toasts" :key="t.id">
+        <div
+            @mouseenter="t.paused = true"
+            @mouseleave="t.paused = false"
+            :role="t.type === 'error' ? 'alert' : 'status'"
+            class="pointer-events-auto rounded-2xl p-4 shadow-xl border flex items-start justify-between gap-3 text-xs sm:text-sm font-semibold transition-all"
+            :class="{
+                'bg-emerald-50 border-emerald-200 text-emerald-950 dark:bg-emerald-950/90 dark:border-emerald-800 dark:text-emerald-100': t.type === 'success',
+                'bg-rose-50 border-rose-200 text-rose-950 dark:bg-rose-950/90 dark:border-rose-800 dark:text-rose-100': t.type === 'error',
+                'bg-amber-50 border-amber-200 text-amber-950 dark:bg-amber-950/90 dark:border-amber-800 dark:text-amber-100': t.type === 'warning',
+                'bg-white border-zinc-200 text-zinc-900 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-100': t.type === 'info'
+            }"
+        >
+            <span class="flex-1 leading-snug" x-text="t.message"></span>
+            <button
+                type="button"
+                @click="$store.ui.dismissToast(t.id)"
+                aria-label="Fechar notificação"
+                class="p-1 rounded-lg opacity-70 hover:opacity-100 transition-opacity shrink-0"
+            >✕</button>
+        </div>
+    </template>
+</div>
+
+<!-- Modal Global de Confirmação -->
+<div
+    x-data
+    x-show="$store.ui.modal.open"
+    x-cloak
+    @keydown.escape.window="if ($store.ui.modal.open) $store.ui.resolveConfirm(false)"
+    role="alertdialog"
+    aria-modal="true"
+    aria-labelledby="bandex-confirm-title"
+    aria-describedby="bandex-confirm-desc"
+    class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-zinc-950/60 backdrop-blur-sm"
+>
+    <div
+        @click.outside="$store.ui.resolveConfirm(false)"
+        class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
+    >
+        <h2 id="bandex-confirm-title" class="text-lg font-black text-zinc-950 dark:text-white" x-text="$store.ui.modal.title"></h2>
+        <p id="bandex-confirm-desc" class="text-sm text-zinc-600 dark:text-slate-300 whitespace-pre-line leading-relaxed" x-text="$store.ui.modal.message"></p>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+            <button
+                id="bandex-confirm-cancel-btn"
+                type="button"
+                @click="$store.ui.resolveConfirm(false)"
+                class="px-4 py-2.5 rounded-xl text-xs font-bold border border-zinc-300 dark:border-slate-700 text-zinc-700 dark:text-slate-200 hover:bg-zinc-100 dark:hover:bg-slate-800 transition-colors"
+                x-text="$store.ui.modal.cancelLabel"
+            ></button>
+            <button
+                id="bandex-confirm-ok-btn"
+                type="button"
+                @click="$store.ui.resolveConfirm(true)"
+                class="px-5 py-2.5 rounded-xl text-xs font-black text-white shadow-sm transition-colors"
+                :class="{
+                    'bg-rose-600 hover:bg-rose-500': $store.ui.modal.variant === 'danger',
+                    'bg-amber-600 hover:bg-amber-500': $store.ui.modal.variant === 'warning',
+                    'bg-emerald-600 hover:bg-emerald-500': $store.ui.modal.variant === 'primary'
+                }"
+                x-text="$store.ui.modal.confirmLabel"
+            ></button>
+        </div>
+    </div>
+</div>

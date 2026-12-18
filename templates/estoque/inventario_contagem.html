@@ -133,11 +133,16 @@
         </div>
 
         {% if inventario.status != 'APROVADO' %}
-        <div class="flex items-center justify-end gap-3 pt-2">
-            <button type="submit" name="acao" value="salvar" class="px-5 py-2.5 rounded-xl border border-zinc-300 dark:border-slate-700 text-zinc-700 dark:text-slate-300 font-bold text-sm hover:bg-zinc-100 dark:hover:bg-slate-800 transition-colors">
+        <div x-data="{ acao: 'salvar' }" class="flex items-center justify-end gap-3 pt-2">
+            <input type="hidden" name="acao" :value="acao">
+            <button type="submit" @click="acao = 'salvar'" class="px-5 py-2.5 rounded-xl border border-zinc-300 dark:border-slate-700 text-zinc-700 dark:text-slate-300 font-bold text-sm hover:bg-zinc-100 dark:hover:bg-slate-800 transition-colors">
                 💾 Salvar Parcialmente
             </button>
-            <button type="submit" name="acao" value="aprovar" onclick="return confirm('Deseja realmente APROVAR o inventário? Serão gerados lançamentos automáticos no histórico para corrigir os saldos das divergências.')" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-sm shadow-md transition-all flex items-center gap-2">
+            <button
+                type="button"
+                @click="async () => { if (await BandexUI.confirm({ title: 'Aprovar Inventário?', message: 'Serão gerados lançamentos automáticos no histórico para corrigir os saldos das divergências.', confirmLabel: 'Aprovar & Conciliar', variant: 'danger' })) { acao = 'aprovar'; $nextTick(() => $el.closest('form').submit()); } }"
+                class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-sm shadow-md transition-all flex items-center gap-2"
+            >
                 <span>✓</span> Aprovar & Conciliar Balanço
             </button>
         </div>

@@ -95,6 +95,52 @@
         });
     }
 
+    async function requestJson(url, options) {
+        const opts = options || {};
+        const method = (opts.method || "GET").toUpperCase();
+        const safeEndpoint = sanitizeUrl(url);
+        if (!safeEndpoint || !safeEndpoint.startsWith("/")) {
+            throw new Error("Endpoint inválido.");
+        }
+        const fetchOpts = {
+            method: method,
+            headers: method === "GET" ? { "Accept": "application/json" } : jsonHeaders(),
+            signal: opts.signal || undefined,
+        };
+        if (opts.payload !== undefined && opts.payload !== null && method !== "GET") {
+            fetchOpts.body = JSON.stringify(opts.payload);
+        }
+        const resp = await fetch(safeEndpoint, fetchOpts);
+        let data = null;
+        try {
+            data = await resp.json();
+        } catch (e) {
+            data = null;
+        }
+        if (!resp.ok) {
+            const msg = (data && (data.error || data.mensagem || data.detail)) || ("Erro HTTP " + resp.status);
+            const err = new Error(msg);
+            err.status = resp.status;
+            err.data = data;
+            throw err;
+        }
+        return data;
+    }
+
+    function formatLocalISO(dateObj) {
+        const d = dateObj instanceof Date ? dateObj : new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return `${y}-${m}-${day}`;
+    }
+
+    function addDays(dateObj, days) {
+        const d = dateObj instanceof Date ? new Date(dateObj.getTime()) : new Date();
+        d.setDate(d.getDate() + Number(days || 0));
+        return d;
+    }
+
     global.BandexUtils = {
         getCookie,
         getCsrfToken,
@@ -103,5 +149,8 @@
         safeUrl,
         jsonHeaders,
         postJson,
+        requestJson,
+        formatLocalISO,
+        addDays,
     };
 })(window);

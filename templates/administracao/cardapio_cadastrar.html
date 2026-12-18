@@ -1000,7 +1000,7 @@ function cardapioApp() {
         // --- SALVAR COMO NOVO MODELO PRÉ-PROGRAMADO ---
         abrirModalSalvarModelo() {
             if (!this.form.proteina_principal || !this.form.opcao_vegana || !this.form.guarnicao) {
-                alert('Para salvar como modelo pré-programado, selecione pelo menos a Proteína Principal, Opção Vegana e Guarnição.');
+                BandexUI.toast('Para salvar como modelo pré-programado, selecione pelo menos a Proteína Principal, Opção Vegana e Guarnição.', 'warning');
                 return;
             }
             this.novoModelo.nome = '';
@@ -1011,7 +1011,7 @@ function cardapioApp() {
 
         async salvarModeloPreprogramado() {
             if (!this.novoModelo.nome.trim()) {
-                alert('Digite um nome para a refeição pré-programada.');
+                BandexUI.toast('Digite um nome para a refeição pré-programada.', 'warning');
                 return;
             }
 
@@ -1032,10 +1032,7 @@ function cardapioApp() {
             try {
                 const resp = await fetch('/api/v1/administracao/modelos-cardapio/novo/', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': getCsrfToken(),
-                    },
+                    headers: BandexUtils.jsonHeaders(),
                     body: JSON.stringify(payload),
                 });
                 const res = await resp.json();
@@ -1045,32 +1042,35 @@ function cardapioApp() {
                     this.mostrarModelos = true;
                     this.alertaModeloCarregado = `Novo modelo "${res.modelo.nome}" salvo com sucesso e pronto para uso!`;
                 } else {
-                    alert(res.error || 'Erro ao salvar modelo pré-programado.');
+                    BandexUI.toast(res.error || 'Erro ao salvar modelo pré-programado.', 'error');
                 }
             } catch (e) {
-                alert('Erro de conexão ao salvar modelo pré-programado.');
+                BandexUI.toast('Erro de conexão ao salvar modelo pré-programado.', 'error');
             }
         },
 
         async excluirModelo(id) {
-            if (!confirm('Deseja desativar esta refeição pré-programada?')) return;
+            const confirmado = await BandexUI.confirm({
+                title: 'Desativar Modelo?',
+                message: 'Deseja desativar esta refeição pré-programada?',
+                confirmLabel: 'Desativar',
+                variant: 'danger',
+            });
+            if (!confirmado) return;
             const idSeguro = encodeURIComponent(Number(id));
             try {
                 const resp = await fetch(`/api/v1/administracao/modelos-cardapio/${idSeguro}/excluir/`, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': getCsrfToken(),
-                    },
+                    headers: BandexUtils.jsonHeaders(),
                 });
                 const res = await resp.json();
                 if (resp.ok && res.sucesso) {
                     this.modelosPreprogramados = this.modelosPreprogramados.filter(m => m.id !== id);
                 } else {
-                    alert(res.error || 'Erro ao desativar modelo.');
+                    BandexUI.toast(res.error || 'Erro ao desativar modelo.', 'error');
                 }
             } catch (e) {
-                alert('Erro de conexão ao desativar modelo.');
+                BandexUI.toast('Erro de conexão ao desativar modelo.', 'error');
             }
         },
 
@@ -1159,10 +1159,10 @@ function cardapioApp() {
                     this.busca[this.campoDestinoModal] = '';
                     this.fecharModalPersonalizado();
                 } else {
-                    alert(data.error || 'Erro ao cadastrar item.');
+                    BandexUI.toast(data.error || 'Erro ao cadastrar item.', 'error');
                 }
             } catch (e) {
-                alert('Erro de conexão ao cadastrar item.');
+                BandexUI.toast('Erro de conexão ao cadastrar item.', 'error');
             }
         },
 

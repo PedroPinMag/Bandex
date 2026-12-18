@@ -438,7 +438,7 @@
         if (temJantar) turnos.push("JANTAR");
 
         if (turnos.length === 0) {
-            alert("Selecione pelo menos um turno de refeição (Almoço ou Jantar).");
+            BandexUI.toast("Selecione pelo menos um turno de refeição (Almoço ou Jantar).", "warning");
             return;
         }
 
@@ -467,7 +467,7 @@
             const data = await response.json();
 
             if (!data.sucesso) {
-                alert(data.mensagem || "Erro na otimização.");
+                BandexUI.toast(data.mensagem || "Erro na otimização.", "error");
                 return;
             }
 
@@ -477,7 +477,7 @@
             resultadosContainer.scrollIntoView({ behavior: "smooth", block: "start" });
         } catch (err) {
             console.error(err);
-            alert("Erro de comunicação com o servidor ao executar a otimização.");
+            BandexUI.toast("Erro de comunicação com o servidor ao executar a otimização.", "error");
         } finally {
             btnExecutar.disabled = false;
             btnText.textContent = "EXECUTAR OTIMIZAÇÃO COM IA (MILP)";
@@ -501,8 +501,7 @@
         // Badges de distribuição proteica
         const badgesContainer = document.getElementById("badgesProteinas");
         badgesContainer.innerHTML = "";
-        const _escMap = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" };
-        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => (v == null ? "" : String(v).replace(/[&<>"'`]/g, ch => _escMap[ch])));
+        const esc = BandexUtils.escapeHtml;
         const protDist = resumo.distribuicao_proteinas || {};
         for (const [cat, qtd] of Object.entries(protDist)) {
             const badge = document.createElement("span");
@@ -736,13 +735,19 @@
 
     async function aprovarGradeOficial() {
         if (!GRADE_ATUAL || !GRADE_ATUAL.slots || GRADE_ATUAL.slots.length === 0) {
-            alert("Nenhuma grade gerada para aprovação.");
+            BandexUI.toast("Nenhuma grade gerada para aprovação.", "warning");
             return;
         }
 
         const sobrescrever = document.getElementById("checkSobrescrever").checked;
 
-        if (!confirm(`Deseja aprovar e persistir ${GRADE_ATUAL.slots.length} refeições na base oficial de Cardápios do Bandex?`)) {
+        const confirmado = await BandexUI.confirm({
+            title: "Aprovar Grade Gerada?",
+            message: `Deseja aprovar e persistir ${GRADE_ATUAL.slots.length} refeições na base oficial de Cardápios do Bandex?`,
+            confirmLabel: "Aprovar & Gravar",
+            variant: "primary",
+        });
+        if (!confirmado) {
             return;
         }
 
@@ -764,14 +769,16 @@
             const data = await response.json();
 
             if (data.sucesso) {
-                alert(`🎉 Sucesso! ${data.salvos} novos cardápios cadastrados e ${data.atualizados} atualizados no banco de dados!`);
-                window.location.href = "{% url 'core:admin_cardapios' %}";
+                BandexUI.toast(`Sucesso! ${data.salvos} novos cardápios cadastrados e ${data.atualizados} atualizados no banco de dados!`, "success");
+                setTimeout(() => {
+                    window.location.href = "{% url 'core:admin_cardapios' %}";
+                }, 800);
             } else {
-                alert(data.mensagem || "Erro ao salvar a grade.");
+                BandexUI.toast(data.mensagem || "Erro ao salvar a grade.", "error");
             }
         } catch (err) {
             console.error(err);
-            alert("Erro ao enviar a grade aprovada para gravação no banco de dados.");
+            BandexUI.toast("Erro ao enviar a grade aprovada para gravação no banco de dados.", "error");
         } finally {
             btnAprovarTopo.disabled = false;
             btnAprovarRodape.disabled = false;

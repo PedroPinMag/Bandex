@@ -311,7 +311,7 @@
         const dataFim = new Date(dataInicio);
         dataFim.setDate(dataFim.getDate() + (dias - 1));
 
-        inputFim.value = _formatarDataLocalISO(dataFim);
+        inputFim.value = BandexUtils.formatLocalISO(dataFim);
         recalcularCompras();
     }
 
@@ -345,7 +345,7 @@
 
             const data = await response.json();
             if (!data.sucesso) {
-                alert(data.mensagem || "Erro ao calcular compras.");
+                BandexUI.toast(data.mensagem || "Erro ao calcular compras.", "error");
                 return;
             }
 
@@ -353,7 +353,7 @@
             renderizarPainelCompras(DADOS_COMPRAS);
         } catch (err) {
             console.error(err);
-            alert("Erro de comunicação ao calcular compras.");
+            BandexUI.toast("Erro de comunicação ao calcular compras.", "error");
         } finally {
             btnRecalcular.disabled = false;
             loadingCompras.classList.add("hidden");
@@ -361,8 +361,7 @@
     }
 
     function renderizarPainelCompras(dados) {
-        const _escMap = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" };
-        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => (v == null ? "" : String(v).replace(/[&<>"'`]/g, ch => _escMap[ch])));
+        const esc = BandexUtils.escapeHtml;
         const totais = dados.totais || {};
         document.getElementById("kpiRefeicoes").textContent = totais.total_refeicoes_planejadas || 0;
         document.getElementById("kpiComensais").textContent = Number(totais.total_comensais_previstos || 0).toLocaleString("pt-BR");
@@ -404,8 +403,7 @@
 
     function filtrarTabelaInsumos() {
         if (!DADOS_COMPRAS || !DADOS_COMPRAS.itens) return;
-        const _escMap = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" };
-        const esc = window.BandexUtils ? window.BandexUtils.escapeHtml : (v => (v == null ? "" : String(v).replace(/[&<>"'`]/g, ch => _escMap[ch])));
+        const esc = BandexUtils.escapeHtml;
 
         const busca = (document.getElementById("filtroBuscaInsumo").value || "").toLowerCase().trim();
         const catFiltro = document.getElementById("filtroCategoria").value;
@@ -547,11 +545,11 @@
                     renderizarPainelCompras(DADOS_COMPRAS);
                 }
             } else {
-                alert(data.mensagem || "Erro ao atualizar estoque.");
+                BandexUI.toast(data.mensagem || "Erro ao atualizar estoque.", "error");
             }
         } catch (err) {
             console.error(err);
-            alert("Erro de comunicação ao salvar estoque.");
+            BandexUI.toast("Erro de comunicação ao salvar estoque.", "error");
         }
     }
 

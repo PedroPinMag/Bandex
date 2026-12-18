@@ -257,22 +257,33 @@ function liveDashboardApp() {
         },
 
         async alterarTurno(acao) {
-            try {
-                const resp = await fetch('/api/v1/administracao/turno/', {
-                    method: 'POST',
-                    headers: window.BandexUtils ? window.BandexUtils.jsonHeaders() : { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ acao }),
+            if (acao === 'FECHAR_TODOS') {
+                const ok = await BandexUI.confirm({
+                    title: 'Fechar Todas as Catracas?',
+                    message: 'Todos os turnos serão encerrados imediatamente e novos acessos serão bloqueados.',
+                    confirmLabel: 'Fechar Todas',
+                    variant: 'warning',
                 });
-                const res = await resp.json();
-                if (resp.ok) {
-                    this.statusTurnos = res;
-                    this._falhasConsecutivas = 0;
-                    this.atualizarMetricas();
-                } else {
-                    alert(res.error || "Erro ao alterar turno.");
-                }
+                if (!ok) return;
+            } else if (acao === 'TOGGLE_EMERGENCIA' && !this.statusTurnos.bloqueio_emergencia) {
+                const ok = await BandexUI.confirm({
+                    title: 'Ativar Bloqueio Total de Emergência?',
+                    message: 'Todas as catracas do Restaurante Universitário serão bloqueadas imediatamente.',
+                    confirmLabel: 'Ativar Bloqueio',
+                    variant: 'danger',
+                });
+                if (!ok) return;
+            }
+            try {
+                const res = await BandexUtils.requestJson('/api/v1/administracao/turno/', {
+                    method: 'POST',
+                    payload: { acao },
+                });
+                this.statusTurnos = res;
+                this._falhasConsecutivas = 0;
+                this.atualizarMetricas();
             } catch (e) {
-                alert("Erro de conexão ao tentar alterar o turno.");
+                BandexUI.toast(e.message || 'Erro de conexão ao tentar alterar o turno.', 'error');
             }
         },
 

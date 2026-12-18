@@ -316,29 +316,31 @@ function instagramApp() {
         mensagemSucesso: '',
 
         async gerarCardapiosSemanaBanco(semanaStr) {
-            if (!confirm('Deseja popular o banco de dados com cardápios variados para esta semana inteira (Segunda a Domingo, Almoço e Jantar)?')) {
-                return;
-            }
+            const confirmado = await BandexUI.confirm({
+                title: 'Popular Semana Completa?',
+                message: 'Deseja popular o banco de dados com cardápios variados para esta semana inteira (Segunda a Domingo, Almoço e Jantar)?',
+                confirmLabel: 'Popular Semana',
+                variant: 'warning',
+            });
+            if (!confirmado) return;
             this.gerando = true;
             this.mensagemSucesso = '';
 
             try {
-                const resp = await fetch('/api/v1/administracao/cardapios/instagram/seed-semana/', {
+                const data = await BandexUtils.requestJson('/api/v1/administracao/cardapios/instagram/seed-semana/', {
                     method: 'POST',
-                    headers: window.BandexUtils ? window.BandexUtils.jsonHeaders() : { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ semana: semanaStr }),
+                    payload: { semana: semanaStr },
                 });
-                const data = await resp.json();
-                if (resp.ok && data.sucesso) {
+                if (data && data.sucesso) {
                     this.mensagemSucesso = data.mensagem;
                     setTimeout(() => {
                         window.location.reload();
                     }, 1200);
                 } else {
-                    alert(data.error || 'Erro ao gerar cardápios da semana.');
+                    BandexUI.toast((data && data.error) || 'Erro ao gerar cardápios da semana.', 'error');
                 }
             } catch (e) {
-                alert('Erro de comunicação ao gerar cardápios.');
+                BandexUI.toast(e.message || 'Erro de comunicação ao gerar cardápios.', 'error');
             } finally {
                 this.gerando = false;
             }

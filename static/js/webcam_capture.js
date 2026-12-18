@@ -45,7 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
     async function abrirCamera() {
         if (!modal || !video || abrindoCamera) return;
         if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
-            alert("Câmera indisponível neste navegador ou contexto (é necessário acesso via HTTPS ou localhost).");
+            if (window.BandexUI) window.BandexUI.toast("Câmera indisponível neste navegador ou contexto (é necessário acesso via HTTPS ou localhost).", "error");
             return;
         }
         abrindoCamera = true;
@@ -82,7 +82,7 @@ document.addEventListener("DOMContentLoaded", () => {
             } else if (err && err.name === "NotFoundError") {
                 detalhe = "Nenhuma câmera conectada foi encontrada.";
             }
-            alert(detalhe);
+            if (window.BandexUI) window.BandexUI.toast(detalhe, "error");
             fecharCamera();
         } finally {
             abrindoCamera = false;
