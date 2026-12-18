@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Romaneio {{ requisicao.codigo }}</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 24px; color: #111; }
+        h1 { font-size: 18px; margin-bottom: 4px; }
+        .meta { font-size: 12px; color: #555; margin-bottom: 16px; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+        th { background: #f4f4f5; }
+        @media print { .no-print { display: none; } }
+    </style>
+</head>
+<body>
+    <button class="no-print" onclick="window.print()">Imprimir Romaneio</button>
+    <h1>Romaneio de Separação — {{ requisicao.codigo }}</h1>
+    <div class="meta">
+        Data: {{ requisicao.data_refeicao|date:"d/m/Y" }} |
+        Refeição: {{ requisicao.get_tipo_refeicao_display }} |
+        Comensais: {{ requisicao.comensais_previstos }} |
+        Status: {{ requisicao.get_status_display }}
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Insumo</th>
+                <th>Quantidade Solicitada</th>
+                <th>Conferência</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in requisicao.itens.all %}
+            <tr>
+                <td>{{ item.insumo.nome }}</td>
+                <td>{{ item.quantidade_solicitada|floatformat:3 }} {{ item.insumo.unidade_base }}</td>
+                <td>[ ] Separado</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

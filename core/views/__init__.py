@@ -81,6 +81,9 @@ from .estoque_views import (
     LoteTransferirView,
     LoteQuarentenaView,
     MovimentacoesGlobalListView,
+    EstoqueInsumosBuscaAPIView,
+    EstoqueLotesBuscaAPIView,
+    RequisicaoRomaneioPrintView,
     InventarioEstoqueListView,
     InventarioContagemView,
 )

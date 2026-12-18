@@ -825,3 +825,63 @@ class MovimentacoesGlobalListView(PermissaoEstoqueMixin, View):
             "q": q,
             "tipos_choices": TipoMovimentacaoEstoque.choices,
         })
+
+
+class EstoqueInsumosBuscaAPIView(PermissaoEstoqueMixin, View):
+    def get(self, request: HttpRequest) -> HttpResponse:
+        from django.http import JsonResponse
+        q = request.GET.get("q", "").strip()
+        qs = Insumo.objects.filter(ativo=True)
+        if q:
+            qs = qs.filter(Q(nome__icontains=q) | Q(codigo_sku__icontains=q))
+        results = [
+            {
+                "id": i.pk,
+                "nome": i.nome,
+                "sku": i.codigo_sku,
+                "unidade": i.unidade_base,
+                "custo_unitario": float(i.custo_unitario),
+                "estoque_atual": float(i.estoque_atual),
+            }
+            for i in qs.order_by("nome")[:20]
+        ]
+        return JsonResponse({"results": results})
+
+
+class EstoqueLotesBuscaAPIView(PermissaoEstoqueMixin, View):
+    def get(self, request: HttpRequest) -> HttpResponse:
+        from django.http import JsonResponse
+        insumo_id = request.GET.get("insumo_id")
+        q = request.GET.get("q", "").strip()
+        qs = LoteInsumo.objects.filter(
+            status=StatusLote.ATIVO,
+            quantidade_atual__gt=Decimal("0.000"),
+        ).select_related("insumo", "local_armazenamento")
+        if insumo_id:
+            qs = qs.filter(insumo_id=insumo_id)
+        if q:
+            qs = qs.filter(Q(numero_lote__icontains=q) | Q(insumo__nome__icontains=q))
+        results = [
+            {
+                "id": l.pk,
+                "numero_lote": l.numero_lote,
+                "insumo": l.insumo.nome,
+                "local": l.local_armazenamento.nome,
+                "validade": l.data_validade.strftime("%d/%m/%Y"),
+                "quantidade_atual": float(l.quantidade_atual),
+                "custo_unitario": float(l.custo_unitario_aquisicao),
+            }
+            for l in qs.order_by("data_validade")[:20]
+        ]
+        return JsonResponse({"results": results})
+
+
+class RequisicaoRomaneioPrintView(PermissaoEstoqueMixin, View):
+    def get(self, request: HttpRequest, pk: int) -> HttpResponse:
+        req = get_object_or_404(
+            RequisicaoProducao.objects.select_related("cardapio", "nutricionista_responsavel").prefetch_related(
+                "itens__insumo"
+            ),
+            pk=pk,
+        )
+        return render(request, "estoque/requisicao_romaneio_print.html", {"requisicao": req})
