@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Livro-Razão de Movimentações - Bandex{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-zinc-200 dark:border-slate-800">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-2">
+                <span>📒</span>
+                <span>Livro-Razão de Movimentações</span>
+            </h1>
+            <p class="text-sm font-semibold text-zinc-600 dark:text-slate-400 mt-1">
+                Histórico imutável de entradas, saídas, transferências e ajustes de estoque.
+            </p>
+        </div>
+        <a href="?tipo={{ tipo_filtro }}&q={{ q }}&export=csv" class="h-10 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-sm inline-flex items-center gap-2">
+            <span>⬇️</span> Exportar CSV
+        </a>
+    </div>
+
+    {% include "estoque/_estoque_nav.html" with active_menu="movimentacoes" %}
+
+    <form method="GET" class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap gap-3 items-end">
+        <div class="flex-1 min-w-[200px]">
+            <label class="block text-xs font-bold uppercase text-zinc-500 mb-1">Buscar</label>
+            <input type="text" name="q" value="{{ q }}" placeholder="Insumo ou documento..." class="w-full bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-bold uppercase text-zinc-500 mb-1">Tipo</label>
+            <select name="tipo" class="bg-zinc-50 dark:bg-slate-800 border border-zinc-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm">
+                <option value="">Todos</option>
+                {% for val, label in tipos_choices %}
+                <option value="{{ val }}" {% if tipo_filtro == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="px-4 py-2 bg-zinc-900 dark:bg-slate-700 text-white font-bold rounded-xl text-sm">Filtrar</button>
+    </form>
+
+    <div class="bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm border-collapse">
+                <thead>
+                    <tr class="bg-zinc-50 dark:bg-slate-800/60 border-b border-zinc-200 dark:border-slate-800 text-xs uppercase text-zinc-500 font-black">
+                        <th class="py-3 px-4">Data/Hora</th>
+                        <th class="py-3 px-4">Tipo</th>
+                        <th class="py-3 px-4">Insumo</th>
+                        <th class="py-3 px-4 text-right">Qtd</th>
+                        <th class="py-3 px-4 text-right">Saldo Após</th>
+                        <th class="py-3 px-4">Operador</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-zinc-100 dark:divide-slate-800">
+                    {% for m in movimentacoes %}
+                    <tr class="hover:bg-zinc-50/70 dark:hover:bg-slate-800/40">
+                        <td class="py-3 px-4 font-mono text-xs">{{ m.data_hora|date:"d/m/Y H:i" }}</td>
+                        <td class="py-3 px-4 text-xs font-bold">{{ m.get_tipo_display }}</td>
+                        <td class="py-3 px-4 font-bold text-zinc-900 dark:text-white">{{ m.insumo.nome }}</td>
+                        <td class="py-3 px-4 text-right font-mono font-bold {{ m.classe_cor_texto }}">{{ m.sinal_contabil }}{{ m.quantidade|floatformat:3 }}</td>
+                        <td class="py-3 px-4 text-right font-mono">{{ m.saldo_posterior|floatformat:3 }}</td>
+                        <td class="py-3 px-4 text-xs text-zinc-500">{{ m.operador.username|default:"Sistema" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="py-8 text-center text-zinc-500">Nenhuma movimentação encontrada.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% include "partials/_pagination.html" %}
+</div>
+{% endblock %}

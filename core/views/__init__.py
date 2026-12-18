@@ -78,6 +78,9 @@ from .estoque_views import (
     InsumoLotesDetailView,
     InsumoCatalogoListView,
     LoteGlobalListView,
+    LoteTransferirView,
+    LoteQuarentenaView,
+    MovimentacoesGlobalListView,
     InventarioEstoqueListView,
     InventarioContagemView,
 )

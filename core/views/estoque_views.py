@@ -745,3 +745,83 @@ class LoteGlobalListView(PermissaoEstoqueMixin, View):
             "status_filtro": status_f,
             "status_choices": StatusLote.choices,
         })
+
+
+class LoteTransferirView(PermissaoEstoqueMixin, View):
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        destino_id = request.POST.get("local_destino_id")
+        qtd_str = request.POST.get("quantidade", "").strip()
+        motivo = request.POST.get("motivo", "").strip()
+        try:
+            StockEngineService.transferir_lote_local(
+                lote_id=pk,
+                local_destino_id=int(destino_id),
+                quantidade=Decimal(qtd_str),
+                operador=request.user,
+                motivo=motivo,
+            )
+            messages.success(request, "Transferência de lote realizada com sucesso.")
+        except (EstoqueException, ValueError, TypeError, InvalidOperation) as e:
+            messages.error(request, f"Erro ao transferir lote: {e}")
+        return redirect("core:estoque_lotes_list")
+
+
+class LoteQuarentenaView(PermissaoEstoqueMixin, View):
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        lote = get_object_or_404(LoteInsumo, pk=pk)
+        lote.status = StatusLote.QUARENTENA if lote.status != StatusLote.QUARENTENA else StatusLote.ATIVO
+        lote.save(update_fields=["status", "atualizado_em"])
+        messages.success(request, f"Status do lote {lote.numero_lote} alterado para {lote.get_status_display()}.")
+        return redirect("core:estoque_lotes_list")
+
+
+class MovimentacoesGlobalListView(PermissaoEstoqueMixin, View):
+    def get(self, request: HttpRequest) -> HttpResponse:
+        import csv
+        from django.core.paginator import Paginator
+
+        qs = MovimentacaoEstoque.objects.select_related(
+            "insumo", "lote", "local_origem", "local_destino", "operador"
+        ).order_by("-data_hora")
+
+        tipo = request.GET.get("tipo", "").strip()
+        q = request.GET.get("q", "").strip()
+        if tipo:
+            qs = qs.filter(tipo=tipo)
+        if q:
+            qs = qs.filter(Q(insumo__nome__icontains=q) | Q(documento_fiscal__icontains=q))
+
+        if request.GET.get("export") == "csv":
+            def _safe_csv(val):
+                s = str(val or "")
+                return f"'{s}" if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
+
+            resp = HttpResponse(content_type="text/csv; charset=utf-8")
+            resp["Content-Disposition"] = 'attachment; filename="livro_razao_estoque.csv"'
+            writer = csv.writer(resp)
+            writer.writerow(["Data/Hora", "Tipo", "Insumo", "Lote", "Quantidade", "Saldo Após", "Operador", "Motivo"])
+            for m in qs[:5000]:
+                writer.writerow([
+                    timezone.localtime(m.data_hora).strftime("%d/%m/%Y %H:%M"),
+                    m.get_tipo_display(),
+                    _safe_csv(m.insumo.nome),
+                    _safe_csv(m.lote.numero_lote if m.lote else ""),
+                    f"{m.sinal_contabil}{m.quantidade}",
+                    str(m.saldo_posterior),
+                    _safe_csv(m.operador.username if m.operador else ""),
+                    _safe_csv(m.observacao_motivo),
+                ])
+            return resp
+
+        paginator = Paginator(qs, 30)
+        page_obj = paginator.get_page(request.GET.get("page"))
+        return render(request, "estoque/movimentacoes_list.html", {
+            "active_menu": "movimentacoes",
+            "movimentacoes": page_obj,
+            "page_obj": page_obj,
+            "paginator": paginator,
+            "is_paginated": page_obj.has_other_pages(),
+            "tipo_filtro": tipo,
+            "q": q,
+            "tipos_choices": TipoMovimentacaoEstoque.choices,
+        })

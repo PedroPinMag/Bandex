@@ -1370,6 +1370,7 @@ class InventarioEstoque(models.Model):
     status = models.CharField(
         max_length=20, choices=StatusInventario.choices, default=StatusInventario.ABERTO, db_index=True
     )
+    modo_cego = models.BooleanField(default=True)
     responsavel_abertura = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="inventarios_iniciados"
     )
