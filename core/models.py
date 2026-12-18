@@ -1464,3 +1464,30 @@ class ItemInventario(models.Model):
         else:
             self.diferenca = Decimal("0.000")
 
+
+
+class AuditEvent(ImmutableLedgerModel):
+    """
+    Trilha de Auditoria Administrativa Imutável (UPG-13).
+    """
+    operador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="audit_events",
+    )
+    acao = models.CharField(max_length=80, db_index=True)
+    alvo_modelo = models.CharField(max_length=80, blank=True, default="")
+    alvo_id = models.CharField(max_length=64, blank=True, default="")
+    detalhes = models.JSONField(default=dict, blank=True)
+    ip_origem = models.GenericIPAddressField(null=True, blank=True)
+    criado_em = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        verbose_name = "Evento de Auditoria"
+        verbose_name_plural = "Eventos de Auditoria"
+        ordering = ["-criado_em"]
+
+    def __str__(self):
+        return f"[{self.criado_em:%d/%m/%Y %H:%M}] {self.acao} ({self.alvo_modelo}:{self.alvo_id})"
