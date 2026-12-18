@@ -1,25 +1,41 @@
 {% load static %}
-<!-- Sub-navegação Redesenhada da Administração (Governança & Controle) -->
-<div class="flex flex-wrap gap-2 pb-2 mb-6 text-sm font-semibold">
-    <a href="{% url 'core:admin_dashboard' %}" class="px-4 py-2 {% if active_menu == 'live' %}bg-purple-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
-        <span>⚡</span> Painel Live
-    </a>
-    <a href="{% url 'core:admin_super_log' %}" class="px-4 py-2 {% if active_menu == 'super_log' %}bg-purple-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
-        <span>🛡️</span> Log de Auditoria
-    </a>
-    <a href="{% url 'core:admin_alunos' %}" class="px-4 py-2 {% if active_menu == 'alunos' %}bg-purple-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
-        <span>🎓</span> Análise de Alunos & Cotas
-    </a>
-    <a href="{% url 'core:admin_funcionarios' %}" class="px-4 py-2 {% if active_menu == 'funcionarios' %}bg-purple-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
-        <span>👥</span> Operadores & Permissões
-    </a>
-    <a href="{% url 'core:admin_pontos' %}" class="px-4 py-2 {% if active_menu == 'pontos' %}bg-purple-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
-        <span>🚧</span> Pontos de Entrada & Catracas
-    </a>
-    <a href="{% url 'core:admin_calendario' %}" class="px-4 py-2 {% if active_menu == 'admin_calendario' %}bg-purple-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
-        <span>📆</span> Calendário Acadêmico
-    </a>
-    <a href="{% url 'core:admin_ia_saude' %}" class="px-4 py-2 {% if active_menu == 'ia_saude' %}bg-purple-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
-        <span>🤖</span> Saúde da IA
-    </a>
+<!-- Sub-navegação Compacta da Administração (Sem Quebra de Linha) -->
+<div class="flex items-center justify-between gap-2 pb-3 mb-6 border-b border-slate-200 dark:border-slate-800 text-sm font-semibold">
+    <div class="flex items-center gap-2">
+        <a href="{% url 'core:admin_dashboard' %}" class="px-3.5 py-2 {% if active_menu == 'live' %}bg-purple-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
+            <span>⚡</span> Painel Live
+        </a>
+        <a href="{% url 'core:admin_super_log' %}" class="px-3.5 py-2 {% if active_menu == 'super_log' %}bg-purple-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
+            <span>🛡️</span> Auditoria
+        </a>
+        <a href="{% url 'core:admin_alunos' %}" class="px-3.5 py-2 {% if active_menu == 'alunos' %}bg-purple-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
+            <span>🎓</span> Alunos & Cotas
+        </a>
+    </div>
+
+    <!-- Menu Agrupado: Configurações & Governança -->
+    <div x-data="{ openGov: false }" class="relative">
+        <button type="button" @click="openGov = !openGov" @click.away="openGov = false"
+            class="px-3.5 py-2 {% if active_menu in 'funcionarios,pontos,admin_calendario,ia_saude' %}bg-purple-600 text-white shadow-sm{% else %}bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300{% endif %} rounded-xl whitespace-nowrap transition-colors flex items-center gap-2">
+            <span>⚙️</span>
+            <span>Sistema & Cadastros</span>
+            <span class="text-xs opacity-75">▾</span>
+        </button>
+
+        <div x-show="openGov" x-cloak
+            class="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl py-2 z-40">
+            <a href="{% url 'core:admin_funcionarios' %}" class="flex items-center gap-2.5 px-4 py-2.5 text-sm {% if active_menu == 'funcionarios' %}bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-bold{% else %}text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800{% endif %}">
+                <span>👥</span> Operadores & Permissões
+            </a>
+            <a href="{% url 'core:admin_pontos' %}" class="flex items-center gap-2.5 px-4 py-2.5 text-sm {% if active_menu == 'pontos' %}bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-bold{% else %}text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800{% endif %}">
+                <span>🚧</span> Pontos de Entrada & Catracas
+            </a>
+            <a href="{% url 'core:admin_calendario' %}" class="flex items-center gap-2.5 px-4 py-2.5 text-sm {% if active_menu == 'admin_calendario' %}bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-bold{% else %}text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800{% endif %}">
+                <span>📆</span> Calendário Acadêmico
+            </a>
+            <a href="{% url 'core:admin_ia_saude' %}" class="flex items-center gap-2.5 px-4 py-2.5 text-sm {% if active_menu == 'ia_saude' %}bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 font-bold{% else %}text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800{% endif %}">
+                <span>🤖</span> Saúde da IA & Desperdício
+            </a>
+        </div>
+    </div>
 </div>
