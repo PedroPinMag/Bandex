@@ -6,6 +6,8 @@ from .gate_views import (
     MonitorEstudanteView,
     ValidarEntradaAPIView,
     EstadoPontoAPIView,
+    HistoricoPontoAPIView,
+    EstornarAcessoAPIView,
 )
 from .central_views import (
     CentralCreditosHubView,
@@ -73,6 +75,8 @@ __all__ = [
     "MonitorEstudanteView",
     "ValidarEntradaAPIView",
     "EstadoPontoAPIView",
+    "HistoricoPontoAPIView",
+    "EstornarAcessoAPIView",
     "CentralCreditosHubView",
     "EstudanteCreateView",
     "EstudanteUpdateView",

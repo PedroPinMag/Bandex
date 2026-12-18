@@ -1,13 +1,16 @@
+import hashlib
 import json
 import logging
 from datetime import timedelta
-from django.http import JsonResponse
+from django.core.exceptions import ValidationError
+from django.db.models import Count, Q
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views import View
 from django.views.generic import TemplateView, ListView
 
-from core.models import PontoDeEntrada, ConfiguracaoOperacional, CardapioRefeicao
+from core.models import PontoDeEntrada, ConfiguracaoOperacional, CardapioRefeicao, LogAcessoBandejao
 from core.permissions import PermissaoCatracaMixin, funcionario_pode_catraca
 from core.services.gate_service import GateAccessService
 
@@ -57,6 +60,42 @@ def _sanitizar_payload_visor(payload, ultimo_evento_em=None):
     }
 
 
+def _obter_contadores_ponto(ponto: PontoDeEntrada) -> dict:
+    hoje = timezone.localtime(timezone.now()).date()
+    agg = LogAcessoBandejao.objects.filter(ponto_entrada=ponto, data_referencia=hoje).aggregate(
+        liberadas=Count("id", filter=Q(acesso_liberado=True, estorno__isnull=True)),
+        bloqueadas=Count("id", filter=Q(acesso_liberado=False)),
+        trocas=Count("id", filter=Q(acesso_liberado=True, estorno__isnull=True, foi_refeicao_troca=True)),
+    )
+    return {
+        "liberadas": agg["liberadas"] or 0,
+        "bloqueadas": agg["bloqueadas"] or 0,
+        "trocas": agg["trocas"] or 0,
+    }
+
+
+def _obter_historico_ponto(ponto: PontoDeEntrada, limite: int = 15) -> list[dict]:
+    hoje = timezone.localtime(timezone.now()).date()
+    logs = (
+        LogAcessoBandejao.objects.filter(ponto_entrada=ponto, data_referencia=hoje)
+        .select_related("estorno")
+        .order_by("-data_hora")[:limite]
+    )
+    return [
+        {
+            "id": log.pk,
+            "hora": timezone.localtime(log.data_hora).strftime("%H:%M:%S"),
+            "matricula": log.matricula_lida,
+            "nome": log.nome_estudante_snapshot or f"Matrícula {log.matricula_lida}",
+            "liberado": log.acesso_liberado,
+            "codigo": log.codigo_decisao,
+            "mensagem": log.mensagem_decisao,
+            "estornado": hasattr(log, "estorno") and log.estorno is not None,
+        }
+        for log in logs
+    ]
+
+
 class SelecionarPontoEntradaView(PermissaoCatracaMixin, ListView):
     model = PontoDeEntrada
     template_name = "portaria/seletor_ponto.html"
@@ -78,6 +117,8 @@ class OperadorCatracaView(PermissaoCatracaMixin, TemplateView):
         context["ponto"] = ponto
         context["turno_ativo"] = config.get_refeicao_ativa()
         context["config"] = config
+        context["contadores_hoje"] = _obter_contadores_ponto(ponto)
+        context["historico_inicial"] = _obter_historico_ponto(ponto)
         return context
 
 
@@ -128,6 +169,7 @@ class ValidarEntradaAPIView(PermissaoCatracaMixin, View):
                 ponto_identificador=ponto_codigo,
                 operador=request.user,
                 autorizado_operador=autorizado_operador,
+                respeitar_debounce=True,
             )
             return JsonResponse(resultado, status=200)
         except PontoDeEntrada.DoesNotExist:
@@ -141,13 +183,22 @@ class EstadoPontoAPIView(View):
     def get(self, request, codigo_ponto, *args, **kwargs):
         ponto = get_object_or_404(PontoDeEntrada, codigo=codigo_ponto, ativo=True)
         config, _ = ConfiguracaoOperacional.objects.get_or_create(pk=1)
+        turno_ativo = config.get_refeicao_ativa()
+        is_operador = funcionario_pode_catraca(request.user)
 
-        if funcionario_pode_catraca(request.user):
+        etag_src = f"{ponto.ultimo_evento_id}:{turno_ativo}:{int(config.bloqueio_emergencia)}:{int(is_operador)}"
+        etag = f'"{hashlib.sha256(etag_src.encode()).hexdigest()[:16]}"'
+        if request.headers.get("If-None-Match") == etag:
+            resp_304 = HttpResponse(status=304)
+            resp_304["ETag"] = etag
+            return resp_304
+
+        if is_operador:
             payload = ponto.ultimo_evento_payload
         else:
             payload = _sanitizar_payload_visor(ponto.ultimo_evento_payload, ponto.ultimo_evento_em)
 
-        return JsonResponse({
+        body = {
             "ponto": {
                 "codigo": ponto.codigo,
                 "nome": ponto.nome,
@@ -156,6 +207,47 @@ class EstadoPontoAPIView(View):
                 "ultimo_evento_payload": payload,
                 "ultimo_evento_em": ponto.ultimo_evento_em.isoformat() if ponto.ultimo_evento_em else None,
             },
-            "turno_ativo": config.get_refeicao_ativa(),
+            "turno_ativo": turno_ativo,
             "bloqueio_emergencia": config.bloqueio_emergencia,
+        }
+        if is_operador:
+            body["contadores_hoje"] = _obter_contadores_ponto(ponto)
+
+        resp = JsonResponse(body)
+        resp["ETag"] = etag
+        return resp
+
+
+class HistoricoPontoAPIView(PermissaoCatracaMixin, View):
+    def get(self, request, codigo_ponto, *args, **kwargs):
+        ponto = get_object_or_404(PontoDeEntrada, codigo=codigo_ponto, ativo=True)
+        return JsonResponse({
+            "contadores_hoje": _obter_contadores_ponto(ponto),
+            "historico": _obter_historico_ponto(ponto),
         })
+
+
+class EstornarAcessoAPIView(PermissaoCatracaMixin, View):
+    def post(self, request, log_id, *args, **kwargs):
+        try:
+            data = json.loads(request.body.decode("utf-8")) if request.body else {}
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            data = {}
+        motivo = str(data.get("motivo") or "Estorno operacional na portaria").strip()
+        try:
+            estorno = GateAccessService.estornar_acesso(
+                log_id=log_id,
+                operador=request.user,
+                motivo=motivo,
+            )
+            return JsonResponse({
+                "sucesso": True,
+                "estorno_id": estorno.pk,
+                "log_id": estorno.log_acesso_id,
+                "mensagem": "Acesso estornado com sucesso.",
+            })
+        except ValidationError as e:
+            return JsonResponse({"error": str(e.message if hasattr(e, "message") else e)}, status=400)
+        except Exception:
+            logger.exception("Erro interno ao estornar acesso na portaria.")
+            return JsonResponse({"error": "Erro interno ao estornar acesso."}, status=500)

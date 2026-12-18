@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 from typing import Optional, Union
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
@@ -22,7 +23,10 @@ from core.models import (
     CardapioRefeicao,
     LogAcessoBandejao,
     TransacaoFinanceira,
+    EstornoAcesso,
 )
+from core.permissions import funcionario_pode_admin
+from core.services.credit_service import MAX_SALDO_ESTUDANTE
 from core.validators import REGEX_MATRICULA
 
 
@@ -46,6 +50,7 @@ class GateAccessService:
         operador=None,
         data_hora_customizada=None,
         autorizado_operador: bool = False,
+        respeitar_debounce: bool = False,
     ) -> dict:
         """
         Processa deterministicamente a leitura de QR Code em um ponto de entrada.
@@ -129,6 +134,31 @@ class GateAccessService:
                 mensagem_visor="Acesso Bloqueado: Procure a Central de Atendimento.",
             )
 
+        # 5.5 Debounce anti-dupla leitura óptica (3 segundos no mesmo ponto)
+        if respeitar_debounce and not autorizado_operador:
+            leitura_recente = LogAcessoBandejao.objects.filter(
+                estudante=estudante,
+                ponto_entrada=ponto,
+                tipo_refeicao=refeicao_ativa,
+                data_referencia=hoje,
+                acesso_liberado=True,
+                estorno__isnull=True,
+                data_hora__gte=agora - timedelta(seconds=3),
+            ).exists()
+            if leitura_recente:
+                return {
+                    "acesso_liberado": True,
+                    "duplicidade_leitor": True,
+                    "requer_confirmacao_operador": False,
+                    "codigo": "DUPLICIDADE_LEITOR",
+                    "mensagem": "Leitura repetida do leitor ignorada (aguarde 3s).",
+                    "estudante": {
+                        "matricula": estudante.matricula,
+                        "nome_completo": estudante.nome_completo,
+                        "foto_url": estudante.foto.url if estudante.foto else None,
+                    },
+                }
+
         # 6. Avaliação de Limites de Refeição e Regras de Troca
         numero_entrada_turno = 1
         foi_troca = False
@@ -143,6 +173,7 @@ class GateAccessService:
                 data_referencia=hoje,
                 tipo_refeicao=TipoRefeicao.CAFE,
                 acesso_liberado=True,
+                estorno__isnull=True,
             ).count()
             if qtd_cafe_hoje >= 1:
                 return cls._registrar_resultado(
@@ -165,6 +196,7 @@ class GateAccessService:
                 data_referencia=ontem,
                 tipo_refeicao=TipoRefeicao.JANTAR,
                 acesso_liberado=True,
+                estorno__isnull=True,
             ).count()
             if qtd_janta_ontem >= 2:
                 return cls._registrar_resultado(
@@ -185,6 +217,7 @@ class GateAccessService:
                 data_referencia=hoje,
                 tipo_refeicao=TipoRefeicao.ALMOCO,
                 acesso_liberado=True,
+                estorno__isnull=True,
             ).count()
 
             if qtd_almoco_hoje == 1:
@@ -260,6 +293,7 @@ class GateAccessService:
                 data_referencia=hoje,
                 tipo_refeicao=TipoRefeicao.ALMOCO,
                 acesso_liberado=True,
+                estorno__isnull=True,
             ).count()
             if qtd_almoco_hoje >= 2:
                 return cls._registrar_resultado(
@@ -280,6 +314,7 @@ class GateAccessService:
                 data_referencia=hoje,
                 tipo_refeicao=TipoRefeicao.JANTAR,
                 acesso_liberado=True,
+                estorno__isnull=True,
             ).count()
 
             if qtd_janta_hoje == 1:
@@ -561,3 +596,71 @@ class GateAccessService:
         ponto.save(update_fields=["ultimo_evento_id", "ultimo_evento_em", "ultimo_evento_payload"])
 
         return payload
+
+    @classmethod
+    @transaction.atomic
+    def estornar_acesso(
+        cls,
+        log_id: int,
+        operador,
+        motivo: str,
+        janela_minutos: int = 5,
+    ) -> EstornoAcesso:
+        """
+        Desfaz uma liberação acidental na catraca de forma 100% append-only:
+        cria EstornoAcesso e, se houve débito financeiro, devolve o saldo via TransacaoFinanceira(AJUSTE_ESTORNO).
+        """
+        motivo_limpo = (motivo or "").strip()
+        if not motivo_limpo:
+            raise ValidationError("O motivo do estorno é obrigatório.")
+        if operador is None:
+            raise ValidationError("Operador obrigatório para realizar estorno.")
+
+        log = (
+            LogAcessoBandejao.objects.select_for_update()
+            .select_related("estudante")
+            .filter(pk=log_id)
+            .first()
+        )
+        if not log:
+            raise ValidationError("Registro de acesso não encontrado.")
+        if not log.acesso_liberado:
+            raise ValidationError("Apenas acessos liberados podem ser estornados.")
+        if EstornoAcesso.objects.filter(log_acesso=log).exists():
+            raise ValidationError("Este acesso já foi estornado anteriormente.")
+
+        if not funcionario_pode_admin(operador):
+            if (timezone.now() - log.data_hora) > timedelta(minutes=janela_minutos):
+                raise ValidationError(
+                    f"Prazo limite de {janela_minutos} minutos para estorno operacional expirado. Solicite a um administrador."
+                )
+
+        transacao_estorno = None
+        if log.estudante and log.valor_debitado > Decimal("0.00"):
+            estudante = Estudante.objects.select_for_update().get(pk=log.estudante_id)
+            saldo_anterior = estudante.saldo
+            saldo_posterior = saldo_anterior + log.valor_debitado
+            if saldo_posterior > MAX_SALDO_ESTUDANTE:
+                raise ValidationError("O estorno ultrapassaria o teto máximo de saldo permitido.")
+
+            Estudante.objects.filter(pk=estudante.pk).update(
+                saldo=F("saldo") + log.valor_debitado,
+                atualizado_em=timezone.now(),
+            )
+            transacao_estorno = TransacaoFinanceira.objects.create(
+                estudante=estudante,
+                tipo=TipoTransacao.AJUSTE_ESTORNO,
+                valor=log.valor_debitado,
+                saldo_anterior=saldo_anterior,
+                saldo_posterior=saldo_posterior,
+                codigo_documento=f"EST-LOG-{log.pk}",
+                operador=operador,
+                log_acesso_origem=None,
+            )
+
+        return EstornoAcesso.objects.create(
+            log_acesso=log,
+            transacao_estorno=transacao_estorno,
+            motivo=motivo_limpo[:255],
+            operador=operador,
+        )

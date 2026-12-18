@@ -64,6 +64,7 @@ class ConsumoAnalyticsService:
             data_referencia=data_refeicao,
             tipo_refeicao=tipo_refeicao,
             acesso_liberado=True,
+            estorno__isnull=True,
         ).aggregate(
             total_checkins=Count("id"),
             total_bolsistas=Count(

@@ -274,4 +274,34 @@ document.addEventListener("DOMContentLoaded", () => {
             idleScreen.classList.remove("hidden");
         }, pendente ? 8000 : 4500);
     }
+
+    const btnUnlockAudio = document.getElementById("btn-unlock-audio");
+    if (btnUnlockAudio && audioCtx && audioCtx.state === "suspended") {
+        btnUnlockAudio.classList.remove("hidden");
+        btnUnlockAudio.addEventListener("click", async () => {
+            try {
+                await audioCtx.resume();
+                btnUnlockAudio.classList.add("hidden");
+            } catch (e) {}
+        });
+    }
+
+    if (channel) {
+        channel.addEventListener("message", (ev) => {
+            if (ev.data && ev.data.type === "STATUS_TURNO") {
+                const titleEl = document.getElementById("monitor-turno-title");
+                if (!titleEl) return;
+                const map = {
+                    CAFE: "CAFÉ DA MANHÃ (R$ 0,70)",
+                    ALMOCO: "ALMOÇO (R$ 1,45)",
+                    JANTAR: "JANTAR (R$ 1,45)",
+                };
+                if (ev.data.turno_ativo && map[ev.data.turno_ativo]) {
+                    titleEl.textContent = map[ev.data.turno_ativo];
+                } else {
+                    titleEl.innerHTML = `<span class="text-red-600 dark:text-red-400">CATRACA BLOQUEADA / FECHADO</span>`;
+                }
+            }
+        });
+    }
 });

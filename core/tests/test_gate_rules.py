@@ -300,3 +300,99 @@ class GateServiceRulesTestCase(TestCase):
         self.aluno_geral_saldo.refresh_from_db()
         self.assertEqual(self.aluno_geral_saldo.saldo, saldo_apos_r1 - Decimal("1.45"))
 
+    def test_debounce_leitura_duplicada_3_segundos(self):
+        self.config.almoco_aberto = True
+        self.config.save()
+        agora = timezone.localtime(timezone.now())
+        saldo_inicial = self.aluno_geral_saldo.saldo
+
+        r1 = GateAccessService.processar_leitura_catraca(
+            self.aluno_geral_saldo.matricula,
+            self.ponto.codigo,
+            data_hora_customizada=agora,
+            respeitar_debounce=True,
+        )
+        self.assertTrue(r1["acesso_liberado"], r1)
+
+        # Segunda leitura 1s depois deve ser ignorada pelo debounce sem gerar bloqueio/débito
+        r2 = GateAccessService.processar_leitura_catraca(
+            self.aluno_geral_saldo.matricula,
+            self.ponto.codigo,
+            data_hora_customizada=agora + timedelta(seconds=1),
+            respeitar_debounce=True,
+        )
+        self.assertTrue(r2["acesso_liberado"])
+        self.assertTrue(r2.get("duplicidade_leitor"))
+        self.assertEqual(r2["codigo"], "DUPLICIDADE_LEITOR")
+
+        self.aluno_geral_saldo.refresh_from_db()
+        self.assertEqual(self.aluno_geral_saldo.saldo, saldo_inicial - Decimal("1.45"))
+
+    def test_estorno_acesso_devolve_saldo_e_libera_cota_sem_violar_ledger(self):
+        self.config.almoco_aberto = True
+        self.config.save()
+        from django.contrib.auth import get_user_model
+        from core.models import EstornoAcesso, LogAcessoBandejao, PerfilFuncionario
+
+        User = get_user_model()
+        op = User.objects.create_user(username="op_estorno_gate", password="OpPassword!2026")
+        PerfilFuncionario.objects.create(user=op, nome_completo="Op Gate", pode_acessar_catraca=True, ativo=True)
+
+        saldo_inicial = self.aluno_geral_saldo.saldo
+        r1 = GateAccessService.processar_leitura_catraca(
+            self.aluno_geral_saldo.matricula,
+            self.ponto.codigo,
+            operador=op,
+        )
+        self.assertTrue(r1["acesso_liberado"], r1)
+        log = LogAcessoBandejao.objects.filter(estudante=self.aluno_geral_saldo).latest("id")
+
+        estorno = GateAccessService.estornar_acesso(log.pk, op, "Leitura acidental")
+        self.assertIsInstance(estorno, EstornoAcesso)
+        self.aluno_geral_saldo.refresh_from_db()
+        self.assertEqual(self.aluno_geral_saldo.saldo, saldo_inicial)
+
+        # Log original permanece intacto; aluno volta a entrar na 1ª entrada regular
+        r_novo = GateAccessService.processar_leitura_catraca(
+            self.aluno_geral_saldo.matricula,
+            self.ponto.codigo,
+            operador=op,
+        )
+        self.assertTrue(r_novo["acesso_liberado"])
+        self.assertEqual(r_novo["numero_entrada_no_turno"], 1)
+
+    def test_estorno_acesso_bloqueia_operador_apos_janela_5_minutos_mas_permite_admin(self):
+        self.config.almoco_aberto = True
+        self.config.save()
+        from django.contrib.auth import get_user_model
+        from django.core.exceptions import ValidationError
+        from core.models import LogAcessoBandejao, PerfilFuncionario
+
+        User = get_user_model()
+        op = User.objects.create_user(username="op_janela", password="OpPassword!2026")
+        PerfilFuncionario.objects.create(user=op, nome_completo="Op Janela", pode_acessar_catraca=True, ativo=True)
+        adm = User.objects.create_user(username="adm_janela", password="AdmPassword!2026")
+        PerfilFuncionario.objects.create(user=adm, nome_completo="Adm Janela", pode_acessar_admin=True, ativo=True)
+
+        antigo = timezone.localtime(timezone.now()) - timedelta(minutes=10)
+        r1 = GateAccessService.processar_leitura_catraca(
+            self.aluno_geral_saldo.matricula,
+            self.ponto.codigo,
+            data_hora_customizada=antigo,
+        )
+        log = LogAcessoBandejao.objects.filter(estudante=self.aluno_geral_saldo).latest("id")
+
+        with self.assertRaises(ValidationError):
+            GateAccessService.estornar_acesso(log.pk, op, "Tentativa tardia", janela_minutos=5)
+
+        estorno = GateAccessService.estornar_acesso(log.pk, adm, "Autorizado admin", janela_minutos=5)
+        self.assertEqual(estorno.log_acesso_id, log.pk)
+
+    def test_estado_ponto_nao_vaza_historico_para_anonimo(self):
+        from django.test import Client
+        client = Client()
+        resp = client.get(f"/api/v1/portaria/estado/{self.ponto.codigo}/")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertNotIn("contadores_hoje", data)
+

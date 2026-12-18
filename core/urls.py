@@ -20,6 +20,8 @@ urlpatterns = [
     path("portaria/visor/<slug:codigo_ponto>/", views.MonitorEstudanteView.as_view(), name="portaria_visor"),
     path("api/v1/portaria/validar/", views.ValidarEntradaAPIView.as_view(), name="api_validar_entrada"),
     path("api/v1/portaria/estado/<slug:codigo_ponto>/", views.EstadoPontoAPIView.as_view(), name="api_estado_ponto"),
+    path("api/v1/portaria/historico/<slug:codigo_ponto>/", views.HistoricoPontoAPIView.as_view(), name="api_historico_ponto"),
+    path("api/v1/portaria/estornar/<int:log_id>/", views.EstornarAcessoAPIView.as_view(), name="api_estornar_acesso"),
 
     # Módulo 2 - Central de Créditos e Manutenção do Perfil
     path("central/", views.CentralCreditosHubView.as_view(), name="central_hub"),

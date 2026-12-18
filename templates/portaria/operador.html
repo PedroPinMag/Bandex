@@ -8,13 +8,13 @@
     <!-- Barra Superior de Controle -->
     <div class="bg-white dark:bg-slate-900 border-2 border-zinc-200 dark:border-slate-800 rounded-3xl p-6 mb-8 flex flex-wrap items-center justify-between gap-6 shadow-sm">
         <div class="flex items-center gap-4">
-            <span class="w-4 h-4 rounded-full {% if turno_ativo %}bg-emerald-500 animate-pulse{% else %}bg-red-500{% endif %} shrink-0"></span>
+            <span id="turno-dot" class="w-4 h-4 rounded-full {% if turno_ativo %}bg-emerald-500 animate-pulse{% else %}bg-red-500{% endif %} shrink-0"></span>
             <div>
                 <h1 class="text-2xl font-black text-zinc-950 dark:text-white tracking-tight flex items-center gap-3">
                     {{ ponto.nome }}
                     <span class="text-xs font-mono font-black px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-slate-800 text-zinc-800 dark:text-slate-200 border border-zinc-300 dark:border-slate-700">{{ ponto.codigo }}</span>
                 </h1>
-                <p class="text-sm text-zinc-600 dark:text-slate-400 font-semibold mt-0.5">
+                <p id="turno-status-text" class="text-sm text-zinc-600 dark:text-slate-400 font-semibold mt-0.5">
                     Turno:
                     {% if turno_ativo == 'CAFE' %}<strong class="text-emerald-700 dark:text-emerald-400">Café da Manhã (R$ 0,70)</strong>
                     {% elif turno_ativo == 'ALMOCO' %}<strong class="text-emerald-700 dark:text-emerald-400">Almoço (R$ 1,45)</strong>
@@ -24,13 +24,23 @@
             </div>
         </div>
 
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+            <div id="gate-counters" class="flex items-center gap-2 text-xs font-bold bg-zinc-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-slate-700">
+                <span class="text-emerald-700 dark:text-emerald-400">✓ <span id="cnt-liberadas">{{ contadores_hoje.liberadas|default:0 }}</span></span>
+                <span class="text-zinc-300 dark:text-slate-600">|</span>
+                <span class="text-rose-700 dark:text-rose-400">✕ <span id="cnt-bloqueadas">{{ contadores_hoje.bloqueadas|default:0 }}</span></span>
+                <span class="text-zinc-300 dark:text-slate-600">|</span>
+                <span class="text-amber-700 dark:text-amber-400">↺ <span id="cnt-trocas">{{ contadores_hoje.trocas|default:0 }}</span></span>
+            </div>
+            <button id="btn-toggle-sound" type="button" class="h-10 px-3.5 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-800 dark:text-slate-200 rounded-xl text-xs font-bold border border-zinc-200 dark:border-slate-700 transition-colors">
+                🔊 Som: Ligado
+            </button>
             <div class="flex items-center gap-2 text-xs font-bold text-zinc-600 dark:text-slate-300 bg-zinc-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-slate-700">
                 <span>Monitor Aluno:</span>
                 <span id="monitor-status" class="text-zinc-500 dark:text-slate-400">Aguardando...</span>
             </div>
-            <button id="btn-open-monitor" class="h-12 px-6 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white rounded-2xl text-xs font-black tracking-wide transition-all shadow flex items-center gap-2">
-                <span>🖥️</span> ABRIR 2ª TELA (ESTUDANTE)
+            <button id="btn-open-monitor" class="h-12 px-5 bg-zinc-900 dark:bg-emerald-600 hover:bg-zinc-800 dark:hover:bg-emerald-500 text-white rounded-2xl text-xs font-black tracking-wide transition-all shadow flex items-center gap-2">
+                <span aria-hidden="true">🖥️</span> ABRIR 2ª TELA (ESTUDANTE)
             </button>
         </div>
     </div>
@@ -61,7 +71,22 @@
                     >
                         VALIDAR ENTRADA
                     </button>
+                    <button
+                        type="button"
+                        id="btn-camera-qr"
+                        title="Ler QR Code pela câmera"
+                        class="h-20 px-5 bg-zinc-100 dark:bg-slate-800 hover:bg-zinc-200 dark:hover:bg-slate-700 text-zinc-800 dark:text-slate-200 font-bold text-xs rounded-2xl border border-zinc-200 dark:border-slate-700 transition-colors shrink-0"
+                    >
+                        📷 Câmera
+                    </button>
                 </form>
+                <div id="qr-camera-box" class="hidden mt-4 rounded-2xl overflow-hidden border border-zinc-200 dark:border-slate-700 bg-black relative max-w-sm">
+                    <video id="qr-camera-video" class="w-full aspect-video object-cover" autoplay playsinline></video>
+                    <button type="button" id="btn-close-qr-camera" class="absolute top-2 right-2 px-3 py-1 rounded-lg bg-zinc-900/80 text-white text-xs font-bold">✕ Fechar</button>
+                </div>
+                <p class="mt-3 text-[11px] text-zinc-400 dark:text-slate-500 font-mono">
+                    Atalhos: F2 / Enter (Confirmar repetição) · Esc (Descartar) · F4 (Abrir 2ª tela) · / (Focar leitor)
+                </p>
             </div>
 
             <!-- Painel de Decisão em Destaque Minimalista -->
@@ -90,6 +115,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
+{{ historico_inicial|json_script:"bandex-gate-history" }}
 <script>
     window.BANDEX_PONTO_CODIGO = "{{ ponto.codigo|escapejs }}";
 </script>

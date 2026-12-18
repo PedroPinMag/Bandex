@@ -29,24 +29,24 @@ class AnalyticsService:
 
         agg = logs_hoje.aggregate(
             total_leituras=Count("id"),
-            total_liberadas=Count("id", filter=Q(acesso_liberado=True)),
+            total_liberadas=Count("id", filter=Q(acesso_liberado=True, estorno__isnull=True)),
             total_bloqueadas=Count("id", filter=Q(acesso_liberado=False)),
-            liberadas_cafe=Count("id", filter=Q(acesso_liberado=True, tipo_refeicao=TipoRefeicao.CAFE)),
-            liberadas_almoco=Count("id", filter=Q(acesso_liberado=True, tipo_refeicao=TipoRefeicao.ALMOCO)),
-            liberadas_jantar=Count("id", filter=Q(acesso_liberado=True, tipo_refeicao=TipoRefeicao.JANTAR)),
-            cat_geral=Count("id", filter=Q(acesso_liberado=True, categoria_estudante_snapshot=CategoriaEstudante.GERAL)),
-            cat_bolsista=Count("id", filter=Q(acesso_liberado=True, categoria_estudante_snapshot=CategoriaEstudante.BOLSISTA)),
-            cat_alojado=Count("id", filter=Q(acesso_liberado=True, categoria_estudante_snapshot=CategoriaEstudante.ALOJADO)),
+            liberadas_cafe=Count("id", filter=Q(acesso_liberado=True, estorno__isnull=True, tipo_refeicao=TipoRefeicao.CAFE)),
+            liberadas_almoco=Count("id", filter=Q(acesso_liberado=True, estorno__isnull=True, tipo_refeicao=TipoRefeicao.ALMOCO)),
+            liberadas_jantar=Count("id", filter=Q(acesso_liberado=True, estorno__isnull=True, tipo_refeicao=TipoRefeicao.JANTAR)),
+            cat_geral=Count("id", filter=Q(acesso_liberado=True, estorno__isnull=True, categoria_estudante_snapshot=CategoriaEstudante.GERAL)),
+            cat_bolsista=Count("id", filter=Q(acesso_liberado=True, estorno__isnull=True, categoria_estudante_snapshot=CategoriaEstudante.BOLSISTA)),
+            cat_alojado=Count("id", filter=Q(acesso_liberado=True, estorno__isnull=True, categoria_estudante_snapshot=CategoriaEstudante.ALOJADO)),
             trocas_2_almoco=Count(
                 "id",
-                filter=Q(acesso_liberado=True, foi_refeicao_troca=True, tipo_refeicao=TipoRefeicao.ALMOCO),
+                filter=Q(acesso_liberado=True, estorno__isnull=True, foi_refeicao_troca=True, tipo_refeicao=TipoRefeicao.ALMOCO),
             ),
             trocas_2_jantar=Count(
                 "id",
-                filter=Q(acesso_liberado=True, foi_refeicao_troca=True, tipo_refeicao=TipoRefeicao.JANTAR),
+                filter=Q(acesso_liberado=True, estorno__isnull=True, foi_refeicao_troca=True, tipo_refeicao=TipoRefeicao.JANTAR),
             ),
-            arrecadacao_catraca=Sum("valor_debitado", filter=Q(acesso_liberado=True)),
-            calorias_totais=Sum("calorias_consumidas", filter=Q(acesso_liberado=True)),
+            arrecadacao_catraca=Sum("valor_debitado", filter=Q(acesso_liberado=True, estorno__isnull=True)),
+            calorias_totais=Sum("calorias_consumidas", filter=Q(acesso_liberado=True, estorno__isnull=True)),
         )
 
         total_leituras = agg["total_leituras"] or 0

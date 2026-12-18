@@ -25,7 +25,7 @@
                 <span class="text-zinc-500 dark:text-slate-400 font-mono text-sm tracking-widest font-black uppercase block mb-1">
                     RU &bull; {{ ponto.nome }}
                 </span>
-                <h1 class="text-3xl md:text-5xl font-black text-zinc-950 dark:text-white tracking-tight">
+                <h1 id="monitor-turno-title" class="text-3xl md:text-5xl font-black text-zinc-950 dark:text-white tracking-tight">
                     {% if turno_ativo == 'CAFE' %}CAFÉ DA MANHÃ (R$ 0,70)
                     {% elif turno_ativo == 'ALMOCO' %}ALMOÇO (R$ 1,45)
                     {% elif turno_ativo == 'JANTAR' %}JANTAR (R$ 1,45)
@@ -55,8 +55,11 @@
         </div>
 
         <!-- Rodapé -->
-        <div class="text-center text-zinc-400 text-sm font-semibold tracking-wide">
-            Restaurante Universitário &bull; Pressione F11 para Tela Cheia
+        <div class="text-center text-zinc-400 text-sm font-semibold tracking-wide flex flex-col items-center gap-2">
+            <button id="btn-unlock-audio" type="button" class="hidden px-4 py-1.5 rounded-xl bg-amber-100 text-amber-900 font-bold text-xs border border-amber-300">
+                🔊 Clique para ativar o áudio da catraca
+            </button>
+            <span>Restaurante Universitário &bull; Pressione F11 para Tela Cheia</span>
         </div>
     </div>
 

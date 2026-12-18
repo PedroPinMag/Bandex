@@ -1021,6 +1021,41 @@ class TransacaoFinanceira(ImmutableLedgerModel):
         return f"{self.get_tipo_display()}: R$ {self.valor} para {self.estudante.matricula} em {self.criado_em:%d/%m/%Y %H:%M}"
 
 
+class EstornoAcesso(ImmutableLedgerModel):
+    """
+    Registro compensatório imutável para desfazer uma liberação acidental na catraca
+    sem alterar ou excluir o LogAcessoBandejao original.
+    """
+    objects = _ImmutableLedgerManager()
+    log_acesso = models.OneToOneField(
+        LogAcessoBandejao,
+        on_delete=models.PROTECT,
+        related_name="estorno",
+    )
+    transacao_estorno = models.OneToOneField(
+        TransacaoFinanceira,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="estorno_acesso",
+    )
+    motivo = models.CharField(max_length=255)
+    operador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="estornos_acesso_realizados",
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Estorno de Acesso"
+        verbose_name_plural = "Estornos de Acesso"
+        ordering = ["-criado_em"]
+
+    def __str__(self) -> str:
+        return f"Estorno Log #{self.log_acesso_id} por {self.operador}"
+
+
 # ==============================================================================
 # MÓDULO DE ESTOQUE, ALMOXARIFADO E SUPRIMENTOS (FASE 1 - STOCK LEDGER & BOM)
 # ==============================================================================

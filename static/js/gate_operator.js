@@ -287,23 +287,199 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const mat = esc((data.estudante && data.estudante.matricula) || data.matricula_lida || "???");
-        const horario = esc(data.horario_formatado || "");
+        const horario = esc(data.horario_formatado || data.hora || "");
+        const logId = data.log_id || data.id;
+        const estornado = Boolean(data.estornado);
 
         const item = document.createElement("li");
-        item.className = `p-3 border ${colorClass} rounded-2xl text-xs flex justify-between items-center font-semibold`;
+        item.className = `p-3 border ${colorClass} rounded-2xl text-xs flex justify-between items-center font-semibold gap-2`;
         item.innerHTML = `
-            <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
                 <span class="font-black text-sm">${icon}</span>
                 <span class="font-mono font-black text-sm text-zinc-900 dark:text-white">${mat}</span>
                 ${pendente ? `<span class="text-[10px] uppercase font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/60 px-1.5 py-0.5 rounded">Pendente</span>` : ""}
+                ${estornado ? `<span class="text-[10px] uppercase font-bold text-zinc-600 dark:text-slate-300 bg-zinc-200 dark:bg-slate-700 px-1.5 py-0.5 rounded">Estornado</span>` : ""}
             </div>
-            <span class="text-zinc-500 dark:text-slate-400 font-mono text-xs">${horario}</span>
+            <div class="flex items-center gap-2 shrink-0">
+                ${(liberado && !pendente && !estornado && logId) ? `<button type="button" data-estornar-id="${Number(logId)}" class="px-2 py-1 rounded-lg bg-white/80 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-[10px] font-bold border border-rose-200 dark:border-rose-800 transition-colors">Desfazer</button>` : ""}
+                <span class="text-zinc-500 dark:text-slate-400 font-mono text-xs">${horario}</span>
+            </div>
         `;
         historyList.prepend(item);
 
-        while (historyList.children.length > 10) {
+        while (historyList.children.length > 15) {
             historyList.removeChild(historyList.lastChild);
         }
+    }
+
+    // Hidrata histórico inicial do servidor
+    const histEl = document.getElementById("bandex-gate-history");
+    if (histEl) {
+        try {
+            const histData = JSON.parse(histEl.textContent || "[]");
+            histData.slice().reverse().forEach((h) => {
+                adicionarAoHistorico({
+                    id: h.id,
+                    matricula_lida: h.matricula,
+                    acesso_liberado: h.liberado,
+                    estornado: h.estornado,
+                    horario_formatado: h.hora,
+                });
+            });
+        } catch (e) {}
+    }
+
+    // Delegação para botão Desfazer (Estorno)
+    if (historyList) {
+        historyList.addEventListener("click", async (ev) => {
+            const btn = ev.target.closest("[data-estornar-id]");
+            if (!btn) return;
+            const logId = btn.getAttribute("data-estornar-id");
+            const ok = window.BandexUI
+                ? await window.BandexUI.confirm({
+                    title: "Desfazer Entrada?",
+                    message: "Isso estornará a cota e devolverá eventual débito ao estudante (registro imutável).",
+                    confirmLabel: "Estornar Entrada",
+                    variant: "danger",
+                })
+                : false;
+            if (!ok) return;
+
+            try {
+                await window.BandexUtils.requestJson(`/api/v1/portaria/estornar/${encodeURIComponent(logId)}/`, {
+                    method: "POST",
+                    payload: { motivo: "Estorno operacional na portaria" },
+                });
+                btn.replaceWith(Object.assign(document.createElement("span"), {
+                    className: "text-[10px] uppercase font-bold text-zinc-600 dark:text-slate-300 bg-zinc-200 dark:bg-slate-700 px-1.5 py-0.5 rounded",
+                    textContent: "Estornado",
+                }));
+                if (window.BandexUI) window.BandexUI.toast("Entrada estornada com sucesso.", "success");
+                sincronizarEstadoTurno();
+            } catch (err) {
+                if (window.BandexUI) window.BandexUI.toast(err.message || "Erro ao estornar entrada.", "error");
+            }
+        });
+    }
+
+    // Toggle de Som
+    const btnSound = document.getElementById("btn-toggle-sound");
+    let somAtivo = true;
+    try { somAtivo = localStorage.getItem("bandex_gate_sound") !== "0"; } catch (e) {}
+    function atualizarBotaoSom() {
+        if (btnSound) btnSound.textContent = somAtivo ? "🔊 Som: Ligado" : "🔇 Som: Mudo";
+    }
+    atualizarBotaoSom();
+    if (btnSound) {
+        btnSound.addEventListener("click", () => {
+            somAtivo = !somAtivo;
+            try { localStorage.setItem("bandex_gate_sound", somAtivo ? "1" : "0"); } catch (e) {}
+            atualizarBotaoSom();
+        });
+    }
+
+    // Sincronização ao vivo de turno e contadores (5s)
+    async function sincronizarEstadoTurno() {
+        if (document.hidden || !pontoCodigo) return;
+        try {
+            const resp = await fetch(`/api/v1/portaria/estado/${encodeURIComponent(pontoCodigo)}/`);
+            if (!resp.ok) return;
+            const estado = await resp.json();
+            const dot = document.getElementById("turno-dot");
+            const txt = document.getElementById("turno-status-text");
+            const labels = {
+                CAFE: "Café da Manhã (R$ 0,70)",
+                ALMOCO: "Almoço (R$ 1,45)",
+                JANTAR: "Jantar (R$ 1,45)",
+            };
+            if (dot) {
+                dot.className = `w-4 h-4 rounded-full shrink-0 ${estado.turno_ativo ? "bg-emerald-500 animate-pulse" : "bg-red-500"}`;
+            }
+            if (txt) {
+                const label = estado.turno_ativo ? labels[estado.turno_ativo] : (estado.bloqueio_emergencia ? "Pausado / Emergência" : "Fechado / Bloqueado");
+                txt.innerHTML = `Turno: <strong class="${estado.turno_ativo ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}">${label}</strong>`;
+            }
+            if (estado.contadores_hoje) {
+                const elLib = document.getElementById("cnt-liberadas");
+                const elBloq = document.getElementById("cnt-bloqueadas");
+                const elTrocas = document.getElementById("cnt-trocas");
+                if (elLib) elLib.textContent = estado.contadores_hoje.liberadas;
+                if (elBloq) elBloq.textContent = estado.contadores_hoje.bloqueadas;
+                if (elTrocas) elTrocas.textContent = estado.contadores_hoje.trocas;
+            }
+            if (channel) {
+                channel.postMessage({ type: "STATUS_TURNO", turno_ativo: estado.turno_ativo, bloqueio_emergencia: estado.bloqueio_emergencia });
+            }
+        } catch (e) {}
+    }
+    setInterval(sincronizarEstadoTurno, 5000);
+
+    // Atalhos de teclado
+    document.addEventListener("keydown", (ev) => {
+        if (ev.key === "F2") {
+            const btnConfirmar = document.getElementById("btn-confirm-repetition");
+            if (btnConfirmar) { ev.preventDefault(); btnConfirmar.click(); }
+        } else if (ev.key === "Escape") {
+            const btnCancelar = document.getElementById("btn-cancel-repetition");
+            if (btnCancelar) { ev.preventDefault(); btnCancelar.click(); }
+        } else if (ev.key === "F4") {
+            ev.preventDefault();
+            const btnOpen = document.getElementById("btn-open-monitor");
+            if (btnOpen) btnOpen.click();
+        } else if (ev.key === "/" && document.activeElement !== qrInput) {
+            ev.preventDefault();
+            if (qrInput) qrInput.focus();
+        }
+    });
+
+    // Câmera QR opcional (BarcodeDetector)
+    const btnCam = document.getElementById("btn-camera-qr");
+    const camBox = document.getElementById("qr-camera-box");
+    const camVideo = document.getElementById("qr-camera-video");
+    const btnCloseCam = document.getElementById("btn-close-qr-camera");
+    let camStream = null;
+    let camTimer = null;
+
+    function fecharCamQR() {
+        if (camTimer) { clearInterval(camTimer); camTimer = null; }
+        if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+        if (camBox) camBox.classList.add("hidden");
+    }
+
+    if (btnCloseCam) btnCloseCam.addEventListener("click", fecharCamQR);
+    if (btnCam) {
+        btnCam.addEventListener("click", async () => {
+            if (!("BarcodeDetector" in window)) {
+                if (window.BandexUI) window.BandexUI.toast("Seu navegador não suporta leitura nativa de QR por câmera. Use o leitor USB.", "warning");
+                return;
+            }
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                if (window.BandexUI) window.BandexUI.toast("Câmera indisponível neste contexto.", "error");
+                return;
+            }
+            try {
+                camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+                camVideo.srcObject = camStream;
+                camBox.classList.remove("hidden");
+                const detector = new BarcodeDetector({ formats: ["qr_code"] });
+                camTimer = setInterval(async () => {
+                    if (!camStream || camVideo.readyState < 2) return;
+                    try {
+                        const codes = await detector.detect(camVideo);
+                        if (codes && codes.length > 0 && codes[0].rawValue) {
+                            const val = codes[0].rawValue.trim();
+                            if (/^\d{1,11}$/.test(val)) {
+                                qrInput.value = val;
+                                fecharCamQR();
+                                qrForm.dispatchEvent(new Event("submit", { cancelable: true }));
+                            }
+                        }
+                    } catch (e) {}
+                }, 350);
+            } catch (e) {
+                if (window.BandexUI) window.BandexUI.toast("Não foi possível abrir a câmera.", "error");
+            }
+        });
     }
 
     const btnOpenMonitor = document.getElementById("btn-open-monitor");
