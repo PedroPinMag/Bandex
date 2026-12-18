@@ -596,7 +596,230 @@ Trilha de Auditoria Administrativa Imutável (UPG-13).
 - `aplicar_importacao(linhas_validas, operador)`
 - `atualizar_elegibilidade_lote(estudante_ids, novo_status, motivo, operador)`
 
-## 3. ROTAS E ENDPOINTS (`core/urls.py`)
+## 3. VIEWS E CONTROLLERS (`core/views/`)
+
+### `core/views/admin_views.py`
+
+- Classe `AdminDashboardLiveView(PermissaoAdminMixin, TemplateView)`
+  - `get_context_data()`
+- Classe `AlterarStatusTurnoAPIView(PermissaoAdminMixin, View)`
+  - `post(request)`
+- Classe `LiveMetricsAPIView(PermissaoAdminMixin, View)`
+  - `get(request)`
+- Classe `CardapioListCreateView(PermissaoCardapiosMixin, View)`
+  - `get(request)`
+- Classe `CardapioDuplicarSemanaView(PermissaoCardapiosMixin, View)`
+  - `post(request)`
+- Classe `CardapioDeleteView(PermissaoCardapiosMixin, View)`
+  - `post(request, pk)`
+- Classe `CardapioCadastrarView(PermissaoCardapiosMixin, View)`
+  - `get(request, pk)`
+  - `post(request, pk)`
+- Classe `ComponenteBuscaAPIView(PermissaoCardapiosMixin, View)`
+  - `get(request)`
+- Classe `ComponenteRapidoAPIView(PermissaoCardapiosMixin, View)`
+  - `post(request)`
+- Classe `RefeicaoPreProgramadaListAPIView(PermissaoCardapiosMixin, View)`
+  - `get(request)`
+- Classe `RefeicaoPreProgramadaSalvarAPIView(PermissaoCardapiosMixin, View)`
+  - `post(request)`
+- Classe `RefeicaoPreProgramadaExcluirAPIView(PermissaoCardapiosMixin, View)`
+  - `post(request, pk)`
+- Classe `ComponenteCreateView(PermissaoCardapiosMixin, CreateView)`
+  - `get_context_data()`
+  - `form_valid(form)`
+  - `form_invalid(form)`
+- Classe `ComponenteListView(PermissaoCardapiosMixin, ListView)`
+  - `get_queryset()`
+  - `get_context_data()`
+- Classe `ComponenteUpdateView(PermissaoCardapiosMixin, UpdateView)`
+  - `get_context_data()`
+  - `form_valid(form)`
+- Classe `ComponenteToggleAtivoView(PermissaoCardapiosMixin, View)`
+  - `post(request, pk)`
+- Classe `CalendarioAcademicoView(PermissaoAdminMixin, View)`
+  - `get(request)`
+  - `post(request)`
+- Classe `CalendarioAplicarPeriodoView(PermissaoAdminMixin, View)`
+  - `post(request)`
+- Classe `AnaliseAlunosListView(PermissaoAdminMixin, ListView)`
+  - `get_queryset()`
+  - `get_context_data()`
+- Classe `EstudanteAcaoLoteView(PermissaoAdminMixin, View)`
+  - `post(request)`
+- Classe `DossieAlunoDetailView(PermissaoAdminMixin, DetailView)`
+  - `get_context_data()`
+- Classe `SuperLogAuditoriaView(PermissaoAdminMixin, ListView)`
+  - `get_queryset()`
+  - `get_context_data()`
+- Classe `ExportarSuperLogCSVView(PermissaoAdminMixin, View)`
+  - `get(request)`
+- Classe `FuncionarioListView(PermissaoAdminMixin, ListView)`
+  - `get_queryset()`
+- Classe `FuncionarioCreateView(PermissaoAdminMixin, CreateView)`
+  - `form_valid(form)`
+- Classe `FuncionarioUpdateView(PermissaoAdminMixin, UpdateView)`
+  - `dispatch(request)`
+  - `get_form_kwargs()`
+  - `form_valid(form)`
+- Classe `PontoDeEntradaAdminListView(PermissaoAdminMixin, ListView)`
+  - `get_queryset()`
+- Classe `PontoDeEntradaCreateView(PermissaoAdminMixin, CreateView)`
+  - `form_valid(form)`
+- Classe `PontoDeEntradaUpdateView(PermissaoAdminMixin, UpdateView)`
+  - `form_valid(form)`
+- Classe `PontoDeEntradaToggleStatusView(PermissaoAdminMixin, View)`
+  - `post(request, pk)`
+- Classe `InstagramCardapioGeneratorView(PermissaoCardapiosMixin, TemplateView)`
+  - `get_context_data()`
+- Classe `InstagramCardapioImagemStreamView(PermissaoCardapiosMixin, View)`
+  - `get(request)`
+- Classe `InstagramCardapioZipStreamView(PermissaoCardapiosMixin, View)`
+  - `get(request)`
+- Classe `InstagramCardapioSeedSemanaAPIView(PermissaoCardapiosMixin, View)`
+  - `post(request)`
+- Classe `MenuOptimizationView(PermissaoCardapiosMixin, TemplateView)`
+  - `get_context_data()`
+- Classe `MenuOptimizationGenerateAPIView(PermissaoCardapiosMixin, View)`
+  - `post(request)`
+- Classe `MenuOptimizationApproveAPIView(PermissaoCardapiosMixin, View)`
+  - `post(request)`
+- Classe `ProcurementDashboardView(PermissaoEstoqueMixin, TemplateView)`
+  - `get_context_data()`
+- Classe `ProcurementCalculateAPIView(PermissaoEstoqueMixin, View)`
+  - `post(request)`
+- Classe `ProcurementUpdateStockAPIView(PermissaoEstoqueMixin, View)`
+  - `post(request)`
+- Classe `ProcurementExportExcelView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+- Classe `ProcurementExportPDFView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+- Classe `IASaudeDashboardView(PermissaoAdminMixin, View)`
+  - `get(request)`
+  - `post(request)`
+- Classe `DossieAlunoPDFView(PermissaoAdminMixin, View)`
+  - `get(request, pk)`
+
+### `core/views/auth_views.py`
+
+- Classe `BandexLoginView(auth_views.LoginView)`
+  - `post(request)`
+
+### `core/views/central_views.py`
+
+- Classe `CentralCreditosHubView(PermissaoCentralMixin, ListView)`
+  - `get_queryset()`
+  - `get_context_data()`
+- Classe `_EstudanteFotoMixin()`
+  - `_salvar_estudante_com_foto(form)`
+- Classe `EstudanteCreateView(PermissaoCentralMixin, _EstudanteFotoMixin, CreateView)`
+  - `form_valid(form)`
+- Classe `EstudanteUpdateView(PermissaoCentralMixin, _EstudanteFotoMixin, UpdateView)`
+  - `form_valid(form)`
+- Classe `CartaoQRCodeView(PermissaoCentralMixin, DetailView)`
+  - `get_context_data()`
+- Classe `AdicionarSaldoAPIView(PermissaoCentralMixin, View)`
+  - `post(request)`
+- Classe `ConsultarEstudanteAPIView(PermissaoCentralMixin, View)`
+  - `get(request, matricula)`
+- Classe `BuscarEstudantesAPIView(PermissaoCentralMixin, View)`
+  - `get(request)`
+- Classe `ExtratoEstudanteAPIView(PermissaoCentralMixin, View)`
+  - `get(request, pk)`
+- Classe `EstornarTransacaoAPIView(PermissaoAdminMixin, View)`
+  - `post(request)`
+- Classe `FechamentoCaixaView(PermissaoCentralMixin, View)`
+  - `get(request)`
+- Classe `FechamentoCaixaCSVView(PermissaoCentralMixin, View)`
+  - `get(request)`
+- Classe `EstudanteImportarView(PermissaoCentralMixin, View)`
+  - `get(request)`
+  - `post(request)`
+- Classe `EstudanteModeloCSVView(PermissaoCentralMixin, View)`
+  - `get(request)`
+- Classe `EstudanteExportarCSVView(PermissaoCentralMixin, View)`
+  - `get(request)`
+
+### `core/views/estoque_views.py`
+
+- Classe `EstoqueHubDashboardView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+- Classe `EntradaNotaFiscalView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+  - `post(request)`
+- Classe `RegistroAvariaView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+  - `post(request)`
+- Classe `RequisicoesProducaoListView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+  - `post(request)`
+- Classe `RequisicaoProducaoDetailView(PermissaoEstoqueMixin, View)`
+  - `get(request, pk)`
+  - `post(request, pk)`
+- Classe `InsumoLotesDetailView(PermissaoEstoqueMixin, View)`
+  - `get(request, pk)`
+- Classe `InventarioEstoqueListView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+  - `post(request)`
+- Classe `InventarioContagemView(PermissaoEstoqueMixin, View)`
+  - `get(request, pk)`
+  - `post(request, pk)`
+- Classe `InsumoCatalogoListView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+- Classe `LoteGlobalListView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+- Classe `LoteTransferirView(PermissaoEstoqueMixin, View)`
+  - `post(request, pk)`
+- Classe `LoteQuarentenaView(PermissaoEstoqueMixin, View)`
+  - `post(request, pk)`
+- Classe `MovimentacoesGlobalListView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+- Classe `EstoqueInsumosBuscaAPIView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+- Classe `EstoqueLotesBuscaAPIView(PermissaoEstoqueMixin, View)`
+  - `get(request)`
+- Classe `RequisicaoRomaneioPrintView(PermissaoEstoqueMixin, View)`
+  - `get(request, pk)`
+
+### `core/views/gate_views.py`
+
+- Classe `SelecionarPontoEntradaView(PermissaoCatracaMixin, ListView)`
+  - `get_queryset()`
+- Classe `OperadorCatracaView(PermissaoCatracaMixin, TemplateView)`
+  - `get_context_data()`
+- Classe `MonitorEstudanteView(TemplateView)`
+  - `get_context_data()`
+- Classe `ValidarEntradaAPIView(PermissaoCatracaMixin, View)`
+  - `post(request)`
+- Classe `EstadoPontoAPIView(View)`
+  - `get(request, codigo_ponto)`
+- Classe `HistoricoPontoAPIView(PermissaoCatracaMixin, View)`
+  - `get(request, codigo_ponto)`
+- Classe `EstornarAcessoAPIView(PermissaoCatracaMixin, View)`
+  - `post(request, log_id)`
+
+### `core/views/portal_views.py`
+
+- Classe `HomePortalView(LoginRequiredMixin, TemplateView)`
+  - `get_context_data()`
+
+### `core/views/public_views.py`
+
+- Classe `CardapioPublicoSemanaView(TemplateView)`
+  - `get_context_data()`
+- Classe `CardapioPublicoAPIView(View)`
+  - `get(request)`
+
+## 4. FORMULÁRIOS (`core/forms.py`)
+
+- `FuncionarioCreateForm(forms.ModelForm)`
+- `FuncionarioUpdateForm(forms.ModelForm)`
+- `PontoDeEntradaForm(forms.ModelForm)`
+- `EstudanteForm(forms.ModelForm)`
+- `ComponenteCardapioForm(forms.ModelForm)`
+- `ComponenteIngredienteForm(forms.ModelForm)`
+
+## 5. ROTAS E ENDPOINTS (`core/urls.py`)
 
 - `path("login/", BandexLoginView.as_view(), name="login"),`
 - `path("logout/", auth_views.LogoutView.as_view(next_page="core:login"), name="logout"),`
