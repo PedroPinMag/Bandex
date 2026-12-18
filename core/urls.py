@@ -4,9 +4,11 @@ from core import views
 
 app_name = "core"
 
+from core.views.auth_views import BandexLoginView
+
 urlpatterns = [
     # Autenticação
-    path("login/", auth_views.LoginView.as_view(template_name="auth/login.html"), name="login"),
+    path("login/", BandexLoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(next_page="core:login"), name="logout"),
 
     # Geral / Portal Inicial & Cardápio Público
